@@ -145,11 +145,15 @@ if($method==='PUT'){
         $costoAnterior=(float)($recipe['cost_per_portion']??0);
         $pvpAnterior=(float)($recipe['pvp']??0);
         $pvpDeseadoAnterior=(float)($recipe['pvp_deseado']??0);
-        $fcAnterior=(float)($recipe['ratio_cost_income']??0);
+        // fc_anterior = food cost REAL anterior = coste_pax_anterior / pvp_real_anterior * 100
+        $pvpRealAnterior=$pvpDeseadoAnterior>0?$pvpDeseadoAnterior:$pvpAnterior;
+        $fcAnterior=$pvpRealAnterior>0?round($costoAnterior/$pvpRealAnterior*100,2):(float)($recipe['ratio_cost_income']??0);
         $costoNuevo=round($costPerPortion,4);
-        $pvpNuevo=$pvp;
         $pvpDeseadoNuevo=isset($body['pvpDeseado'])?round((float)$body['pvpDeseado'],2):(float)($recipe['pvp_deseado']??0);
-        $fcNuevo=$ratio;
+        $pvpNuevo=$pvp;
+        // fc_nuevo = food cost REAL = coste_pax / pvp_real * 100
+        $pvpReal=$pvpDeseadoNuevo>0?$pvpDeseadoNuevo:$pvpNuevo;
+        $fcNuevo=$pvpReal>0?round($costoNuevo/$pvpReal*100,2):$ratio;
         $hayCambio=abs($costoNuevo-$costoAnterior)>0.001||abs($pvpNuevo-$pvpAnterior)>0.001||abs($pvpDeseadoNuevo-$pvpDeseadoAnterior)>0.001;
         if($hayCambio){
             try{

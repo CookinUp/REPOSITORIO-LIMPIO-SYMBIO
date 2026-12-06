@@ -1287,14 +1287,29 @@ export default function FichasTecnicasPage() {
                 <p className="text-xs mt-1">El historial se registrará automáticamente cuando se guarden cambios en el escandallo.</p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-3 max-h-80 overflow-y-auto">
                 {historialData.map((h, i) => (
-                  <div key={i} className="flex justify-between items-center py-2 border-b border-gray-100 text-sm">
-                    <span className="text-gray-500 text-xs">{new Date(h.fecha).toLocaleDateString('es-ES')}</span>
-                    <div className="flex gap-4">
-                      <span className="text-green-700">Coste/pax: <strong>{parseFloat(h.coste_nuevo).toFixed(2)}€</strong></span>
-                      <span className="text-symbio-red">PVP: <strong>{parseFloat(h.pvp_nuevo).toFixed(2)}€</strong></span>
-                      <span className="text-gray-600">FC: <strong>{parseFloat(h.fc_nuevo).toFixed(1)}%</strong></span>
+                  <div key={i} className="bg-gray-50 rounded-lg p-3 border border-gray-100">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-gray-500">{new Date(h.fecha).toLocaleDateString('es-ES', {day:'2-digit',month:'short',year:'numeric'})}</span>
+                      <span className="text-xs text-gray-400">{h.usuario?.split('@')[0]}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div className="text-center">
+                        <div className="text-gray-400 mb-1">Coste/pax</div>
+                        <div className="text-gray-400 line-through">{parseFloat(h.coste_anterior||0).toFixed(2)}€</div>
+                        <div className="text-green-700 font-bold">{parseFloat(h.coste_nuevo||0).toFixed(2)}€</div>
+                      </div>
+                      <div className="text-center">
+                        <div className="text-gray-400 mb-1">PVP deseado</div>
+                        <div className="text-gray-400 line-through">{parseFloat(h.pvp_deseado_anterior||0).toFixed(2)}€</div>
+                        <div className="text-symbio-red font-bold">{parseFloat(h.pvp_deseado_nuevo||0).toFixed(2)}€</div>
+                      </div>
+                      <div className="text-center">
+                        <div className="text-gray-400 mb-1">Food Cost</div>
+                        <div className="text-gray-400 line-through">{parseFloat(h.fc_anterior||0).toFixed(1)}%</div>
+                        <div className="text-blue-600 font-bold">{parseFloat(h.fc_nuevo||0).toFixed(1)}%</div>
+                      </div>
                     </div>
                   </div>
                 ))}
