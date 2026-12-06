@@ -56,7 +56,32 @@ if($method==='DELETE'){
     Auth::requireAdmin();Auth::blockIfReadOnly();
     $product=Database::get('SELECT * FROM products WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
     if(!$product)Response::notFound('Producto no encontrado');
-    Database::run('UPDATE products SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);
+
+    // Verificar si el producto está en uso en escandallos
+    $enFichas=Database::all(
+        "SELECT ft.name as receta_name, 'ficha' as tipo FROM ficha_ingredients fi JOIN fichas_tecnicas ft ON fi.ficha_id=ft.id WHERE fi.product_id=? AND ft.client_id=? AND ft.is_active=1 LIMIT 20",
+        [$id,$clientId]
+    );
+    $enRecetasBase=Database::all(
+        "SELECT br.name as receta_name, 'receta_base' as tipo FROM base_recipe_ingredients bri JOIN base_recipes br ON bri.base_recipe_id=br.id WHERE bri.product_id=? AND br.client_id=? AND br.is_active=1 LIMIT 20",
+        [$id,$clientId]
+    );
+    $enUso=array_merge($enFichas,$enRecetasBase);
+
+    // Si está en uso y no se ha confirmado, devolver aviso
+    $confirmado=!empty($_GET['confirm']) && $_GET['confirm']==='1';
+    if(!empty($enUso)&&!$confirmado){
+        Response::success([
+            'requires_confirm'=>true,
+            'recetas'=>$enUso,
+            'count'=>count($enUso)
+        ],'El producto está en uso en '.count($enUso).' receta(s). Confirma para eliminar.',200);
+        exit;
+    }
+
+    // Borrado físico para optimizar BD
+    Database::run('DELETE FROM product_allergens WHERE product_id=?',[$id]);
+    Database::run('DELETE FROM products WHERE id=?',[$id]);
     logActivity($user['id'],$clientId,'delete_product','product',$id);
     Response::success([],'Producto eliminado correctamente');
 }

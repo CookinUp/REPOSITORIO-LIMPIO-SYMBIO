@@ -203,7 +203,9 @@ export default function BaseRecipesPage() {
         nonFoodCost: recipe.non_food_cost || 0,
         notes: recipe.notes || '',
         ingredientsText: recipe.ingredients_text || '',
-        fechaCreacion: recipe.fecha_creacion || new Date().toISOString().slice(0,10)
+        fechaCreacion: recipe.fecha_creacion || new Date().toISOString().slice(0,10),
+        isVegan: !!recipe.is_vegan,
+        isVegetarian: !!recipe.is_vegetarian
       })
       } // fin if recipe.id === currentId
       // Mapear ingredientes directamente desde la API

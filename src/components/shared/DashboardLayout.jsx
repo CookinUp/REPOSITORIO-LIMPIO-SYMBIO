@@ -175,6 +175,10 @@ function SidebarContent({ user, isSA, navItems, groups, onClose, onLogout, chatN
             className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors" title="X (Twitter)">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.748l7.73-8.835L1.254 2.25H8.08l4.259 5.63zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
           </a>
+          <a href="mailto:admin@cookinup.es"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-symbio-red hover:bg-red-50 transition-colors" title="Email: admin@cookinup.es">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+          </a>
         </div>
         <button onClick={onLogout} className="sidebar-link w-full text-red-500 hover:bg-red-50 hover:text-red-600 text-sm">
           <LogOut size={16} /><span>{t('logout')}</span>

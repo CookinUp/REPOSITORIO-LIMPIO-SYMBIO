@@ -381,17 +381,50 @@ export default function ProductsPage() {
   const deleteBatch = async () => {
     if (selected.size === 0) { toast.error('Selecciona al menos un producto'); return }
     if (!confirm(`¿Eliminar ${selected.size} productos seleccionados? Esta acción no se puede deshacer.`)) return
-    let deleted = 0; let errors = 0
+    let deleted = 0; let errors = 0; let enEscandallos = []
     for (const id of selected) {
       const p = products.find(x => x.id === id)
-      if (!p || !p.client_id) continue // nunca eliminar globales
-      try { await api.delete(`/products/${id}`); deleted++ } catch { errors++ }
+      if (!p || !p.client_id) continue
+      try {
+        const r = await api.delete(`/products/${id}`)
+        if (r.data?.requires_confirm) {
+          enEscandallos.push({ id, name: p.name, count: r.data.count, recetas: r.data.recetas })
+        } else { deleted++ }
+      } catch { errors++ }
     }
-    toast.success(`${deleted} productos eliminados${errors > 0 ? ` · ${errors} con errores` : ''}`)
+    if (enEscandallos.length > 0) {
+      const lista = enEscandallos.map(p => '\u2022 ' + p.name + ' (en ' + p.count + ' escandallo(s))').join('\n')
+      const msg = '\u26a0\ufe0f ' + enEscandallos.length + ' producto(s) están en escandallos:\n\n' + lista + '\n\n¿Confirmas eliminarlos? Deberás revisar esos escandallos manualmente.'
+      if (confirm(msg)) {
+        for (const p of enEscandallos) {
+          try { await api.delete(`/products/${p.id}?confirm=1`); deleted++ } catch { errors++ }
+        }
+      }
+    }
+    if (deleted > 0) toast.success(`${deleted} productos eliminados${errors > 0 ? ` · ${errors} con errores` : ''}${enEscandallos.length > 0 ? '. Revisa los escandallos afectados.' : ''}`)
     setSelected(new Set()); setSelectMode(false); load()
   }
 
-  const deleteProduct = async (id) => { if (!confirm('¿Eliminar este producto?')) return; try { await api.delete(`/products/${id}`); toast.success('Producto eliminado'); load() } catch (err) { toast.error(err.response?.data?.error || 'Error') } }
+  const deleteProduct = async (id, forceConfirm = false) => {
+    if (!forceConfirm && !confirm('¿Eliminar este producto?')) return
+    try {
+      const url = forceConfirm ? `/products/${id}?confirm=1` : `/products/${id}`
+      const r = await api.delete(url)
+      // El backend puede pedir confirmación adicional si el producto está en escandallos
+      if (r.data?.requires_confirm) {
+        const recetas = r.data.recetas || []
+        const lista = recetas.map(r => `• ${r.receta_name} (${r.tipo === 'ficha' ? 'Ficha técnica' : 'Receta base'})`).join('\n')
+        const msg = `⚠️ Este producto está en ${r.data.count} escandallo(s):\n\n${lista}\n\n¿Confirmas que quieres eliminarlo? Deberás revisar y actualizar esos escandallos manualmente.`
+        if (!confirm(msg)) return
+        // Confirmar borrado definitivo
+        await api.delete(`/products/${id}?confirm=1`)
+        toast.success('Producto eliminado. Revisa los escandallos afectados.')
+      } else {
+        toast.success('Producto eliminado')
+      }
+      load()
+    } catch (err) { toast.error(err.response?.data?.error || 'Error') }
+  }
 
   const exportData = async (format) => { const token = localStorage.getItem('accessToken'); if (format === 'pdf') { window.open(`/api/products/export?format=pdf&token=${token}`, '_blank') } else { await downloadFile(`/api/products/export?format=excel&token=${token}`, `productos_${new Date().toISOString().slice(0,10)}.csv`) } }
   const handleImport = async (e) => { const file = e.target.files[0]; if (!file) return; setImporting(true); const fd = new FormData(); fd.append('file', file); try { const r = await api.post('/products/import', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); toast.success(`${r.data.imported} productos importados`); if (r.data.errors?.length > 0) toast(`⚠️ ${r.data.errors.length} filas omitidas`, { icon: '⚠️' }); load() } catch (err) { toast.error(err.response?.data?.error || 'Error al importar') } finally { setImporting(false); e.target.value = '' } }
