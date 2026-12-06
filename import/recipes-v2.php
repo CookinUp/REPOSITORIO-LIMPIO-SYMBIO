@@ -97,7 +97,7 @@ function splitIntoRecipes(string $text): array {
     $prevEmpty = true;
 
     // Palabras que indican sección dentro de una receta (NO son títulos de receta nueva)
-    $sectionKeywords = '/^(INGREDIENTES?|COMPOSICI[OÓ]N|ELABORACI[OÓ]N|PREPARACI[OÓ]N|PASE Y|Para\s+(el|la|los|las)\s+|OTROS\s+INGREDIENTES|CONSERVACI[OÓ]N|TIEMPO\s+DE|PARTIDA|FAMILIA|REFERENCIA|ADMINISTRADOR|PRECIO\s+APROXIMADO|OBSERVACIONES?|SOLUCION\s+PARA|PARA\s+EL\s+MOLDE|RECETAS?\s+BASE|SYMBID|SYMBIO|by\s+Cookin|ASESOR|FECHA:|SERVINGS?:|PRECIO\s+APROX|SUBRECETAS|FICHA\s+SEGURIDAD|ESCANDALLO|AL[EÉ]RGENOS|ÍNDICE|INDICE)/iu';
+    $sectionKeywords = '/^(INGREDIENTES?|ELABORACI[OÓ]N|PREPARACI[OÓ]N|PASE Y|Para\s+(el|la|los|las)\s+|OTROS\s+INGREDIENTES|CONSERVACI[OÓ]N|TIEMPO\s+DE|PARTIDA|FAMILIA|REFERENCIA|ADMINISTRADOR|PRECIO\s+APROXIMADO|OBSERVACIONES?|SOLUCION\s+PARA|PARA\s+EL\s+MOLDE|RECETAS?\s+BASE|SYMBID|SYMBIO|by\s+Cookin|ASESOR|FECHA:|SERVINGS?:|PRECIO\s+APROX)/iu';
 
     $seenTitles = [];
     foreach ($lines as $line) {
@@ -213,166 +213,45 @@ function parseRecipeBlock(string $title, array $lines): array {
 
 function callVisionOCR_PDF(string $pdfBase64): string {
     if (!defined('GOOGLE_VISION_KEY') || empty(GOOGLE_VISION_KEY)) return '';
-    
-    // Estrategia 1: files:annotate (primeras 5 páginas, más rápido)
+    // Usar el endpoint files:annotate que soporta PDFs directamente
     $url = 'https://vision.googleapis.com/v1/files:annotate?key=' . GOOGLE_VISION_KEY;
     $body = json_encode([
         'requests' => [[
-            'inputConfig' => ['content' => $pdfBase64, 'mimeType' => 'application/pdf'],
+            'inputConfig' => [
+                'content' => $pdfBase64,
+                'mimeType' => 'application/pdf'
+            ],
             'features' => [['type' => 'DOCUMENT_TEXT_DETECTION']],
-            'pages' => [1, 2, 3, 4, 5]
+            'pages' => [1, 2, 3, 4, 5]  // Máximo 5 páginas
         ]]
     ]);
     $ch = curl_init($url);
     curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => $body,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_TIMEOUT => 45, CURLOPT_SSL_VERIFYPEER => false
+        CURLOPT_TIMEOUT => 60,
+        CURLOPT_SSL_VERIFYPEER => false
     ]);
     $res = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr = curl_error($ch);
     curl_close($ch);
-    
+    if ($curlErr || $httpCode !== 200) return '';
+    $data = json_decode($res, true);
+    // Concatenar texto de todas las páginas
     $text = '';
-    if ($httpCode === 200) {
-        $data = json_decode($res, true);
-        foreach ($data['responses'][0]['responses'] ?? [] as $pageResp) {
-            $text .= ($pageResp['fullTextAnnotation']['text'] ?? '') . "\n";
-        }
+    foreach ($data['responses'][0]['responses'] ?? [] as $pageResp) {
+        $text .= ($pageResp['fullTextAnnotation']['text'] ?? '') . "\n";
     }
-    
-    // Si hay texto suficiente, intentar páginas 6-9 también
-    if (strlen(trim($text)) > 100) {
-        $body2 = json_encode([
-            'requests' => [[
-                'inputConfig' => ['content' => $pdfBase64, 'mimeType' => 'application/pdf'],
-                'features' => [['type' => 'DOCUMENT_TEXT_DETECTION']],
-                'pages' => [6, 7, 8, 9]
-            ]]
-        ]);
-        $ch2 = curl_init($url);
-        curl_setopt_array($ch2, [
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => $body2,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT => 30, CURLOPT_SSL_VERIFYPEER => false
-        ]);
-        $res2 = curl_exec($ch2);
-        $httpCode2 = curl_getinfo($ch2, CURLINFO_HTTP_CODE);
-        curl_close($ch2);
-        if ($httpCode2 === 200) {
-            $data2 = json_decode($res2, true);
-            foreach ($data2['responses'][0]['responses'] ?? [] as $pageResp) {
-                $pageText = $pageResp['fullTextAnnotation']['text'] ?? '';
-                if (!empty(trim($pageText))) $text .= $pageText . "\n";
-            }
-        }
-    }
-    
     return trim($text);
 }
 
 
-function parseOCRMultiRecipe(string $text): array {
-    $lines = explode("\n", $text);
-    $n = count($lines);
-    
-    // Buscar separadores clave en el texto completo
-    $escandalloPos = -1;
-    $subrecetasPos = -1;
-    
-    for ($i = 0; $i < $n; $i++) {
-        $t = trim($lines[$i]);
-        if ($escandalloPos < 0 && preg_match('/^ESCANDALLO$/iu', $t)) $escandalloPos = $i;
-        if ($subrecetasPos < 0 && preg_match('/^FICHAS\s+DE\s+SUBRECETAS/iu', $t)) $subrecetasPos = $i;
-    }
-    
-    // Si hay subrecetas (formato Symbio PDF con FICHAS DE SUBRECETAS BASE)
-    if ($subrecetasPos > 0) {
-        $recipes = [];
-        
-        // Ficha principal: desde inicio hasta ESCANDALLO (o hasta FICHAS si no hay ESCANDALLO)
-        $mainEnd = $escandalloPos > 0 ? $escandalloPos : $subrecetasPos;
-        $mainText = implode("\n", array_slice($lines, 0, $mainEnd));
-        $mainRecipe = parseOCRText($mainText);
-        if (!empty($mainRecipe['name'])) $recipes[] = $mainRecipe;
-        
-        // Subrecetas: desde después de FICHAS DE SUBRECETAS BASE
-        $subLines = array_slice($lines, $subrecetasPos + 1);
-        $subBlocks = [];
-        $currentBlock = [];
-        $currentTitle = '';
-        
-        foreach ($subLines as $line) {
-            $t = trim($line);
-            if (empty($t)) continue;
-            
-            // Nuevo bloque de subreceta: línea en MAYÚSCULAS que no es sección
-            if (mb_strtoupper($t,'UTF-8') === $t && strlen($t) > 5
-                && !preg_match('/^(INGREDIENTES?|ELABORACI[OÓ]N|COMPOSICI[OÓ]N|ESCANDALLO|AL[EÉ]RGENOS|PASO\s+\d|MISE\s+EN\s+PLACE)/iu', $t)
-                && !preg_match('/^[\d\s€%\/\.,]+$/', $t)
-                && preg_match('/[A-ZÁÉÍÓÚÑ]{3,}/u', $t)
-                && !preg_match('/^(CANTIDAD|COSTE|TOTAL|RATIO|PVP|MARGEN|Contiene|Puede)/iu', $t)) {
-                if (!empty($currentBlock) && !empty($currentTitle)) {
-                    $subBlocks[] = ['title'=>$currentTitle, 'lines'=>$currentBlock];
-                }
-                $currentTitle = $t;
-                $currentBlock = [$line];
-            } else {
-                $currentBlock[] = $line;
-            }
-        }
-        if (!empty($currentBlock) && !empty($currentTitle)) {
-            $subBlocks[] = ['title'=>$currentTitle, 'lines'=>$currentBlock];
-        }
-        
-        foreach ($subBlocks as $block) {
-            $blockText = implode("\n", $block['lines']);
-            if (preg_match('/(INGREDIENTES?|COMPOSICI[OÓ]N)/iu', $blockText)
-                && preg_match('/ELABORACI[OÓ]N/iu', $blockText)) {
-                $r = parseOCRText($blockText);
-                $cleanTitle = preg_replace('/^\[[^\]]+\]\s*/', '', $block['title']);
-                $r['name'] = ucfirst(mb_strtolower(trim($cleanTitle),'UTF-8'));
-                if (!empty($r['name'])) $recipes[] = $r;
-            }
-        }
-        
-        return empty($recipes) ? [parseOCRText($mainText)] : $recipes;
-    }
-    
-    // Sin subrecetas: usar parseOCRText normal
-    // Si hay ESCANDALLO, cortar antes
-    if ($escandalloPos > 0) {
-        $mainText = implode("\n", array_slice($lines, 0, $escandalloPos));
-        return [parseOCRText($mainText)];
-    }
-    
-    // Estrategia genérica: múltiples bloques INGREDIENTES
-    $ingPositions = [];
-    for ($i = 0; $i < $n; $i++) {
-        $t = trim($lines[$i]);
-        if (preg_match('/^(INGREDIENTES?\s*(\(KG\.?\))?|COMPOSICI[OÓ]N)$/iu', $t)) $ingPositions[] = $i;
-    }
-    if (count($ingPositions) <= 1) return [parseOCRText($text)];
-    
-    $recipes = [];
-    for ($b = 0; $b < count($ingPositions); $b++) {
-        $ingPos = $ingPositions[$b];
-        $nextIngPos = isset($ingPositions[$b+1]) ? $ingPositions[$b+1] : $n;
-        $blockLines = array_slice($lines, max(0,$ingPos-2), $nextIngPos - max(0,$ingPos-2));
-        $blockText = implode("\n", $blockLines);
-        if (preg_match('/ELABORACI[OÓ]N/iu', $blockText)) {
-            $r = parseOCRText($blockText);
-            if (!empty($r['name'])) $recipes[] = $r;
-        }
-    }
-    return empty($recipes) ? [parseOCRText($text)] : $recipes;
-}
-
 function parseOCRText(string $text): array {
     // Cortar en marcadores de fin de receta
-    $cutMarkers = '/^(NON FOOD ITEMS|P[AÁ]GINA\s+\d|SYMBIO\s+by|by C Cookin|lunes,|martes,|mi[eé]rcoles,|jueves,|viernes,|s[aá]bado,|domingo,)/iu';
+    $cutMarkers = '/^(NOTAS DE CONSERVACI[OÓ]N|INFORMACI[OÓ]N SOBRE AL[EÉ]RGENOS|FICHA SEGURIDAD|NON FOOD ITEMS|P[AÁ]GINA\s+\d|SYMBIO\s+by|by C Cookin|lunes,|martes,|mi[eé]rcoles,|jueves,|viernes,|s[aá]bado,|domingo,)/iu';
     $textLines = explode("\n", $text);
     $cutAt = count($textLines);
     foreach ($textLines as $i => $line) {
@@ -381,14 +260,14 @@ function parseOCRText(string $text): array {
     $text = implode("\n", array_slice($textLines, 0, $cutAt));
 
     $lines = array_values(array_filter(array_map('trim', explode("\n", $text))));
-    $skipPatterns = '/^(SYMBID|RECETAS?\s+BASE|by\s+Cookin|REFERENCIA|FAMILIA|PARTIDA|ADMINISTRADOR|CATEGORIA|SALSAS?|P\.\s*Bruto|P\.\s*Neto|Formato|Cantidad\s+resultante|Chitec|Navarr|AL[EÉ]RGENOS?|Gluten|Crust[aá]ceos|F\.cascara|Apio|Mostaza|S[eé]samo|Altramuces|Sulfitos|Moluscos|Huevos|Pescado|Cacahuete|Soja|Leche|FECHA:|SERVINGS?:|PRECIO\s+APROX|CONSERVACI[OÓ]N|TIEMPO\s+DE|Asesor[ií]a|By\s+Rafa|By\s+[A-Z]|Cookin|COOKIN|P[AÁ]GINA|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|CANTIDAD\s+NETA|KILOS|NOTAS\s+DE|INFORMACI[OÓ]N\s+SOBRE|FICHA\s+SEGURIDAD|NON\s+FOOD|SYMBIO|APPCC|CONTIENE:|GLUTEN|L[AÁ]CTEOS|LACTEOS|SOLUCION\s+PARA|OBSERVACIONES?:|©|http|TIEMPO\s+MEDIO|Tiempo\s+hombre|Tiempo\s+de\s+envasado|Tiempo\s+de\s+abatidor|Tipo\s+de\s+elaboraci|Conservaci[oó]n:|P&G|HUB\b|ESCANDALLO|AL[EÉ]RGENOS\s+PRESENTES|Contiene:|Puede\s+contener:|FICHAS\s+DE\s+SUBRECETAS|TOTAL\s+INGREDIENTES|COSTE\s+TOTAL|COSTE\/PERSONA|RATIO\s+COSTE|PVP|MARGEN\s+BRUTO|Cantidad\s+neta\s+obtenida|Familia:|Fecha:|Cliente:|FICHA\s+T[EÉ]CNICA\s+COMPLETA|RECETA\s+CON\s+COSTES|metro\s+GRUPO|GRUPO\s+metro|BEACH|Looknup|SYMBIO\s+by\s+Cookin|COSTE\s+TOTAL|CANTIDAD\s+NETA|COSTE\/KG|TOTAL\s+ESCANDALLO)/iu';
+    $skipPatterns = '/^(SYMBID|RECETAS?\s+BASE|by\s+Cookin|REFERENCIA|FAMILIA|PARTIDA|ADMINISTRADOR|CATEGORIA|SALSAS?|P\.\s*Bruto|P\.\s*Neto|Formato|Cantidad\s+resultante|Chitec|Navarr|AL[EÉ]RGENOS?|Gluten|Crust[aá]ceos|F\.cascara|Apio|Mostaza|S[eé]samo|Altramuces|Sulfitos|Moluscos|Huevos|Pescado|Cacahuete|Soja|Leche|FECHA:|SERVINGS?:|PRECIO\s+APROX|CONSERVACI[OÓ]N|TIEMPO\s+DE|Asesor[ií]a|By\s+Rafa|By\s+[A-Z]|Cookin|COOKIN|P[AÁ]GINA|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|CANTIDAD\s+NETA|KILOS|NOTAS\s+DE|INFORMACI[OÓ]N\s+SOBRE|FICHA\s+SEGURIDAD|NON\s+FOOD|SYMBIO|APPCC|CONTIENE:|GLUTEN|L[AÁ]CTEOS|LACTEOS|SOLUCION\s+PARA|OBSERVACIONES?:|©|http)/iu';
 
     $recipe = ['name'=>'','portions'=>1,'elaboration'=>'','ingredients'=>[],'raw_text'=>$text];
 
     // Detectar formato dos columnas (INGREDIENTES y ELABORACION en líneas consecutivas)
     $ingLineIdx = -1; $elabLineIdx = -1;
     foreach ($lines as $i => $line) {
-        if (preg_match('/^(INGREDIENTES?|COMPOSICI[OÓ]N)$/iu', $line)) $ingLineIdx = $i;
+        if (preg_match('/^INGREDIENTES?$/i', $line)) $ingLineIdx = $i;
         if (preg_match('/^ELABORACI[OÓ]N$/iu', $line)) $elabLineIdx = $i;
     }
     $twoColumns = ($ingLineIdx >= 0 && $elabLineIdx >= 0 && abs($ingLineIdx - $elabLineIdx) <= 2);
@@ -396,7 +275,7 @@ function parseOCRText(string $text): array {
     // Nombre: primera línea en MAYÚSCULAS que no sea metadata
     foreach ($lines as $line) {
         if (strlen($line) > 5 && !preg_match($skipPatterns, $line)
-            && !preg_match('/^(Ingredientes?|Composici[oó]n|Elaboraci[oó]n|INGREDIENTES?|COMPOSICI[OÓ]N|ELABORACI[OÓ]N)/iu', $line)
+            && !preg_match('/^(Ingredientes?|Elaboraci[oó]n|INGREDIENTES?|ELABORACI[OÓ]N)/iu', $line)
             && mb_strtoupper($line, 'UTF-8') === $line
             && preg_match('/[A-ZÁÉÍÓÚÑ]{3,}/u', $line)) {
             $recipe['name'] = ucfirst(mb_strtolower($line, 'UTF-8')); break;
@@ -422,39 +301,22 @@ function parseOCRText(string $text): array {
     $unitWords = ['gramos','mililitros','litros','kilos','kg','gr','g','ml','l','unidades','piezas','cucharadas','tazas'];
 
     foreach ($lines as $line) {
-        if (preg_match('/^(Ingredientes?|Composici[oó]n)$/i', $line)) { $mode = 'ingredients'; continue; }
+        if (preg_match('/^Ingredientes?$/i', $line)) { $mode = 'ingredients'; continue; }
         if (preg_match('/^Elaboraci[oó]n$/i', $line)) { $mode = 'elaboration'; continue; }
-        if (preg_match('/^(INGREDIENTES?\s*(\(KG\.?\))?|COMPOSICI[OÓ]N|ELABORACI[OÓ]N)$/iu', $line)) {
+        if (preg_match('/^(INGREDIENTES?|ELABORACI[OÓ]N)$/iu', $line)) {
             $mode = preg_match('/INGREDIENTES?/iu', $line) ? 'ingredients' : 'elaboration'; continue;
         }
         // PASO N: → siempre elaboración (ANTES del skip para que no se filtre)
         if (preg_match('/^PASO\s+\d+[:\.]?/iu', $line)) {
             $elaborationLines[] = $line; $mode = 'elaboration'; continue;
         }
-        // Paso numerado con texto → elaboración
-        if (preg_match('/^\d+[\)\.]\s+\S/i', $line)) {
+        // Paso numerado → siempre elaboración
+        if (preg_match('/^\d+[\)\.]\s+/i', $line)) {
             $elaborationLines[] = $line; $mode = 'elaboration'; continue;
-        }
-        // Paso solo sin texto → no cambia modo en ingredients
-        if (preg_match('/^\d+[\)\.]\s*$/i', $line)) {
-            if ($mode === 'elaboration') { $elaborationLines[] = $line; }
-            continue;
         }
 
         if (preg_match($skipPatterns, $line)) continue;
         if (preg_match('/^[A-Z]\s*$/', $line)) continue;
-        // Filtrar líneas de metadata con guión o bullet en modo header
-        if ($mode === 'header' && preg_match('/^[-\x{2022}\x{25aa}\x{25cf}\x{2013}]/u', $line)) continue;
-
-        // Formato dos columnas: ingrediente con cantidad decimal + nombre sin unidad en elaboración
-        if ($mode === 'elaboration' && preg_match('/^(\d+[\.,]\d+)\s+([A-Za-záéíóúñÁÉÍÓÚÑ][^\d]{2,})$/u', $line, $im2)) {
-            $qty2 = (float)str_replace(',', '.', $im2[1]);
-            $ingName2 = trim($im2[2]);
-            if ($qty2 > 0 && $qty2 < 100 && strlen($ingName2) > 2) {
-                $recipe['ingredients'][] = ['name'=>ucfirst(mb_strtolower($ingName2,'UTF-8')),'quantity'=>$qty2,'unit'=>'Kg.','matched'=>false];
-                continue;
-            }
-        }
 
         if ($mode === 'elaboration') {
             // Si es una cantidad sola en modo elaboración (formato dos columnas), añadir a quantities
@@ -492,18 +354,6 @@ function parseOCRText(string $text): array {
                 $recipe['ingredients'][] = ['name'=>ucfirst(mb_strtolower(trim($ingName),'UTF-8')),'quantity'=>$qty,'unit'=>$unit,'raw'=>$line];
             }
             continue;
-        }
-        // Patrón 1b: cantidad decimal + nombre sin unidad (ej: "0,450 Aceite de oliva")
-        if (preg_match('/^(\d+[\.,]\d+)\s+([A-Za-záéíóúñÁÉÍÓÚÑ][^\d]{2,})$/u', $line, $m1b)) {
-            $qty1b = (float)str_replace(',', '.', $m1b[1]);
-            $ingName1b = trim($m1b[2]);
-            if ($qty1b > 0 && $qty1b < 100 && strlen($ingName1b) > 2) {
-                $ingName1b = preg_replace('/\s*\([^)]*\)\s*$/', '', $ingName1b);
-                if (mb_strtolower($ingName1b,'UTF-8') !== mb_strtolower($recipe['name'],'UTF-8')) {
-                    $recipe['ingredients'][] = ['name'=>ucfirst(mb_strtolower(trim($ingName1b),'UTF-8')),'quantity'=>$qty1b,'unit'=>'Kg.','matched'=>false];
-                }
-                continue;
-            }
         }
         // Patrón 2: cantidad sola con unidad (ej: "1 Kg", "1000 ml", "60 GR")
         if (preg_match('/^(\d+[\.,]?\d*)\s*(kg|gr|g|ml|l|lt|kilos?|gramos?|litros?|mililitros?)\.?\b(.*)$/i', $line, $m)) {
@@ -972,21 +822,7 @@ if ($method === 'POST') {
 
         // Parsear receta — OCR para imágenes/PDFs, parser normal para DOCX/TXT
         $isOCR = in_array($ext, ['jpg','jpeg','png','webp','pdf','gif','tiff']);
-        // Para OCR (PDF/imagen): usar parseOCRMultiRecipe
-        if ($isOCR) {
-            $allOcrRecipes = parseOCRMultiRecipe($text);
-            if (count($allOcrRecipes) > 1) {
-                foreach ($allOcrRecipes as &$r) {
-                    $r['ingredients'] = matchProducts($r['ingredients'], $clientId);
-                }
-                unset($r);
-                Response::success(['success'=>true,'message'=>count($allOcrRecipes).' recetas extraídas correctamente','recipes'=>$allOcrRecipes,'recipe'=>$allOcrRecipes[0]]);
-                exit;
-            }
-            $recipe = $allOcrRecipes[0];
-        } else {
-            $recipe = parseRecipeText($text);
-        }
+        $recipe = $isOCR ? parseOCRText($text) : parseRecipeText($text);
 
         // Matching con catálogo
         $recipe['ingredients'] = matchProducts($recipe['ingredients'], $clientId);
