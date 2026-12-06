@@ -509,7 +509,7 @@ export default function CartasPage() {
       <Pagination page={page} total={total} limit={limit} onPageChange={setPage} />
       {modal && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-1 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-6xl my-2 sm:my-4">
+          <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-7xl my-2 sm:my-4">
             <div className="p-4 sm:p-5 border-b sticky top-0 bg-white rounded-t-2xl z-10">
               <div className="flex items-center justify-between mb-2 sm:mb-0">
                 <h2 className="text-lg font-bold">{modal === 'create' ? 'Nueva Carta' : modal.name}</h2>
@@ -735,19 +735,25 @@ export default function CartasPage() {
                                   {fichasSec.length === 0 ? (
                                     <div className="text-center py-3 text-gray-400 text-xs">Sin fichas en esta sección</div>
                                   ) : (
-                                    <table className="table text-xs w-full">
-                                      <thead><tr><th>Plato</th><th>Partida</th><th className="text-right">Coste</th><th className="text-right">PVP</th><th>Mover a sección</th><th style={{width:30}}></th></tr></thead>
+                                    <div className="overflow-x-auto">
+                                    <table className="table text-xs w-full" >
+                                      <thead><tr><th>Plato</th><th className="hidden sm:table-cell">Partida</th><th className="hidden sm:table-cell text-right" style={{width:60}}>Coste</th><th className="hidden sm:table-cell text-right" style={{width:55}}>PVP</th>{secciones.length > 0 && <th className="hidden sm:table-cell" style={{width:90}}>Sección</th>}<th style={{width:30}}></th></tr></thead>
                                       <tbody>
                                         {fichasSec.map(f => (
                                           <tr key={f.ficha_id}>
                                             <td className="font-medium">
-                                              <button type="button" onClick={() => { setModal(null); window.location.href = `/dashboard/fichas-tecnicas?openId=${f.ficha_id}` }} className="text-left hover:text-symbio-red hover:underline">{f.ficha_name}</button>
+                                              <button type="button" onClick={() => { setModal(null); window.location.href = `/dashboard/fichas-tecnicas?openId=${f.ficha_id}` }} className="text-left hover:text-symbio-red hover:underline leading-tight">{f.ficha_name}</button>
+                                              <div className="sm:hidden flex gap-2 mt-0.5 text-xs">
+                                                {f.partida_name && <span className="text-gray-400">{f.partida_name}</span>}
+                                                <span className="text-green-700 font-medium">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : ''}</span>
+                                                <span className="text-symbio-red font-bold">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : ''}</span>
+                                              </div>
                                             </td>
-                                            <td className="text-gray-400 text-xs">{f.partida_name || '—'}</td>
-                                            <td className="text-green-700 text-right">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : '—'}</td>
-                                            <td className="text-symbio-red font-bold text-right">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : '—'}</td>
-                                            <td>
-                                              <select value={f.seccion_id || ''} onChange={e => assignFichaToSeccion(f.ficha_id, e.target.value ? parseInt(e.target.value) : null)} className="input-field text-xs py-0.5 px-1 w-auto">
+                                            <td className="hidden sm:table-cell text-gray-400 text-xs">{f.partida_name || '—'}</td>
+                                            <td className="hidden sm:table-cell text-green-700 text-right">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : '—'}</td>
+                                            <td className="hidden sm:table-cell text-symbio-red font-bold text-right">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : '—'}</td>
+                                            <td className="hidden sm:table-cell">
+                                              <select value={f.seccion_id || ''} onChange={e => assignFichaToSeccion(f.ficha_id, e.target.value ? parseInt(e.target.value) : null)} className="border border-gray-300 rounded text-xs py-0.5 px-1 bg-white" style={{fontSize:'11px',maxWidth:'110px'}}>
                                                 <option value="">Sin sección</option>
                                                 {secciones.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
                                               </select>
@@ -757,6 +763,7 @@ export default function CartasPage() {
                                         ))}
                                       </tbody>
                                     </table>
+                                    </div>
                                   )}
                                 </div>
                               )
@@ -768,30 +775,37 @@ export default function CartasPage() {
                                 <div className="bg-gray-50 px-3 py-2">
                                   <p className="text-xs text-gray-500 font-medium">📋 Sin sección ({sinSeccion.length} platos)</p>
                                 </div>
-                                <table className="table text-xs w-full">
-                                  <thead><tr><th>Plato</th><th>Partida</th><th className="text-right">Coste</th><th className="text-right">PVP</th><th>Asignar sección</th><th style={{width:30}}></th></tr></thead>
+                                <div className="overflow-x-auto">
+                                <table className="table text-xs w-full" >
+                                  <thead><tr><th>Plato</th><th className="hidden sm:table-cell">Partida</th><th className="hidden sm:table-cell text-right" style={{width:60}}>Coste</th><th className="hidden sm:table-cell text-right" style={{width:55}}>PVP</th>{secciones.length > 0 && <th className="hidden sm:table-cell" style={{width:90}}>Sección</th>}<th style={{width:30}}></th></tr></thead>
                                   <tbody>
                                     {sinSeccion.map(f => (
                                       <tr key={f.ficha_id}>
                                         <td className="font-medium">
-                                          <button type="button" onClick={() => { setModal(null); window.location.href = `/dashboard/fichas-tecnicas?openId=${f.ficha_id}` }} className="text-left hover:text-symbio-red hover:underline">{f.ficha_name}</button>
+                                          <button type="button" onClick={() => { setModal(null); window.location.href = `/dashboard/fichas-tecnicas?openId=${f.ficha_id}` }} className="text-left hover:text-symbio-red hover:underline leading-tight">{f.ficha_name}</button>
+                                          <div className="sm:hidden flex gap-2 mt-0.5 text-xs">
+                                            {f.partida_name && <span className="text-gray-400">{f.partida_name}</span>}
+                                            <span className="text-green-700 font-medium">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : ''}</span>
+                                            <span className="text-symbio-red font-bold">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : ''}</span>
+                                          </div>
                                         </td>
-                                        <td className="text-gray-400 text-xs">{f.partida_name || '—'}</td>
-                                        <td className="text-green-700 text-right">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : '—'}</td>
-                                        <td className="text-symbio-red font-bold text-right">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : '—'}</td>
-                                        <td>
-                                          {secciones.length > 0 && (
-                                            <select value="" onChange={e => assignFichaToSeccion(f.ficha_id, e.target.value ? parseInt(e.target.value) : null)} className="input-field text-xs py-0.5 px-1 w-auto">
-                                              <option value="">Asignar sección...</option>
+                                        <td className="hidden sm:table-cell text-gray-400 text-xs">{f.partida_name || '—'}</td>
+                                        <td className="hidden sm:table-cell text-green-700 text-right">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : '—'}</td>
+                                        <td className="hidden sm:table-cell text-symbio-red font-bold text-right">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : '—'}</td>
+                                        {secciones.length > 0 && (
+                                          <td className="hidden sm:table-cell">
+                                            <select value="" onChange={e => assignFichaToSeccion(f.ficha_id, e.target.value ? parseInt(e.target.value) : null)} className="border border-gray-300 rounded text-xs py-0.5 px-1 bg-white" style={{fontSize:'11px',maxWidth:'100px'}}>
+                                              <option value="">Asignar...</option>
                                               {secciones.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
                                             </select>
-                                          )}
-                                        </td>
+                                          </td>
+                                        )}
                                         <td><button type="button" onClick={() => removeFicha(f.ficha_id)} className="text-red-400 hover:text-red-600"><X size={14} /></button></td>
                                       </tr>
                                     ))}
                                   </tbody>
                                 </table>
+                                </div>
                               </div>
                             )}
                           </div>
