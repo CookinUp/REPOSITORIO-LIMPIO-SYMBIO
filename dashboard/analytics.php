@@ -38,7 +38,7 @@ $diasConReg=(int)($diasConRegistros['dias']??0);
 $pctCumplimiento=$diasMes>0?round($diasConReg/$diasMes*100):0;
 $diasSinRegistros=max(0,min(date('d'),$diasMes)-$diasConReg);
 
-// Cartas con métricas
+// Cartas con métricas (en vigor)
 $cartasConMetricas=safeAll("SELECT c.id,c.name,AVG(ft.cost_per_portion) as avg_coste,AVG(ft.pvp) as avg_pvp,AVG(ft.ratio_cost_income) as avg_fc,COUNT(ft.id) as total_fichas FROM cartas c JOIN carta_fichas cf ON cf.carta_id=c.id JOIN fichas_tecnicas ft ON ft.id=cf.ficha_id WHERE c.client_id=? AND c.is_active=1 AND (c.en_vigor=1 OR c.en_vigor IS NULL) AND ft.cost_per_portion>0 GROUP BY c.id,c.name ORDER BY c.name",[$clientId]);
 
 // Operativas de HOY por restaurante
@@ -48,8 +48,7 @@ $operativasHoy=safeAll("SELECT od.restaurant_id,r.name as restaurant_name,od.est
 // Roles de usuarios activos
 $rolesStats=safeAll("SELECT role,COUNT(*) as cnt FROM users WHERE client_id=? AND is_active=1 GROUP BY role ORDER BY cnt DESC",[$clientId]);
 
-// ── TIMELINE DE ACTIVIDAD DE CARTAS ──────────────────────────────────────────
-// Cartas activas con info de temporada por restaurante
+// Cartas activas (en vigor) con info de temporada
 $cartasActivas=safeAll("SELECT c.id,c.name,c.season,c.year,c.is_active,c.en_vigor,c.restaurant_id,
     r.name as restaurant_name,r.es_temporada,r.fecha_apertura_temporada,r.fecha_cierre_temporada
     FROM cartas c
@@ -85,7 +84,7 @@ $timelineStaff=safeAll("SELECT csr.id,csr.carta_id,csr.fecha_revision,csr.period
     ORDER BY csr.fecha_revision DESC
     LIMIT 10",[$clientId]);
 
-// Timeline: cambios de composición recientes (fichas añadidas/eliminadas en cartas, últimos 30 días)
+// Timeline: cambios de composición recientes (últimos 30 días)
 $timelineComposicion=safeAll("SELECT cf.carta_id,cf.created_at,
     c.name as carta_name,c.restaurant_id,r.name as restaurant_name,
     COUNT(cf.id) as cambios,
@@ -115,7 +114,6 @@ Response::success([
     'cartasMetricas'=>$cartasConMetricas,
     'operativasHoy'=>$operativasHoy,
     'rolesStats'=>$rolesStats,
-    // Nuevos
     'cartasActivas'=>$cartasActivas,
     'cartasConMetricas'=>$cartasConMetricas,
     'timelineRevisiones'=>$timelineRevisiones,

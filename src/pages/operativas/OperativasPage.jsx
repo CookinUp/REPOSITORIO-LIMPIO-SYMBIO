@@ -94,7 +94,7 @@ function TareaCard({ tarea, onEstadoChange, onEdit, isAdmin, onEtiqueta }) {
 
 export default function OperativasPage() {
   const { user } = useAuthStore()
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = ['admin','chef_ejecutivo','management'].includes(user?.role)
   const isChef = user?.role === 'chef'
   const canEdit = isAdmin || isChef
   const userRestId = user?.restaurantId || null
@@ -218,6 +218,17 @@ export default function OperativasPage() {
 
   useEffect(() => { loadMeta(filterRest) }, [filterRest])
   useEffect(() => { loadOperativas() }, [loadOperativas])
+
+  const handleEstadoOp = async (e, op, nuevoEstado) => {
+    e.stopPropagation()
+    if (op.estado === nuevoEstado) return
+    try {
+      await api.put(`/operativas/${op.id}`, { estado: nuevoEstado })
+      setOperativas(prev => prev.map(o => o.id === op.id ? { ...o, estado: nuevoEstado } : o))
+      const labels = { activa: 'Activa', cerrada: 'Cerrada', borrador: 'Borrador' }
+      toast.success(`Operativa marcada como ${labels[nuevoEstado]}`)
+    } catch { toast.error('Error al cambiar estado') }
+  }
 
   const deleteOperativa = async (e, id) => {
     e.stopPropagation()
@@ -1122,7 +1133,30 @@ export default function OperativasPage() {
                   </div>
                 </div>
                 {isAdmin && (
-                  <div className="flex justify-end pt-2 mt-1 border-t border-gray-50">
+                  <div className="flex items-center justify-between pt-2 mt-1 border-t border-gray-50" onClick={e => e.stopPropagation()}>
+                    <div className="flex gap-1">
+                      {op.estado !== 'activa' && (
+                        <button
+                          onClick={e => handleEstadoOp(e, op, 'activa')}
+                          className="text-xs px-2 py-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 font-medium transition-colors"
+                          title="Marcar como Activa"
+                        >Activar</button>
+                      )}
+                      {op.estado !== 'cerrada' && (
+                        <button
+                          onClick={e => handleEstadoOp(e, op, 'cerrada')}
+                          className="text-xs px-2 py-1 rounded-lg bg-green-50 text-green-600 hover:bg-green-100 font-medium transition-colors"
+                          title="Marcar como Cerrada"
+                        >Cerrar</button>
+                      )}
+                      {op.estado !== 'borrador' && (
+                        <button
+                          onClick={e => handleEstadoOp(e, op, 'borrador')}
+                          className="text-xs px-2 py-1 rounded-lg bg-gray-50 text-gray-500 hover:bg-gray-100 font-medium transition-colors"
+                          title="Volver a Borrador"
+                        >Borrador</button>
+                      )}
+                    </div>
                     <button onClick={(e) => deleteOperativa(e, op.id)} className="text-xs text-red-400 hover:text-red-600 flex items-center gap-1 transition-colors">
                       <Trash2 size={12}/>Eliminar
                     </button>

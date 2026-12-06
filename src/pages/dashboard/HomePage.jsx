@@ -11,6 +11,9 @@ export default function HomePage() {
   const [loadingStats, setLoadingStats] = useState(true)
   const [analytics, setAnalytics] = useState(null)
   const [unreadChat, setUnreadChat] = useState(0)
+  const [filtroRestEquipo, setFiltroRestEquipo] = useState('todos')
+  const [filtroRestOperativas, setFiltroRestOperativas] = useState('todos')
+  const [filtroRestCartas, setFiltroRestCartas] = useState('todos')
 
   const isSA = user?.role === 'superadmin'
   const isAdmin = ['admin','chef_ejecutivo','management'].includes(user?.role)
@@ -201,22 +204,68 @@ export default function HomePage() {
             </div>
           </div>
 
-          {analytics.operativasHoy && analytics.operativasHoy.length > 0 && (
+          {analytics.operativasStats && (
+            <div className="bg-white rounded-xl shadow-symbio p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <ClipboardList size={16} className="text-indigo-600" />
+                <h3 className="font-semibold text-sm text-gray-700">Operativas — este mes</h3>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-center flex-1">
+                  <p className="text-2xl font-bold text-symbio-black">{analytics.operativasStats.total ?? 0}</p>
+                  <p className="text-xs text-gray-400">Total</p>
+                </div>
+                <div className="text-center flex-1">
+                  <p className={`text-2xl font-bold ${analytics.operativasStats.completadas > 0 ? 'text-green-600' : 'text-gray-400'}`}>{analytics.operativasStats.completadas ?? 0}</p>
+                  <p className="text-xs text-gray-400">Cerradas</p>
+                </div>
+                <div className="text-center flex-1">
+                  <p className={`text-2xl font-bold ${(analytics.operativasStats.total - analytics.operativasStats.completadas) > 0 ? 'text-amber-600' : 'text-gray-400'}`}>{(analytics.operativasStats.total ?? 0) - (analytics.operativasStats.completadas ?? 0)}</p>
+                  <p className="text-xs text-gray-400">Pendientes</p>
+                </div>
+                {analytics.operativasStats.total > 0 && (
+                  <div className="text-center flex-1">
+                    <p className={`text-2xl font-bold ${Math.round(analytics.operativasStats.completadas/analytics.operativasStats.total*100) >= 80 ? 'text-green-600' : 'text-amber-600'}`}>
+                      {Math.round((analytics.operativasStats.completadas ?? 0) / (analytics.operativasStats.total ?? 1) * 100)}%
+                    </p>
+                    <p className="text-xs text-gray-400">Completado</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {analytics.operativasHoy && analytics.operativasHoy.length > 0 && (() => {
+            // Restaurantes únicos con operativas hoy
+            const restOps = [...new Set(analytics.operativasHoy.map(op => op.restaurant_name || 'Sin restaurante'))]
+            const mostrarFiltroOps = restOps.length > 1
+            // Agrupar por restaurante con filtro
+            const opsFiltradas = filtroRestOperativas === 'todos'
+              ? analytics.operativasHoy
+              : analytics.operativasHoy.filter(op => (op.restaurant_name || 'Sin restaurante') === filtroRestOperativas)
+            const opsAgrupadas = opsFiltradas.reduce((acc, op) => {
+              const key = op.restaurant_name || 'Sin restaurante'
+              if (!acc[key]) acc[key] = { total: 0, cerradas: 0 }
+              acc[key].total++
+              if (op.estado === 'cerrada') acc[key].cerradas++
+              return acc
+            }, {})
+            return (
             <div className="bg-white rounded-xl shadow-symbio p-4">
               <div className="flex items-center gap-2 mb-3">
                 <ClipboardList size={16} className="text-indigo-600" />
                 <h3 className="font-semibold text-sm text-gray-700">Operativas hoy</h3>
               </div>
+              {mostrarFiltroOps && (
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  <button onClick={() => setFiltroRestOperativas('todos')} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${filtroRestOperativas === 'todos' ? 'bg-symbio-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-symbio-red'}`}>Todos</button>
+                  {restOps.map(rest => (
+                    <button key={rest} onClick={() => setFiltroRestOperativas(rest)} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors truncate max-w-[120px] ${filtroRestOperativas === rest ? 'bg-symbio-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-symbio-red'}`}>{rest}</button>
+                  ))}
+                </div>
+              )}
               <div className="space-y-2">
-                {Object.entries(
-                  analytics.operativasHoy.reduce((acc, op) => {
-                    const key = op.restaurant_name || 'Sin restaurante'
-                    if (!acc[key]) acc[key] = { total: 0, cerradas: 0 }
-                    acc[key].total++
-                    if (op.estado === 'cerrada') acc[key].cerradas++
-                    return acc
-                  }, {})
-                ).map(([rest, data]) => (
+                {Object.entries(opsAgrupadas).map(([rest, data]) => (
                   <div key={rest} className="flex items-center justify-between text-sm">
                     <span className="text-gray-600 truncate flex-1">{rest}</span>
                     <div className="flex items-center gap-2 ml-2">
@@ -234,17 +283,42 @@ export default function HomePage() {
                 ))}
               </div>
             </div>
-          )}
+            )
+          })()}
 
-          {analytics.rolesStats && analytics.rolesStats.length > 0 && (
+          {analytics.rolesStats && analytics.rolesStats.length > 0 && (() => {
+            // Obtener restaurantes únicos con usuarios
+            const restEquipo = analytics.rolesPorRestaurante
+              ? [...new Set(analytics.rolesPorRestaurante.map(r => r.restaurant_name || 'Sin restaurante'))]
+              : []
+            const mostrarFiltroEquipo = restEquipo.length > 1
+            // Filtrar roles por restaurante seleccionado
+            const rolesFiltrados = filtroRestEquipo === 'todos'
+              ? analytics.rolesStats
+              : (() => {
+                  const usersRest = (analytics.rolesPorRestaurante || []).filter(r => (r.restaurant_name || 'Sin restaurante') === filtroRestEquipo)
+                  const roleCounts = {}
+                  usersRest.forEach(r => { roleCounts[r.role] = (roleCounts[r.role] || 0) + parseInt(r.cnt) })
+                  return Object.entries(roleCounts).map(([role, cnt]) => ({ role, cnt }))
+                })()
+            const totalEquipo = rolesFiltrados.reduce((s, r) => s + parseInt(r.cnt), 0)
+            return (
             <div className="bg-white rounded-xl shadow-symbio p-4">
               <div className="flex items-center gap-2 mb-3">
                 <Users size={16} className="text-purple-600" />
                 <h3 className="font-semibold text-sm text-gray-700">Equipo activo</h3>
-                <span className="ml-auto text-xs text-gray-400">{analytics.rolesStats.reduce((s, r) => s + parseInt(r.cnt), 0)} usuarios</span>
+                <span className="ml-auto text-xs text-gray-400">{totalEquipo} usuarios</span>
               </div>
+              {mostrarFiltroEquipo && (
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  <button onClick={() => setFiltroRestEquipo('todos')} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${filtroRestEquipo === 'todos' ? 'bg-symbio-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-symbio-red'}`}>Todos</button>
+                  {restEquipo.map(rest => (
+                    <button key={rest} onClick={() => setFiltroRestEquipo(rest)} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors truncate max-w-[120px] ${filtroRestEquipo === rest ? 'bg-symbio-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-symbio-red'}`}>{rest}</button>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
-                {analytics.rolesStats.map(r => {
+                {rolesFiltrados.map(r => {
                   const roleLabels = { admin: 'Admin', chef_ejecutivo: 'Chef Ejec.', management: 'Management', chef: 'Chef', staff: 'Staff' }
                   const roleColors = { admin: 'bg-red-100 text-red-700', chef_ejecutivo: 'bg-orange-100 text-orange-700', management: 'bg-blue-100 text-blue-700', chef: 'bg-green-100 text-green-700', staff: 'bg-gray-100 text-gray-600' }
                   return (
@@ -255,17 +329,32 @@ export default function HomePage() {
                 })}
               </div>
             </div>
-          )}
+            )
+          })()}
 
-          {analytics.cartasActivas && analytics.cartasActivas.length > 0 && (
+          {analytics.cartasActivas && analytics.cartasActivas.length > 0 && (() => {
+            const restCartas = [...new Set(analytics.cartasActivas.map(c => c.restaurant_name || 'Sin restaurante'))]
+            const mostrarFiltroCartas = restCartas.length >= 1
+            const cartasFiltradas = filtroRestCartas === 'todos'
+              ? analytics.cartasActivas
+              : analytics.cartasActivas.filter(c => (c.restaurant_name || 'Sin restaurante') === filtroRestCartas)
+            return (
             <div className="bg-white rounded-xl shadow-symbio p-4">
               <div className="flex items-center gap-2 mb-3">
                 <BookMarked size={16} className="text-amber-600" />
                 <h3 className="font-semibold text-sm text-gray-700">Cartas en vigor</h3>
-                <span className="ml-auto text-xs text-gray-400">{analytics.cartasActivas.length} carta{analytics.cartasActivas.length !== 1 ? 's' : ''}</span>
+                <span className="ml-auto text-xs text-gray-400">{cartasFiltradas.length} carta{cartasFiltradas.length !== 1 ? 's' : ''}</span>
               </div>
+              {mostrarFiltroCartas && (
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  <button onClick={() => setFiltroRestCartas('todos')} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${filtroRestCartas === 'todos' ? 'bg-symbio-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-symbio-red'}`}>Todos</button>
+                  {restCartas.map(rest => (
+                    <button key={rest} onClick={() => setFiltroRestCartas(rest)} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors truncate max-w-[120px] ${filtroRestCartas === rest ? 'bg-symbio-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-symbio-red'}`}>{rest}</button>
+                  ))}
+                </div>
+              )}
               <div className="space-y-3">
-                {analytics.cartasActivas.map(carta => {
+                {cartasFiltradas.map(carta => {
                   const metrica = analytics.cartasConMetricas?.find(m => m.id === carta.id)
                   const ultimaRevision = analytics.timelineRevisiones?.find(r => r.carta_id === carta.id)
                   const cambiosComp = analytics.timelineComposicion?.find(c => c.carta_id === carta.id)
@@ -327,7 +416,8 @@ export default function HomePage() {
                 })}
               </div>
             </div>
-          )}
+            )
+          })()}
         </div>
       )}
 
