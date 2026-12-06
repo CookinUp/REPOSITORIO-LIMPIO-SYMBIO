@@ -1292,15 +1292,15 @@ export default function FichasTecnicasPage() {
                   <div key={i} className="flex justify-between items-center py-2 border-b border-gray-100 text-sm">
                     <span className="text-gray-500 text-xs">{new Date(h.fecha).toLocaleDateString('es-ES')}</span>
                     <div className="flex gap-4">
-                      <span className="text-green-700">Coste: <strong>{parseFloat(h.coste_pax).toFixed(2)}€</strong></span>
-                      <span className="text-symbio-red">PVP: <strong>{parseFloat(h.pvp).toFixed(2)}€</strong></span>
-                      <span className="text-gray-600">FC: <strong>{parseFloat(h.food_cost_real).toFixed(1)}%</strong></span>
+                      <span className="text-green-700">Coste/pax: <strong>{parseFloat(h.coste_nuevo).toFixed(2)}€</strong></span>
+                      <span className="text-symbio-red">PVP: <strong>{parseFloat(h.pvp_nuevo).toFixed(2)}€</strong></span>
+                      <span className="text-gray-600">FC: <strong>{parseFloat(h.fc_nuevo).toFixed(1)}%</strong></span>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-            <p className="text-xs text-amber-600 bg-amber-50 rounded-lg p-2 mt-3">💡 Próximamente: el historial se registrará automáticamente cada vez que cambien los precios de los ingredientes.</p>
+            
           </div>
           <div className="p-4 border-t flex justify-end">
             <button onClick={() => setHistorialModal(null)} className="btn-secondary btn-sm">Cerrar</button>

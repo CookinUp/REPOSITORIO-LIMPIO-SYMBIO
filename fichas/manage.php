@@ -111,6 +111,26 @@ if($method==='PUT'){
         Database::run("UPDATE fichas_tecnicas SET total_cost=?,cost_per_portion=?,pvp=?,pvp_with_vat=?,gross_margin=?,updated_at=NOW() WHERE id=?",[$totalCost,$costPerPortion,$pvp,$pvpVat,$grossMargin,$id]);
         Database::commit();
         logActivity($user['id'],$clientId,'update_ficha','ficha_tecnica',$id);
+        // Registrar historial de costes si cambió el coste
+        $costoAnterior=(float)($recipe['total_cost']??0);
+        $pvpAnterior=(float)($recipe['pvp']??0);
+        $pvpDeseadoAnterior=(float)($recipe['pvp_deseado']??0);
+        $fcAnterior=(float)($recipe['ratio_cost_income']??0);
+        $costoNuevo=round($totalCost,4);
+        $pvpNuevo=$pvp;
+        $pvpDeseadoNuevo=isset($body['pvpDeseado'])?round((float)$body['pvpDeseado'],2):(float)($recipe['pvp_deseado']??0);
+        $fcNuevo=$ratio;
+        $hayCambio=abs($costoNuevo-$costoAnterior)>0.001||abs($pvpNuevo-$pvpAnterior)>0.001||abs($pvpDeseadoNuevo-$pvpDeseadoAnterior)>0.001;
+        if($hayCambio){
+            try{
+                $hasHistTable=false;
+                try{Database::get('SELECT id FROM ficha_cost_history LIMIT 1');$hasHistTable=true;}catch(Exception $e){}
+                if($hasHistTable){
+                    Database::run("INSERT INTO ficha_cost_history (ficha_id,client_id,fecha,coste_anterior,coste_nuevo,pvp_anterior,pvp_nuevo,pvp_deseado_anterior,pvp_deseado_nuevo,fc_anterior,fc_nuevo,usuario) VALUES (?,?,CURDATE(),?,?,?,?,?,?,?,?,?)",
+                        [$id,$clientId,$costoAnterior,$costoNuevo,$pvpAnterior,$pvpNuevo,$pvpDeseadoAnterior,$pvpDeseadoNuevo,$fcAnterior,$fcNuevo,$user['email']??'']);
+                }
+            }catch(Exception $e){}
+        }
         Response::success(['totalCost'=>round($totalCost,2),'costPerPortion'=>round($costPerPortion,2),'pvp'=>$pvp,'pvpWithVat'=>$pvpVat,'grossMargin'=>$grossMargin],'Ficha actualizada correctamente');
     }catch(Throwable $e){Database::rollback();Response::error('Error al actualizar: '.$e->getMessage(),500);}
 }

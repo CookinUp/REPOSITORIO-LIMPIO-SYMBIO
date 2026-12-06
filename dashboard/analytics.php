@@ -48,6 +48,12 @@ $operativasHoy=safeAll("SELECT od.restaurant_id,r.name as restaurant_name,od.est
 // Roles de usuarios activos
 $rolesStats=safeAll("SELECT role,COUNT(*) as cnt FROM users WHERE client_id=? AND is_active=1 GROUP BY role ORDER BY cnt DESC",[$clientId]);
 
+// Roles por restaurante (para filtro en KPI equipo activo)
+$rolesPorRestaurante=safeAll("SELECT u.role,u.restaurant_id,r.name as restaurant_name,COUNT(*) as cnt FROM users u LEFT JOIN restaurants r ON u.restaurant_id=r.id WHERE u.client_id=? AND u.is_active=1 GROUP BY u.role,u.restaurant_id,r.name ORDER BY r.name,u.role",[$clientId]);
+
+// Restaurantes con usuarios asignados (para el selector del KPI)
+$restaurantesActivos=safeAll("SELECT DISTINCT r.id,r.name FROM users u JOIN restaurants r ON u.restaurant_id=r.id WHERE u.client_id=? AND u.is_active=1 AND u.restaurant_id IS NOT NULL ORDER BY r.name",[$clientId]);
+
 // Cartas activas (en vigor) con info de temporada
 $cartasActivas=safeAll("SELECT c.id,c.name,c.season,c.year,c.is_active,c.en_vigor,c.restaurant_id,
     r.name as restaurant_name,r.es_temporada,r.fecha_apertura_temporada,r.fecha_cierre_temporada
@@ -175,6 +181,8 @@ Response::success([
     'cartasMetricas'=>$cartasConMetricas,
     'operativasHoy'=>$operativasHoy,
     'rolesStats'=>$rolesStats,
+    'rolesPorRestaurante'=>$rolesPorRestaurante,
+    'restaurantesActivos'=>$restaurantesActivos,
     'cartasActivas'=>$cartasActivas,
     'cartasConMetricas'=>$cartasConMetricas,
     'timelineRevisiones'=>$timelineRevisiones,
