@@ -1,0 +1,17 @@
+<?php
+require_once __DIR__.'/../config/bootstrap.php';
+if($_SERVER['REQUEST_METHOD']!=='POST')Response::error('Metodo no permitido',405);
+$user=Auth::requireAdmin();Auth::requireActiveLicense($user);Auth::blockIfReadOnly();
+$clientId=(int)$user['clientId'];if(!$clientId)Response::error('Error: cliente no identificado',400);
+if(!isset($_FILES['file']))Response::error('No se recibio ningun archivo',400);
+$file=$_FILES['file'];if($file['error']!==UPLOAD_ERR_OK)Response::error('Error al subir el archivo',400);
+$handle=fopen($file['tmp_name'],'r');if(!$handle)Response::error('No se pudo leer el archivo',500);
+$imported=0;$errors=[];$lineNum=0;
+$firstLine=fgets($handle);rewind($handle);$sep=strpos($firstLine,';')!==false?';':',';
+$header=fgetcsv($handle,0,$sep);$lineNum++;
+$headerMap=[];$colNames=['cif'=>['cif','nif','cif/nif'],'name'=>['nombre','name','proveedor'],'products_desc'=>['productos','descripcion','products_desc','descripción'],'phone'=>['telefono','teléfono','phone','tel'],'address'=>['direccion','dirección','address'],'postal_code'=>['cp','codigo postal','código postal','postal_code'],'city'=>['ciudad','city','localidad'],'province'=>['provincia','province'],'country'=>['pais','país','country'],'email'=>['email','correo'],'website'=>['web','website','url'],'contact_name'=>['contacto','contact_name','nombre contacto'],'contact_phone'=>['tel contacto','telefono contacto','contact_phone'],'contact_email'=>['email contacto','contact_email'],'notes'=>['notas','notes','observaciones']];
+foreach($header as $i=>$h){$hLower=strtolower(trim($h));foreach($colNames as $field=>$aliases){if(in_array($hLower,$aliases)){$headerMap[$field]=$i;break;}}}
+if(!isset($headerMap['name']))Response::error('El archivo debe tener una columna "Nombre" o "name"',400);
+while(($row=fgetcsv($handle,0,$sep))!==false){$lineNum++;if(empty(array_filter($row)))continue;$name=sanitize($row[$headerMap['name']]??'');if(!$name){$errors[]="Línea $lineNum: nombre vacío, omitida";continue;}$existing=Database::get('SELECT id FROM suppliers WHERE name=? AND client_id=?',[$name,$clientId]);if($existing){$errors[]="Línea $lineNum: '$name' ya existe, omitida";continue;}try{Database::run("INSERT INTO suppliers (client_id,cif,name,products_desc,phone,address,postal_code,city,province,country,email,website,contact_name,contact_phone,contact_email,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$clientId,sanitize($row[$headerMap['cif']??-1]??''),$name,sanitize($row[$headerMap['products_desc']??-1]??''),sanitize($row[$headerMap['phone']??-1]??''),sanitize($row[$headerMap['address']??-1]??''),sanitize($row[$headerMap['postal_code']??-1]??''),sanitize($row[$headerMap['city']??-1]??''),sanitize($row[$headerMap['province']??-1]??''),sanitize($row[$headerMap['country']??-1]??'España'),sanitize($row[$headerMap['email']??-1]??''),sanitize($row[$headerMap['website']??-1]??''),sanitize($row[$headerMap['contact_name']??-1]??''),sanitize($row[$headerMap['contact_phone']??-1]??''),sanitize($row[$headerMap['contact_email']??-1]??''),sanitize($row[$headerMap['notes']??-1]??''),$user['email']]);$imported++;}catch(Exception $e){$errors[]="Línea $lineNum: error al insertar '$name'";}}
+fclose($handle);logActivity($user['id'],$clientId,'import_suppliers','supplier',null,"Importados: $imported");
+Response::success(['imported'=>$imported,'errors'=>$errors],$imported>0?"Se importaron $imported proveedores correctamente":'No se importaron proveedores');

@@ -1,0 +1,11 @@
+<?php
+require_once __DIR__.'/../config/bootstrap.php';
+$tokenFromGet=getParam('token','');
+if($tokenFromGet){$payload=JWT::decode($tokenFromGet,JWT_SECRET);if(!$payload||isset($payload['_expired']))Response::unauthorized('Token invalido');$user=$payload;}
+else{$user=Auth::authenticate();}
+$clientId=(int)($user['clientId']??$user['client_id']??0);if(!$clientId)Response::error('Cliente no identificado',400);
+$format=getParam('format','excel');
+$suppliers=Database::all("SELECT cif,name,products_desc,phone,address,postal_code,city,province,country,email,website,contact_name,contact_phone,contact_email,notes FROM suppliers WHERE client_id=? AND is_active=1 ORDER BY name ASC",[$clientId]);
+if($format==='excel'){header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename="proveedores_'.date('Y-m-d').'.csv"');echo "\xEF\xBB\xBF";echo "CIF/NIF;Nombre;Productos/Descripción;Teléfono;Dirección;Código Postal;Ciudad;Provincia;País;Email;Web;Contacto;Tel. Contacto;Email Contacto;Notas\n";foreach($suppliers as $s){echo implode(';',array_map(fn($v)=>'"'.str_replace('"','""',$v??'').'"',array_values($s)))."\n";}exit;}
+if($format==='pdf'){header('Content-Type: text/html; charset=UTF-8');$rows='';foreach($suppliers as $s){$rows.="<tr><td>".htmlspecialchars($s['cif']??'')."</td><td><strong>".htmlspecialchars($s['name'])."</strong></td><td>".htmlspecialchars($s['products_desc']??'')."</td><td>".htmlspecialchars($s['phone']??'')."</td><td>".htmlspecialchars($s['city']??'')."</td><td>".htmlspecialchars($s['email']??'')."</td></tr>";}echo "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Proveedores</title><style>body{font-family:Arial,sans-serif;font-size:10px;margin:20px;}table{width:100%;border-collapse:collapse;}th{background:#1a1a1a;color:white;padding:5px 6px;text-align:left;font-size:9px;}td{padding:4px 6px;border-bottom:1px solid #eee;}</style></head><body><h1 style='font-size:16px;'>Listado de Proveedores</h1><p style='color:#666;font-size:10px;'>".date('d/m/Y H:i')." · ".count($suppliers)." proveedores</p><table><thead><tr><th>CIF</th><th>Nombre</th><th>Productos</th><th>Teléfono</th><th>Ciudad</th><th>Email</th></tr></thead><tbody>$rows</tbody></table><script>window.onload=()=>window.print();</script></body></html>";exit;}
+Response::error('Formato no válido',400);
