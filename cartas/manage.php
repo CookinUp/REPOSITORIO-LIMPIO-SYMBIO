@@ -36,10 +36,23 @@ if($method==='GET'){
 }
 if($method==='PUT'){
     Auth::requireActiveLicense($user);if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();
-    $carta=$isSA?Database::get('SELECT * FROM cartas WHERE id=? AND is_active=1',[$id]):Database::get('SELECT * FROM cartas WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
+    $carta=$isSA?Database::get('SELECT * FROM cartas WHERE id=?',[$id]):Database::get('SELECT * FROM cartas WHERE id=? AND client_id=?',[$id,$clientId]);
     if(!$carta)Response::notFound('Carta no encontrada');
     $body=getBody();
-    Database::run("UPDATE cartas SET restaurant_id=?,business_client_id=?,chef_ejecutivo_id=?,chef_id=?,name=?,season=?,year=?,objetivo_food_cost=?,precio_medio_comida=?,precio_medio_plato=?,ticket_medio_pax=?,cubiertos_previstos_dia=?,ratio_staff_objetivo=?,nivel_complejidad=?,notes=?,updated_at=NOW() WHERE id=?",
+    // Toggle activa/inactiva
+    if(isset($body['isActive'])){
+        $nuevoEstado=$body['isActive']?1:0;
+        Database::run('UPDATE cartas SET is_active=?,updated_at=NOW() WHERE id=?',[$nuevoEstado,$id]);
+        Response::success(['id'=>$id,'is_active'=>$nuevoEstado],'Estado actualizado');
+    }
+    if(isset($body['enVigor'])){
+        $nuevoEstado=$body['enVigor']?1:0;
+        Database::run('UPDATE cartas SET en_vigor=?,updated_at=NOW() WHERE id=?',[$nuevoEstado,$id]);
+        logActivity($user['id'],$clientId,$nuevoEstado?'activate_carta':'deactivate_carta','carta',$id);
+        Response::success([],($nuevoEstado?'Carta activada':'Carta desactivada').' correctamente');
+    }
+    $enVigorVal=isset($body['enVigor'])?($body['enVigor']?1:0):($carta['en_vigor']??1);
+    Database::run("UPDATE cartas SET restaurant_id=?,business_client_id=?,chef_ejecutivo_id=?,chef_id=?,name=?,season=?,year=?,objetivo_food_cost=?,precio_medio_comida=?,precio_medio_plato=?,ticket_medio_pax=?,cubiertos_previstos_dia=?,ratio_staff_objetivo=?,nivel_complejidad=?,notes=?,en_vigor=?,updated_at=NOW() WHERE id=?",
         [!empty($body['restaurantId'])?(int)$body['restaurantId']:null,
          !empty($body['businessClientId'])?(int)$body['businessClientId']:null,
          !empty($body['chefEjecutivoId'])?(int)$body['chefEjecutivoId']:null,
@@ -55,13 +68,14 @@ if($method==='PUT'){
          $body['ratioStaffObjetivo']??$carta['ratio_staff_objetivo']??35,
          $body['nivelComplejidad']??$carta['nivel_complejidad'],
          (string)($body['notes']??$carta['notes']??''),
+         $enVigorVal,
          $id]);
     logActivity($user['id'],$clientId,'update_carta','carta',$id);
     Response::success([],'Carta actualizada correctamente');
 }
 if($method==='DELETE'){
     Auth::requireActiveLicense($user);if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();
-    $carta=$isSA?Database::get('SELECT * FROM cartas WHERE id=? AND is_active=1',[$id]):Database::get('SELECT * FROM cartas WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
+    $carta=$isSA?Database::get('SELECT * FROM cartas WHERE id=?',[$id]):Database::get('SELECT * FROM cartas WHERE id=? AND client_id=?',[$id,$clientId]);
     if(!$carta)Response::notFound('Carta no encontrada');
     // Borrado físico para optimizar BD
     Database::run('DELETE FROM cartas WHERE id=?',[$id]);

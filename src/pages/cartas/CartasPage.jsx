@@ -114,6 +114,7 @@ export default function CartasPage() {
   const [showNewRevision, setShowNewRevision] = useState(false)
   const [groupByPartida, setGroupByPartida] = useState(false)
   const [secciones, setSecciones] = useState([])
+  const [showInactivas, setShowInactivas] = useState(false)
   const [editingSeccion, setEditingSeccion] = useState(null) // id de sección en edición
   const [revisionData, setRevisionData] = useState({ fechaRevision: '', fechaInicio: '', fechaFin: '', cubiertosperiodo: '', facturacionTotal: '', notas: '', platos: [] })
   const [savingRevision, setSavingRevision] = useState(false)
@@ -132,10 +133,10 @@ export default function CartasPage() {
 
   const load = useCallback((forcePage) => {
     setLoading(true)
-    api.get('/cartas', { params: { search, restaurant_id: filterRest||undefined, page: forcePage ?? page, limit } })
+    api.get('/cartas', { params: { search, restaurant_id: filterRest||undefined, page: forcePage ?? page, limit, showInactive: showInactivas ? '1' : '0' } })
       .then(r => { setCartas(r.data.cartas || []); setTotal(r.data.total || 0) })
       .catch(() => {}).finally(() => setLoading(false))
-  }, [search, filterRest, page])
+  }, [search, filterRest, page, showInactivas])
 
   useEffect(() => { loadMeta() }, [])
   useEffect(() => { load() }, [load])
@@ -175,7 +176,8 @@ export default function CartasPage() {
         cubiertosPrevistosDia: d.cubiertos_previstos_dia || 0,
         ratioStaffObjetivo: ratioFinal,
         nivelComplejidad: nivelFinal,
-        notes: d.notes || ''
+        notes: d.notes || '',
+        enVigor: d.en_vigor !== 0
       })
     } catch {} finally { setLoadingDetail(false) }
   }
@@ -401,6 +403,24 @@ export default function CartasPage() {
     catch (err) { toast.error(err.response?.data?.error || 'Error') }
   }
 
+  const toggleActivaCarta = async (c) => {
+    const nuevoEstado = c.is_active === 0 ? true : false
+    try {
+      await api.put(`/cartas/${c.id}`, { isActive: nuevoEstado })
+      toast.success(nuevoEstado ? 'Carta activada ✅' : 'Carta desactivada ⚫')
+      load()
+    } catch(e) { toast.error('Error al cambiar estado') }
+  }
+
+  const toggleEnVigor = async (c) => {
+    const nuevoEstado = c.en_vigor === 0 ? true : false
+    try {
+      await api.put(`/cartas/${c.id}`, { enVigor: nuevoEstado })
+      toast.success(nuevoEstado ? 'Carta marcada como En Vigor ✅' : 'Carta marcada como No en Vigor ⚫')
+      load()
+    } catch(e) { toast.error('Error al cambiar estado') }
+  }
+
   const openPdf = (id, mode) => {
     const token = localStorage.getItem('accessToken')
     window.open(`/api/cartas/pdf/${id}?token=${token}&mode=${mode}`, '_blank')
@@ -469,7 +489,9 @@ export default function CartasPage() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div><h1 className="text-2xl font-bold text-symbio-black">Cartas</h1><p className="text-gray-500 text-sm">{total} cartas</p></div>
-        {isAdmin && <button onClick={openCreate} className="btn-primary btn-sm"><Plus size={15} />Nueva Carta</button>}
+        <div className="flex items-center gap-2 flex-wrap">
+            {isAdmin && <button onClick={openCreate} className="btn-primary btn-sm"><Plus size={15} />Nueva Carta</button>}
+          </div>
       </div>
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-[200px]"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} placeholder="Buscar carta..." className="input-field pl-9" /></div>
@@ -487,7 +509,14 @@ export default function CartasPage() {
             {cartas.map(c => (
               <div key={c.id} className="bg-white rounded-xl shadow-symbio hover:shadow-symbio-lg transition-shadow p-4">
                 <div className="flex items-start justify-between mb-2">
-                  <div className="flex-1 min-w-0"><h3 className="font-semibold text-sm text-symbio-black truncate">{c.name}</h3><p className="text-xs text-gray-400 mt-0.5">{c.season} {c.year ? `· ${c.year}` : ''}</p></div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="font-semibold text-sm text-symbio-black truncate">{c.name}</h3>
+                      {c.is_active === 0 && <span className="text-xs bg-gray-100 text-gray-400 rounded-full px-2 py-0.5 flex-shrink-0">Inactiva</span>}
+                      {c.en_vigor === 0 && c.is_active !== 0 && <span className="text-xs bg-amber-100 text-amber-600 rounded-full px-2 py-0.5 flex-shrink-0">No en vigor</span>}
+                    </div>
+                    <p className="text-xs text-gray-400 mt-0.5">{c.season} {c.year ? `· ${c.year}` : ''}</p>
+                  </div>
                   <span className="badge-blue text-xs ml-2 flex-shrink-0">{c.ficha_count} fichas</span>
                 </div>
                 {c.restaurant_name && <p className="text-xs text-gray-500 mb-1 truncate">{c.restaurant_name}</p>}
@@ -499,6 +528,15 @@ export default function CartasPage() {
                   <button onClick={() => openAllergensPdf(c.id)} className="btn-outline btn-sm" title="PDF Alérgenos"><AlertTriangle size={12} /></button>
                   <button onClick={() => openIngredientesPdf(c.id)} className="btn-secondary btn-sm" title="Ingredientes PDF"><ShoppingBag size={12} /></button>
                   <button onClick={() => openExcel(c.id)} className="btn-secondary btn-sm" title="Excel Escandallos"><FileSpreadsheet size={12} /></button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => toggleEnVigor(c)}
+                      className={`btn-sm flex-shrink-0 ${c.en_vigor !== 0 ? 'btn-outline' : 'btn-secondary'}`}
+                      title={c.en_vigor !== 0 ? 'Marcar como No en Vigor' : 'Marcar como En Vigor'}
+                    >
+                      {c.en_vigor !== 0 ? '🟢' : '⚫'}
+                    </button>
+                  )}
                   {isAdmin && <button onClick={() => deleteCarta(c.id)} className="btn-danger btn-sm"><Trash2 size={12} /></button>}
                 </div>
               </div>
@@ -586,6 +624,19 @@ export default function CartasPage() {
                       </div>
                     </div>
                     <div><label className="label">Notas</label><textarea {...register('notes')} rows={3} className="input-field resize-none" /></div>
+                    {/* Check En vigor */}
+                    <div className="flex items-center gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                      <input
+                        type="checkbox"
+                        id="enVigor"
+                        {...register('enVigor')}
+                        className="w-4 h-4 accent-symbio-red"
+                      />
+                      <label htmlFor="enVigor" className="cursor-pointer">
+                        <span className="text-sm font-semibold text-gray-700">Carta en vigor</span>
+                        <p className="text-xs text-gray-500">Marca esta carta como actualmente en uso en el restaurante. Solo las cartas en vigor aparecen en el dashboard y en los análisis.</p>
+                      </label>
+                    </div>
                     {/* Panel comparativa objetivos vs real */}
                     {modal !== 'create' && cartaDetail?.revisiones?.length > 0 && (() => {
                       const lastRev = cartaDetail.revisiones[0]

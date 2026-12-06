@@ -39,7 +39,7 @@ $pctCumplimiento=$diasMes>0?round($diasConReg/$diasMes*100):0;
 $diasSinRegistros=max(0,min(date('d'),$diasMes)-$diasConReg);
 
 // Cartas con métricas
-$cartasConMetricas=safeAll("SELECT c.id,c.name,AVG(ft.cost_per_portion) as avg_coste,AVG(ft.pvp) as avg_pvp,AVG(ft.ratio_cost_income) as avg_fc,COUNT(ft.id) as total_fichas FROM cartas c JOIN carta_fichas cf ON cf.carta_id=c.id JOIN fichas_tecnicas ft ON ft.id=cf.ficha_id WHERE c.client_id=? AND c.is_active=1 AND ft.cost_per_portion>0 GROUP BY c.id,c.name ORDER BY c.name",[$clientId]);
+$cartasConMetricas=safeAll("SELECT c.id,c.name,AVG(ft.cost_per_portion) as avg_coste,AVG(ft.pvp) as avg_pvp,AVG(ft.ratio_cost_income) as avg_fc,COUNT(ft.id) as total_fichas FROM cartas c JOIN carta_fichas cf ON cf.carta_id=c.id JOIN fichas_tecnicas ft ON ft.id=cf.ficha_id WHERE c.client_id=? AND c.is_active=1 AND (c.en_vigor=1 OR c.en_vigor IS NULL) AND ft.cost_per_portion>0 GROUP BY c.id,c.name ORDER BY c.name",[$clientId]);
 
 // Operativas de HOY por restaurante
 $hoy=date('Y-m-d');
@@ -48,4 +48,77 @@ $operativasHoy=safeAll("SELECT od.restaurant_id,r.name as restaurant_name,od.est
 // Roles de usuarios activos
 $rolesStats=safeAll("SELECT role,COUNT(*) as cnt FROM users WHERE client_id=? AND is_active=1 GROUP BY role ORDER BY cnt DESC",[$clientId]);
 
-Response::success(['stats'=>$stats,'costStats'=>$costStats,'topFichas'=>$topFichas,'topRecetas'=>$topRecetas,'operativasStats'=>$operativasStats,'stockBajo'=>$stockBajo,'alertasPendientes'=>$alertasPendientes,'incidenciasAppcc'=>$incidenciasAppcc,'mesActual'=>$mesActual,'appccCumplimiento'=>$pctCumplimiento,'appccDiasSin'=>$diasSinRegistros,'appccDiasCon'=>$diasConReg,'cartasMetricas'=>$cartasConMetricas,'operativasHoy'=>$operativasHoy,'rolesStats'=>$rolesStats]);
+// ── TIMELINE DE ACTIVIDAD DE CARTAS ──────────────────────────────────────────
+// Cartas activas con info de temporada por restaurante
+$cartasActivas=safeAll("SELECT c.id,c.name,c.season,c.year,c.is_active,c.en_vigor,c.restaurant_id,
+    r.name as restaurant_name,r.es_temporada,r.fecha_apertura_temporada,r.fecha_cierre_temporada
+    FROM cartas c
+    LEFT JOIN restaurants r ON c.restaurant_id=r.id
+    WHERE c.client_id=? AND c.is_active=1 AND (c.en_vigor=1 OR c.en_vigor IS NULL)
+    ORDER BY r.name,c.name",[$clientId]);
+
+// Timeline: revisiones BCG recientes (últimos 90 días)
+$timelineRevisiones=safeAll("SELECT cr.id,cr.carta_id,cr.fecha_revision,cr.fecha_inicio,cr.fecha_fin,
+    c.name as carta_name,c.restaurant_id,r.name as restaurant_name,
+    COUNT(crp.id) as total_platos,
+    SUM(CASE WHEN crp.clasificacion_global='estrella' THEN 1 ELSE 0 END) as estrellas,
+    SUM(CASE WHEN crp.clasificacion_global='vaca' THEN 1 ELSE 0 END) as vacas,
+    SUM(CASE WHEN crp.clasificacion_global='perro' THEN 1 ELSE 0 END) as perros,
+    SUM(CASE WHEN crp.clasificacion_global='puzzle' THEN 1 ELSE 0 END) as puzzles
+    FROM carta_revisiones cr
+    JOIN cartas c ON cr.carta_id=c.id
+    LEFT JOIN restaurants r ON c.restaurant_id=r.id
+    LEFT JOIN carta_revision_platos crp ON crp.revision_id=cr.id
+    WHERE c.client_id=? AND cr.fecha_revision>=DATE_SUB(NOW(),INTERVAL 90 DAY)
+    GROUP BY cr.id,cr.carta_id,cr.fecha_revision,cr.fecha_inicio,cr.fecha_fin,c.name,c.restaurant_id,r.name
+    ORDER BY cr.fecha_revision DESC
+    LIMIT 20",[$clientId]);
+
+// Timeline: revisiones de staff recientes (últimos 90 días)
+$timelineStaff=safeAll("SELECT csr.id,csr.carta_id,csr.fecha_revision,csr.periodo_label,
+    csr.recomendacion,csr.staff_real,csr.staff_sugerido,
+    c.name as carta_name,c.restaurant_id,r.name as restaurant_name
+    FROM carta_staff_revisiones csr
+    JOIN cartas c ON csr.carta_id=c.id
+    LEFT JOIN restaurants r ON c.restaurant_id=r.id
+    WHERE c.client_id=? AND csr.fecha_revision>=DATE_SUB(NOW(),INTERVAL 90 DAY)
+    ORDER BY csr.fecha_revision DESC
+    LIMIT 10",[$clientId]);
+
+// Timeline: cambios de composición recientes (fichas añadidas/eliminadas en cartas, últimos 30 días)
+$timelineComposicion=safeAll("SELECT cf.carta_id,cf.created_at,
+    c.name as carta_name,c.restaurant_id,r.name as restaurant_name,
+    COUNT(cf.id) as cambios,
+    GROUP_CONCAT(ft.name ORDER BY cf.created_at DESC SEPARATOR ', ') as fichas_nombres
+    FROM carta_fichas cf
+    JOIN cartas c ON cf.carta_id=c.id
+    LEFT JOIN restaurants r ON c.restaurant_id=r.id
+    LEFT JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id
+    WHERE c.client_id=? AND cf.created_at>=DATE_SUB(NOW(),INTERVAL 30 DAY)
+    GROUP BY cf.carta_id,DATE(cf.created_at),c.name,c.restaurant_id,r.name
+    ORDER BY cf.created_at DESC
+    LIMIT 10",[$clientId]);
+
+Response::success([
+    'stats'=>$stats,
+    'costStats'=>$costStats,
+    'topFichas'=>$topFichas,
+    'topRecetas'=>$topRecetas,
+    'operativasStats'=>$operativasStats,
+    'stockBajo'=>$stockBajo,
+    'alertasPendientes'=>$alertasPendientes,
+    'incidenciasAppcc'=>$incidenciasAppcc,
+    'mesActual'=>$mesActual,
+    'appccCumplimiento'=>$pctCumplimiento,
+    'appccDiasSin'=>$diasSinRegistros,
+    'appccDiasCon'=>$diasConReg,
+    'cartasMetricas'=>$cartasConMetricas,
+    'operativasHoy'=>$operativasHoy,
+    'rolesStats'=>$rolesStats,
+    // Nuevos
+    'cartasActivas'=>$cartasActivas,
+    'cartasConMetricas'=>$cartasConMetricas,
+    'timelineRevisiones'=>$timelineRevisiones,
+    'timelineStaff'=>$timelineStaff,
+    'timelineComposicion'=>$timelineComposicion,
+]);
