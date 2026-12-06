@@ -20,7 +20,10 @@ $rev=Database::get('SELECT * FROM carta_revisiones WHERE id=? AND carta_id=?',[$
 if(!$rev)Response::notFound('Revisión no encontrada');
 
 // Cargar platos de la revisión
-$platos=Database::all('SELECT * FROM carta_revision_platos WHERE revision_id=? ORDER BY uds_vendidas DESC',[$revId]);
+$platos=Database::all('SELECT crp.*,cs.nombre as seccion_nombre FROM carta_revision_platos crp LEFT JOIN carta_secciones cs ON crp.seccion_id=cs.id WHERE crp.revision_id=? ORDER BY COALESCE(cs.sort_order,9999),cs.nombre,crp.uds_vendidas DESC',[$revId]);
+
+// Cargar secciones de la carta
+$seccionesCarta=Database::all('SELECT * FROM carta_secciones WHERE carta_id=? ORDER BY sort_order,id',[$cartaId]);
 
 // Calcular KPIs
 $totalUds=array_sum(array_column($platos,'uds_vendidas'));
@@ -63,29 +66,84 @@ $restaurantAddr=trim(($carta['restaurant_address']??'').($carta['restaurant_city
 $numRev=Database::get('SELECT COUNT(*) as n FROM carta_revisiones WHERE carta_id=? AND id<=?',[$cartaId,$revId]);
 $nRevision=(int)($numRev['n']??1);
 
-// Filas de platos
-$platosRows='';
-foreach($platos as $p){
-    $uds=(float)($p['uds_vendidas']??0);
-    $pvp=(float)($p['pvp_sin_iva']??0);
-    $fc=(float)($p['food_cost']??0);
-    $margen=$pvp-$fc;
-    $popular=$totalUds>0?($uds/$totalUds*100):0;
-    $facLinea=$uds*$pvp;
-    $cls=$p['clasificacion']??'';
-    $clsStyle=['ESTRELLA'=>'background:#dcfce7;color:#166534','VACA'=>'background:#fef9c3;color:#854d0e','PERRO'=>'background:#fee2e2;color:#991b1b','PUZZLE'=>'background:#dbeafe;color:#1e40af'][$cls]??'background:#f3f4f6;color:#374151';
-    $clsLabel=['ESTRELLA'=>'⭐ ESTRELLA','VACA'=>'🐄 VACA','PERRO'=>'🐕 PERRO','PUZZLE'=>'🧩 PUZZLE'][$cls]??'—';
-    $margenColor=$margen>=0?'color:#166534':'color:#991b1b';
-    $platosRows.="<tr>
-        <td>".htmlspecialchars($p['nombre_plato']??'')."</td>
-        <td style='text-align:center'>".number_format($uds,0,',','.')."</td>
-        <td style='text-align:right'>".number_format($pvp,2,',','.')." €</td>
-        <td style='text-align:right'>".number_format($fc,2,',','.')." €</td>
-        <td style='text-align:right;font-weight:600;$margenColor'>".number_format($margen,2,',','.')." €</td>
-        <td style='text-align:center'>".number_format($popular,2,',','.')." %</td>
-        <td style='text-align:right'>".number_format($facLinea,2,',','.')." €</td>
-        <td style='text-align:center'><span style='padding:2px 8px;border-radius:12px;font-size:9px;font-weight:700;$clsStyle'>$clsLabel</span></td>
-    </tr>";
+// Helper: generar filas de platos
+function platosRowsHtml($platos, $udsRef) {
+    $rows='';
+    $clsStyles=['ESTRELLA'=>'background:#dcfce7;color:#166534','VACA'=>'background:#fef9c3;color:#854d0e','PERRO'=>'background:#fee2e2;color:#991b1b','PUZZLE'=>'background:#dbeafe;color:#1e40af'];
+    $clsLabels=['ESTRELLA'=>'⭐ ESTRELLA','VACA'=>'🐄 VACA','PERRO'=>'🐕 PERRO','PUZZLE'=>'🧩 PUZZLE'];
+    foreach($platos as $p){
+        $uds=(float)($p['uds_vendidas']??0);
+        $pvp=(float)($p['pvp_sin_iva']??0);
+        $fc=(float)($p['food_cost']??0);
+        $margen=$pvp-$fc;
+        $popular=$udsRef>0?($uds/$udsRef*100):0;
+        $facLinea=$uds*$pvp;
+        $cls=$p['clasificacion']??'';
+        $clsStyle=$clsStyles[$cls]??'background:#f3f4f6;color:#374151';
+        $clsLabel=$clsLabels[$cls]??'—';
+        $margenColor=$margen>=0?'color:#166534':'color:#991b1b';
+        $rows.="<tr>
+            <td>".htmlspecialchars($p['nombre_plato']??'')."</td>
+            <td style='text-align:center'>".number_format($uds,0,',','.')."</td>
+            <td style='text-align:right'>".number_format($pvp,2,',','.')." €</td>
+            <td style='text-align:right'>".number_format($fc,2,',','.')." €</td>
+            <td style='text-align:right;font-weight:600;$margenColor'>".number_format($margen,2,',','.')." €</td>
+            <td style='text-align:center'>".number_format($popular,2,',','.')." %</td>
+            <td style='text-align:right'>".number_format($facLinea,2,',','.')." €</td>
+            <td style='text-align:center'><span style='padding:2px 8px;border-radius:12px;font-size:9px;font-weight:700;$clsStyle'>$clsLabel</span></td>
+        </tr>";
+    }
+    return $rows;
+}
+
+// Filas de platos (global)
+$platosRows=platosRowsHtml($platos, $totalUds);
+
+// Filas por sección
+$seccionesHtml='';
+if(count($seccionesCarta)>0){
+    $clsStyles=['ESTRELLA'=>'background:#dcfce7;color:#166534','VACA'=>'background:#fef9c3;color:#854d0e','PERRO'=>'background:#fee2e2;color:#991b1b','PUZZLE'=>'background:#dbeafe;color:#1e40af'];
+    $clsLabels=['ESTRELLA'=>'⭐ ESTRELLA','VACA'=>'🐄 VACA','PERRO'=>'🐕 PERRO','PUZZLE'=>'🧩 PUZZLE'];
+    $thead="<thead><tr><th>Plato</th><th style='text-align:center;width:50px'>Uds.</th><th style='text-align:right;width:70px'>PVP s/IVA</th><th style='text-align:right;width:70px'>Coste/p.</th><th style='text-align:right;width:70px'>Margen</th><th style='text-align:center;width:60px'>Popular.</th><th style='text-align:right;width:70px'>Facturac.</th><th style='text-align:center;width:90px'>Clasificación</th></tr></thead>";
+    foreach($seccionesCarta as $sec){
+        $platosSec=array_filter($platos,fn($p)=>$p['seccion_id']==$sec['id']);
+        if(empty($platosSec))continue;
+        $udsSec=array_sum(array_column($platosSec,'uds_vendidas'));
+        $facSec=array_sum(array_map(fn($p)=>(float)$p['uds_vendidas']*(float)$p['pvp_sin_iva'],$platosSec));
+        $avgMSec=count($platosSec)>0?array_sum(array_map(fn($p)=>(float)$p['pvp_sin_iva']-(float)$p['food_cost'],$platosSec))/count($platosSec):0;
+        $nE=count(array_filter($platosSec,fn($p)=>$p['clasificacion']==='ESTRELLA'));
+        $nV=count(array_filter($platosSec,fn($p)=>$p['clasificacion']==='VACA'));
+        $nPe=count(array_filter($platosSec,fn($p)=>$p['clasificacion']==='PERRO'));
+        $nPu=count(array_filter($platosSec,fn($p)=>$p['clasificacion']==='PUZZLE'));
+        $rowsSec=platosRowsHtml(array_values($platosSec),$udsSec);
+        $seccionesHtml.="
+        <div style='margin-top:16px;'>
+          <div style='background:#f5f0eb;border-left:4px solid #c0392b;padding:6px 10px;border-radius:0 6px 6px 0;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;'>
+            <span style='font-weight:700;font-size:11px;'>📂 ".htmlspecialchars($sec['nombre'])." <span style='font-weight:400;color:#888;font-size:10px;'>(".count($platosSec)." platos)</span></span>
+            <span style='font-size:10px;color:#555;'>Uds: <strong>".number_format($udsSec,0,',','.')."</strong> &nbsp;|&nbsp; Facturación: <strong>".number_format($facSec,2,',','.')." €</strong> &nbsp;|&nbsp; Margen medio: <strong style='color:#166534;'>".number_format($avgMSec,2,',','.')." €</strong></span>
+          </div>
+          <div style='font-size:10px;margin-bottom:6px;'>
+            <span style='background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700;margin-right:4px;'>⭐ {$nE}</span>
+            <span style='background:#fef9c3;color:#854d0e;padding:2px 8px;border-radius:12px;font-weight:700;margin-right:4px;'>🐄 {$nV}</span>
+            <span style='background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:12px;font-weight:700;margin-right:4px;'>🧩 {$nPu}</span>
+            <span style='background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:12px;font-weight:700;'>🐕 {$nPe}</span>
+          </div>
+          <table>{$thead}<tbody>{$rowsSec}</tbody></table>
+        </div>";
+    }
+    // Sin sección
+    $sinSec=array_filter($platos,fn($p)=>!$p['seccion_id']);
+    if(!empty($sinSec)){
+        $udsSin=array_sum(array_column($sinSec,'uds_vendidas'));
+        $rowsSin=platosRowsHtml(array_values($sinSec),$udsSin);
+        $seccionesHtml.="
+        <div style='margin-top:16px;'>
+          <div style='background:#f3f4f6;border-left:4px solid #9ca3af;padding:6px 10px;border-radius:0 6px 6px 0;margin-bottom:6px;'>
+            <span style='font-weight:700;font-size:11px;color:#555;'>📋 Sin sección <span style='font-weight:400;font-size:10px;'>(".count($sinSec)." platos)</span></span>
+          </div>
+          <table>{$thead}<tbody>{$rowsSin}</tbody></table>
+        </div>";
+    }
 }
 
 // Gráfico de barras SVG
@@ -173,7 +231,7 @@ tr:nth-child(even) td{background:#fafafa;}
   <div class='kpi'><div class='kpi-label'>Rentabilidad media</div><div class='kpi-value green'>".number_format($avgMargen,2,',','.')." €</div></div>
 </div>
 
-<div class='section-title'>Ventas por plato</div>
+".($seccionesHtml ? "<div class='section-title'>Ventas por sección</div>{$seccionesHtml}<div style='margin-top:16px;'><div class='section-title'>Ventas globales (todos los platos)</div>" : "<div class='section-title'>Ventas por plato</div>")."
 <table>
   <thead><tr><th>Plato</th><th style='text-align:center;width:50px'>Uds.</th><th style='text-align:right;width:70px'>PVP s/IVA</th><th style='text-align:right;width:70px'>Coste/p.</th><th style='text-align:right;width:70px'>Margen</th><th style='text-align:center;width:60px'>Popular.</th><th style='text-align:right;width:70px'>Facturac.</th><th style='text-align:center;width:90px'>Clasificación</th></tr></thead>
   <tbody>{$platosRows}</tbody>
@@ -183,6 +241,7 @@ tr:nth-child(even) td{background:#fafafa;}
     <td></td>
   </tr></tfoot>
 </table>
+".($seccionesHtml ? "</div>" : "")."
 
 <div class='panels'>
   <div class='panel'>

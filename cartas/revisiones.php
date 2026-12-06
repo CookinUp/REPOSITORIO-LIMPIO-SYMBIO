@@ -33,7 +33,15 @@ if($method==='POST'){
         $revId=(int)Database::lastInsertId();
         if(!empty($body['platos'])&&is_array($body['platos'])){
             foreach($body['platos'] as $p){
-                Database::run('INSERT INTO carta_revision_platos (revision_id,carta_id,ficha_id,nombre_plato,uds_vendidas,food_cost,pvp_sin_iva,margen_bruto,margen_contribucion,clasificacion,facturacion) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[$revId,$cartaId,!empty($p['fichaId'])?(int)$p['fichaId']:null,sanitize($p['nombrePlato']??''),$p['udsVendidas']??0,$p['foodCost']??0,$p['pvpSinIva']??0,$p['margenBruto']??0,$p['margenContribucion']??0,sanitize($p['clasificacion']??''),sanitize($p['facturacion']??0)]);
+                // Intentar INSERT con clasificacion_global; si la columna no existe, usar versión sin ella
+                $clsGlobal=sanitize($p['clasificacionGlobal']??$p['clasificacion']??'');
+                $hasClsGlobal=false;
+                try{Database::get("SELECT clasificacion_global FROM carta_revision_platos LIMIT 1");$hasClsGlobal=true;}catch(Exception $e){}
+                if($hasClsGlobal){
+                    Database::run('INSERT INTO carta_revision_platos (revision_id,carta_id,ficha_id,nombre_plato,uds_vendidas,food_cost,pvp_sin_iva,margen_bruto,margen_contribucion,clasificacion,clasificacion_global,facturacion,seccion_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',[$revId,$cartaId,!empty($p['fichaId'])?(int)$p['fichaId']:null,sanitize($p['nombrePlato']??''),$p['udsVendidas']??0,$p['foodCost']??0,$p['pvpSinIva']??0,$p['margenBruto']??0,$p['margenContribucion']??0,sanitize($p['clasificacion']??''),$clsGlobal,sanitize($p['facturacion']??0),!empty($p['seccionId'])?(int)$p['seccionId']:null]);
+                } else {
+                    Database::run('INSERT INTO carta_revision_platos (revision_id,carta_id,ficha_id,nombre_plato,uds_vendidas,food_cost,pvp_sin_iva,margen_bruto,margen_contribucion,clasificacion,facturacion,seccion_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',[$revId,$cartaId,!empty($p['fichaId'])?(int)$p['fichaId']:null,sanitize($p['nombrePlato']??''),$p['udsVendidas']??0,$p['foodCost']??0,$p['pvpSinIva']??0,$p['margenBruto']??0,$p['margenContribucion']??0,sanitize($p['clasificacion']??''),sanitize($p['facturacion']??0),!empty($p['seccionId'])?(int)$p['seccionId']:null]);
+                }
             }
         }
         Database::commit();

@@ -8,11 +8,23 @@ if(!$carta)Response::notFound('Carta no encontrada');
 if($method==='POST'){
     Auth::requireAdmin();Auth::blockIfReadOnly();
     $body=getBody();$fichaId=(int)($body['fichaId']??0);if(!$fichaId)Response::error('ID de ficha requerido',400);
+    $seccionId=!empty($body['seccionId'])?(int)$body['seccionId']:null;
     $existing=Database::get('SELECT id FROM carta_fichas WHERE carta_id=? AND ficha_id=?',[$cartaId,$fichaId]);
-    if($existing){Database::run('UPDATE carta_fichas SET is_active=1 WHERE carta_id=? AND ficha_id=?',[$cartaId,$fichaId]);}
-    else{$count=Database::get('SELECT COUNT(*) as cnt FROM carta_fichas WHERE carta_id=? AND is_active=1',[$cartaId]);Database::run('INSERT INTO carta_fichas (carta_id,ficha_id,sort_order) VALUES (?,?,?)',[$cartaId,$fichaId,(int)$count['cnt']+1]);}
+    if($existing){Database::run('UPDATE carta_fichas SET is_active=1,seccion_id=? WHERE carta_id=? AND ficha_id=?',[$seccionId,$cartaId,$fichaId]);}
+    else{$count=Database::get('SELECT COUNT(*) as cnt FROM carta_fichas WHERE carta_id=? AND is_active=1',[$cartaId]);Database::run('INSERT INTO carta_fichas (carta_id,ficha_id,seccion_id,sort_order) VALUES (?,?,?,?)',[$cartaId,$fichaId,$seccionId,(int)$count['cnt']+1]);}
     Response::success([],'Ficha añadida a la carta');
 }
+
+if($method==='PUT'){
+    Auth::requireAdmin();Auth::blockIfReadOnly();
+    $body=getBody();
+    $fichaId=(int)($body['fichaId']??0);
+    $seccionId=!empty($body['seccionId'])?(int)$body['seccionId']:null;
+    if(!$fichaId)Response::error('ID de ficha requerido',400);
+    Database::run('UPDATE carta_fichas SET seccion_id=? WHERE carta_id=? AND ficha_id=? AND is_active=1',[$seccionId,$cartaId,$fichaId]);
+    Response::success([],'Ficha movida a sección');
+}
+
 if($method==='DELETE'){
     Auth::requireAdmin();Auth::blockIfReadOnly();
     $fichaId=(int)($_GET['ficha_id']??0);if(!$fichaId)Response::error('ID de ficha requerido',400);
