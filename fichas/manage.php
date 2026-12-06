@@ -41,6 +41,25 @@ function getFullFicha(int $id, int $clientId, bool $isSA): ?array {
         }
     }
     $recipe['allergens']=array_values($seen);
+
+    // ── Sincronización de costes de subrecetas antes del return ──────────────
+    // Si el coste actual de una subreceta (net_cost_per_unit) difiere del
+    // unit_cost guardado en ficha_ingredients, actualizamos en BD y en memoria
+    // para que el frontend siempre muestre el coste real sin necesidad de guardar.
+    foreach($recipe['ingredients'] as &$ing){
+        if(empty($ing['sub_recipe_id']))continue;
+        $currentCost=(float)($ing['current_unit_cost']??0);
+        $savedCost=(float)($ing['unit_cost']??0);
+        if($currentCost>0 && abs($currentCost-$savedCost)>0.0001){
+            $newLineCost=round($currentCost*(float)($ing['quantity']??0),4);
+            Database::run("UPDATE ficha_ingredients SET unit_cost=?,line_cost=? WHERE id=?",
+                [$currentCost,$newLineCost,$ing['id']]);
+            $ing['unit_cost']=$currentCost;
+            $ing['line_cost']=$newLineCost;
+        }
+    }
+    unset($ing);
+
     return $recipe;
 }
 
@@ -99,7 +118,18 @@ if($method==='PUT'){
         // Recalcular costes
         $ings=Database::all("SELECT fi.*,COALESCE(p.real_unit_cost,br.net_cost_per_unit) as uc FROM ficha_ingredients fi LEFT JOIN products p ON fi.product_id=p.id LEFT JOIN base_recipes br ON fi.sub_recipe_id=br.id WHERE fi.ficha_id=?",[$id]);
         $totalCost=0;
-        foreach($ings as $ing){$qty=(float)($ing['quantity']??0);$waste=(float)($ing['waste_percent']??0);$uc=(float)($ing['uc']??$ing['unit_cost']??0);$gross=$waste>0?$qty/(1-$waste/100):$qty;$lineCost=round($gross*$uc,4);$totalCost+=$lineCost;}
+        foreach($ings as $ing){
+            $qty=(float)($ing['quantity']??0);
+            $waste=(float)($ing['waste_percent']??0);
+            $uc=(float)($ing['uc']??$ing['unit_cost']??0);
+            $gross=$waste>0?$qty/(1-$waste/100):$qty;
+            $lineCost=round($gross*$uc,4);
+            $totalCost+=$lineCost;
+            // Sincronizar unit_cost y line_cost en ficha_ingredients
+            if(!empty($ing['id'])){
+                Database::run("UPDATE ficha_ingredients SET unit_cost=?,line_cost=? WHERE id=?",[$uc,$lineCost,$ing['id']]);
+            }
+        }
         $nonFood=(float)($body['nonFoodCost']??$recipe['non_food_cost']??0);$totalCost+=$nonFood;
         $portions=max(1,(int)($body['portions']??$recipe['portions']??1));
         $costPerPortion=round($totalCost/$portions,4);
@@ -112,11 +142,11 @@ if($method==='PUT'){
         Database::commit();
         logActivity($user['id'],$clientId,'update_ficha','ficha_tecnica',$id);
         // Registrar historial de costes si cambió el coste
-        $costoAnterior=(float)($recipe['total_cost']??0);
+        $costoAnterior=(float)($recipe['cost_per_portion']??0);
         $pvpAnterior=(float)($recipe['pvp']??0);
         $pvpDeseadoAnterior=(float)($recipe['pvp_deseado']??0);
         $fcAnterior=(float)($recipe['ratio_cost_income']??0);
-        $costoNuevo=round($totalCost,4);
+        $costoNuevo=round($costPerPortion,4);
         $pvpNuevo=$pvp;
         $pvpDeseadoNuevo=isset($body['pvpDeseado'])?round((float)$body['pvpDeseado'],2):(float)($recipe['pvp_deseado']??0);
         $fcNuevo=$ratio;
