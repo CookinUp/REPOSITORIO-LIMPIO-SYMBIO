@@ -10,7 +10,7 @@ $mode=getParam('mode','full_escandallo');
 $carta=$isSA?Database::get("SELECT c.*,r.name as restaurant_name,r.logo_url as restaurant_logo,r.address as restaurant_address,r.city as restaurant_city,r.postal_code as restaurant_postal,r.phone as restaurant_phone,r.website as restaurant_website,bc.name as business_client_name,bc.logo_url as business_client_logo FROM cartas c LEFT JOIN restaurants r ON c.restaurant_id=r.id LEFT JOIN business_clients bc ON c.business_client_id=bc.id WHERE c.id=? AND c.is_active=1",[$cartaId]):Database::get("SELECT c.*,r.name as restaurant_name,r.logo_url as restaurant_logo,r.address as restaurant_address,r.city as restaurant_city,r.postal_code as restaurant_postal,r.phone as restaurant_phone,r.website as restaurant_website,bc.name as business_client_name,bc.logo_url as business_client_logo FROM cartas c LEFT JOIN restaurants r ON c.restaurant_id=r.id LEFT JOIN business_clients bc ON c.business_client_id=bc.id WHERE c.id=? AND c.client_id=? AND c.is_active=1",[$cartaId,$clientId]);
 if(!$carta)Response::notFound('Carta no encontrada');
 
-$fichas=Database::all("SELECT cf.*,ft.name as ficha_name,ft.partida_id,ft.portions,ft.total_cost,ft.cost_per_portion,ft.pvp,ft.pvp_with_vat,ft.ratio_cost_income,ft.is_vegan,ft.photo_url,ft.composition,ft.elaboration,ft.vajilla,ft.temp_service,ft.notes,p.name as partida_name FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id WHERE cf.carta_id=? AND cf.is_active=1 ORDER BY p.name,ft.name",[$cartaId]);
+$fichas=Database::all("SELECT cf.*,ft.name as ficha_name,ft.partida_id,ft.portions,ft.total_cost,ft.cost_per_portion,ft.pvp,ft.pvp_with_vat,ft.pvp_deseado,ft.vat_rate,ft.ratio_cost_income,ft.is_vegan,ft.photo_url,ft.composition,ft.elaboration,ft.vajilla,ft.temp_service,ft.notes,p.name as partida_name FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id WHERE cf.carta_id=? AND cf.is_active=1 ORDER BY p.name,ft.name",[$cartaId]);
 
 $showCostes=in_array($mode,['full_escandallo','full_bases']);
 $showBases=in_array($mode,['full_bases','simple_bases']);
@@ -147,7 +147,9 @@ foreach($byPartida as $partida=>$items){
     $cols=2+($showCostes?1:0)+1;
     echo '<tr class="partida-row"><td colspan="'.$cols.'"><strong>'.htmlspecialchars($partida).'</strong></td></tr>';
     foreach($items as $item){
-        $pvp=$showCostes&&$item['pvp']>0?number_format((float)$item['pvp'],2,',','.').' &euro;':'';
+        $pvpRef=$item['pvp_deseado']>0?(float)$item['pvp_deseado']:(float)$item['pvp'];
+        $pvp=$showCostes&&$pvpRef>0?number_format($pvpRef,2,',','.').' &euro;':'';
+        if($showCostes&&$item['pvp_deseado']>0&&$item['pvp']>0&&$item['pvp']!=$item['pvp_deseado']) $pvp.=' <span style="color:#888;font-size:9px;">(ratio: '.number_format((float)$item['pvp'],2,',','.').')</span>';
         $pg=$fichaPages[$item['ficha_id']]??'&mdash;';
         echo '<tr><td class="idx-num">'.$num.'</td><td>'.htmlspecialchars($item['ficha_name']).'</td>'.($showCostes?'<td class="tr">'.$pvp.'</td>':'').'<td class="idx-pg">'.$pg.'</td></tr>';
         $num++;
@@ -210,7 +212,7 @@ foreach($byPartida as $partida=>$items){
 <div>
 <div class="recipe-title">'.$num.'. '.htmlspecialchars($item['ficha_name']).$vegan.'</div>
 <div class="recipe-meta">'.($item['partida_name']?'<strong>Partida:</strong> '.htmlspecialchars($item['partida_name']).' &nbsp;|&nbsp; ':'').'<strong>Personas:</strong> '.$item['portions'].($item['vajilla']?' &nbsp;|&nbsp; <strong>Vajilla:</strong> '.htmlspecialchars($item['vajilla']):'').($item['temp_service']?' &nbsp;|&nbsp; <strong>T&ordf;:</strong> '.htmlspecialchars($item['temp_service']):'').'</div>
-'.($item['pvp']>0?'<div class="recipe-pvp">'.($showCostes?'Coste/pers: '.number_format((float)$item['cost_per_portion'],2,',','.').' &euro; &nbsp;|&nbsp; Ratio: '.$item['ratio_cost_income'].'% &nbsp;|&nbsp; ':'').'PVP: '.number_format((float)$item['pvp'],2,',','.').' &euro; &nbsp;|&nbsp; PVP+IVA: '.number_format((float)$item['pvp_with_vat'],2,',','.').' &euro;</div>':'').'
+'.(($item['pvp']>0||$item['pvp_deseado']>0)?'<div class="recipe-pvp">'.($showCostes?'Coste/pers: '.number_format((float)$item['cost_per_portion'],2,',','.').' &euro; &nbsp;|&nbsp; Ratio: '.$item['ratio_cost_income'].'% &nbsp;|&nbsp; ':'').($item['pvp_deseado']>0?'<span style="background:#c0392b;color:#fff;padding:1px 6px;border-radius:3px;font-size:12px;">Precio carta: '.number_format((float)$item['pvp_deseado'],2,',','.').' &euro; (sin IVA) &nbsp;|&nbsp; '.number_format((float)$item['pvp_deseado']*(1+(float)($item['vat_rate']??10)/100),2,',','.').' &euro; (con IVA)</span>'.(($item['pvp']>0&&$item['pvp']!=$item['pvp_deseado'])?'&nbsp;|&nbsp; <span style="color:#888;font-size:11px;">Sugerido ratio: '.number_format((float)$item['pvp'],2,',','.').' &euro;</span>':''):'PVP: '.number_format((float)$item['pvp'],2,',','.').' &euro; &nbsp;|&nbsp; PVP+IVA: '.number_format((float)$item['pvp_with_vat'],2,',','.').' &euro;').'</div>':'').'
 </div>
 '.($item['photo_url']?'<img src="'.htmlspecialchars($item['photo_url']).'" style="max-height:200px;max-width:220px;object-fit:cover;border-radius:6px;border:1px solid #eee;" onerror="this.style.display=\'none\'">':'').'
 </div>

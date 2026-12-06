@@ -9,7 +9,7 @@ $cartaId=(int)($_GET['carta_id']??0);if(!$cartaId)Response::error('ID de carta r
 $carta=$isSA?Database::get('SELECT * FROM cartas WHERE id=? AND is_active=1',[$cartaId]):Database::get('SELECT * FROM cartas WHERE id=? AND client_id=? AND is_active=1',[$cartaId,$clientId]);
 if(!$carta)Response::notFound('Carta no encontrada');
 
-$fichas=Database::all("SELECT cf.ficha_id,ft.name as ficha_name,ft.portions,ft.total_cost,ft.cost_per_portion,ft.pvp,ft.pvp_with_vat,ft.ratio_cost_income,ft.vat_rate,p.name as partida_name FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id WHERE cf.carta_id=? AND cf.is_active=1 ORDER BY p.name,ft.name",[$cartaId]);
+$fichas=Database::all("SELECT cf.ficha_id,ft.name as ficha_name,ft.portions,ft.total_cost,ft.cost_per_portion,ft.pvp,ft.pvp_with_vat,ft.pvp_deseado,ft.ratio_cost_income,ft.vat_rate,p.name as partida_name FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id WHERE cf.carta_id=? AND cf.is_active=1 ORDER BY p.name,ft.name",[$cartaId]);
 
 function xe($v){return htmlspecialchars((string)$v,ENT_XML1,'UTF-8');}
 function n2($v){return round((float)$v,2);}
@@ -117,23 +117,27 @@ function buildResumenSheet($carta, $fichas){
     $rows[]=[
         ['PLATO',1,'s'],['PARTIDA',1,'s'],['PERS.',1,'s'],
         ['COSTE/PERS.',1,'s'],['PVP S/IVA',1,'s'],['PVP+IVA',1,'s'],
-        ['FOOD COST %',1,'s'],['IVA %',1,'s']
+        ['FOOD COST %',1,'s'],['IVA %',1,'s'],['TIPO PVP',1,'s']
     ];
     foreach($fichas as $f){
         $coste=n2($f['cost_per_portion']);
-        $pvp=n2($f['pvp']);
-        $pvpIva=n2($f['pvp_with_vat']);
-        $fc=n2($f['ratio_cost_income']);
-        $iva=n2($f['vat_rate']??10);
+        $pvpDeseado=(float)($f['pvp_deseado']??0);
+        $pvpSugerido=(float)($f['pvp']??0);
+        $pvp=n2($pvpDeseado>0?$pvpDeseado:$pvpSugerido);
+        $vatRate=(float)($f['vat_rate']??10);
+        $pvpIva=$pvpDeseado>0?n2($pvpDeseado*(1+$vatRate/100)):n2($f['pvp_with_vat']);
+        $fcReal=$pvp>0&&$coste>0?n2($coste/$pvp*100):n2($f['ratio_cost_income']);
+        $iva=n2($vatRate);
         $rows[]=[
             [xe($f['ficha_name']),0,'s'],
             [xe($f['partida_name']??''),0,'s'],
             [$f['portions'],0,'n'],
             [$coste,4,'n'],   // coste verde
-            [$pvp,5,'n'],     // pvp rojo
-            [$pvpIva,6,'n'],  // pvp+iva naranja
-            [$fc,7,'n'],      // food cost amarillo
+            [$pvp,5,'n'],     // pvp real (deseado o sugerido)
+            [$pvpIva,6,'n'],  // pvp+iva
+            [$fcReal,7,'n'],  // food cost real
             [$iva,8,'n'],
+            [$pvpDeseado>0?xe('Deseado'):xe('Ratio'),0,'s'], // indicador
         ];
     }
     return $rows;
@@ -151,12 +155,22 @@ function buildFichaSheet($f, $ings){
         ['Personas',2,'s'],[$f['portions'],0,'n'],
         ['IVA',2,'s'],[n2($f['vat_rate']??10).'\%',0,'s']
     ];
+    $pvpD=(float)($f['pvp_deseado']??0);
+    $pvpS=(float)($f['pvp']??0);
+    $pvpEf=n2($pvpD>0?$pvpD:$pvpS);
+    $vatR=(float)($f['vat_rate']??10);
+    $pvpIvaEf=$pvpD>0?n2($pvpD*(1+$vatR/100)):n2($f['pvp_with_vat']);
+    $costeEf=n2($f['cost_per_portion']);
+    $fcEf=$pvpEf>0&&$costeEf>0?n2($costeEf/$pvpEf*100):n2($f['ratio_cost_income']);
     $rows[]=[
-        ['Coste/persona',2,'s'],[n2($f['cost_per_portion']),4,'n'],
-        ['PVP s/IVA',2,'s'],[n2($f['pvp']),5,'n'],
-        ['PVP+IVA',2,'s'],[n2($f['pvp_with_vat']),6,'n'],
-        ['Food Cost',2,'s'],[n2($f['ratio_cost_income']),7,'n']
+        ['Coste/persona',2,'s'],[$costeEf,4,'n'],
+        ['PVP s/IVA',2,'s'],[$pvpEf,5,'n'],
+        ['PVP+IVA',2,'s'],[$pvpIvaEf,6,'n'],
+        ['Food Cost Real',2,'s'],[$fcEf,7,'n']
     ];
+    if($pvpD>0&&$pvpS>0&&$pvpD!=$pvpS){
+        $rows[]=[['PVP sugerido ratio',2,'s'],[n2($pvpS),5,'n'],['',0,'s'],['',0,'s'],['',0,'s'],['',0,'s'],['',0,'s'],['',0,'s']];
+    }
     $rows[]=[];
     // Cabecera escandallo
     $rows[]=[
@@ -191,10 +205,132 @@ function buildFichaSheet($f, $ings){
     return $rows;
 }
 
+
+// ─── HOJA DASHBOARD: OMNES + GAMA + DISPERSIÓN ───────────────────────────────
+function buildDashboardSheet($carta, $fichas){
+    $rows=[];
+    $n=count($fichas);
+    if($n===0) return $rows;
+
+    // Calcular PVP efectivo para cada ficha
+    $datos=[];
+    foreach($fichas as $f){
+        $pvpD=(float)($f['pvp_deseado']??0);
+        $pvpS=(float)($f['pvp']??0);
+        $pvp=$pvpD>0?$pvpD:$pvpS;
+        $coste=(float)($f['cost_per_portion']??0);
+        $fc=$pvp>0&&$coste>0?round($coste/$pvp*100,1):0;
+        $margen=$pvp-$coste;
+        $datos[]=['name'=>$f['ficha_name'],'partida'=>$f['partida_name']??'','pvp'=>$pvp,'coste'=>$coste,'fc'=>$fc,'margen'=>$margen];
+    }
+
+    // ── TÍTULO ──
+    $rows[]=[['DASHBOARD DE ANÁLISIS — '.strtoupper($carta['name']),10,'s']];
+    $rows[]=[];
+
+    // ── 1. RESUMEN GLOBAL ──
+    $rows[]=[['1. RESUMEN GLOBAL',1,'s']];
+    $pvps=array_column($datos,'pvp');
+    $costes=array_column($datos,'coste');
+    $margenes=array_column($datos,'margen');
+    $fcs=array_filter(array_column($datos,'fc'),fn($v)=>$v>0);
+    $avgPvp=$n>0?round(array_sum($pvps)/$n,2):0;
+    $avgCoste=$n>0?round(array_sum($costes)/$n,2):0;
+    $avgMargen=$n>0?round(array_sum($margenes)/$n,2):0;
+    $avgFc=count($fcs)>0?round(array_sum($fcs)/count($fcs),1):0;
+    $rows[]=[['Nº platos',2,'s'],[$n,0,'n'],['PVP medio',2,'s'],[$avgPvp,5,'n'],['Coste medio',2,'s'],[$avgCoste,4,'n'],['Margen medio',2,'s'],[$avgMargen,3,'n'],['FC medio',2,'s'],[$avgFc,7,'n']];
+    $rows[]=[];
+
+    // ── 2. GAMA DE PRECIOS (OMNES) ──
+    $rows[]=[['2. GAMA DE PRECIOS (Principios de Omnes)',1,'s']];
+    $pvpsFiltrados=array_filter($pvps,fn($v)=>$v>0);
+    sort($pvpsFiltrados);
+    $pvpsFiltrados=array_values($pvpsFiltrados);
+    $nPvp=count($pvpsFiltrados);
+    if($nPvp>0){
+        $pvpMin=$pvpsFiltrados[0];
+        $pvpMax=$pvpsFiltrados[$nPvp-1];
+        $pvpMediana=$nPvp%2===0?($pvpsFiltrados[$nPvp/2-1]+$pvpsFiltrados[$nPvp/2])/2:$pvpsFiltrados[intdiv($nPvp,2)];
+        // Gama: baja ≤ 0.6*mediana, alta ≥ 1.4*mediana
+        $lowCut=round($pvpMediana*0.6,2);
+        $highCut=round($pvpMediana*1.4,2);
+        $low=count(array_filter($pvpsFiltrados,fn($v)=>$v<=$lowCut));
+        $mid=count(array_filter($pvpsFiltrados,fn($v)=>$v>$lowCut&&$v<=$highCut));
+        $high=count(array_filter($pvpsFiltrados,fn($v)=>$v>$highCut));
+        $rows[]=[['PVP mínimo',2,'s'],[$pvpMin,5,'n'],['PVP máximo',2,'s'],[$pvpMax,5,'n'],['PVP mediana',2,'s'],[$pvpMediana,5,'n']];
+        $rows[]=[['Corte gama baja (≤)',2,'s'],[$lowCut,5,'n'],['Corte gama alta (>)',2,'s'],[$highCut,5,'n']];
+        $rows[]=[['',0,'s']];
+        $rows[]=[['GAMA',1,'s'],['Nº platos',1,'s'],['% carta',1,'s'],['Rango',1,'s']];
+        $rows[]=[['Gama baja',2,'s'],[$low,0,'n'],[$nPvp>0?round($low/$nPvp*100,1):0,7,'n'],['≤ '.$lowCut.' €',0,'s']];
+        $rows[]=[['Gama media',2,'s'],[$mid,0,'n'],[$nPvp>0?round($mid/$nPvp*100,1):0,7,'n'],[$lowCut.' € – '.$highCut.' €',0,'s']];
+        $rows[]=[['Gama alta',2,'s'],[$high,0,'n'],[$nPvp>0?round($high/$nPvp*100,1):0,7,'n'],['> '.$highCut.' €',0,'s']];
+        // Omnes: gama media debe ser 50-60% de la carta
+        $pctMid=$nPvp>0?round($mid/$nPvp*100,1):0;
+        $omnesOk=$pctMid>=50&&$pctMid<=60;
+        $rows[]=[['',0,'s']];
+        $rows[]=[['Diagnóstico Omnes',2,'s'],[$omnesOk?'✓ Equilibrada':'⚠ Revisar distribución',0,'s'],['Gama media ideal: 50-60%',0,'s'],['Actual: '.$pctMid.'%',0,'s']];
+    }
+    $rows[]=[];
+
+    // ── 3. DISPERSIÓN DE PRECIOS ──
+    $rows[]=[['3. DISPERSIÓN DE PRECIOS',1,'s']];
+    if($nPvp>1){
+        // Coeficiente de variación = desv.típica / media * 100
+        $media=array_sum($pvpsFiltrados)/$nPvp;
+        $varianza=array_sum(array_map(fn($v)=>pow($v-$media,2),$pvpsFiltrados))/$nPvp;
+        $desv=sqrt($varianza);
+        $cv=$media>0?round($desv/$media*100,1):0;
+        // Omnes: CV ideal 30-50%
+        $cvOk=$cv>=30&&$cv<=50;
+        $cvDiag=$cv<30?'Carta demasiado homogénea':($cv>50?'Carta demasiado dispersa':'Dispersión equilibrada');
+        $rows[]=[['Media PVP',2,'s'],[round($media,2),5,'n'],['Desv. típica',2,'s'],[round($desv,2),5,'n'],['Coef. variación',2,'s'],[$cv,7,'n']];
+        $rows[]=[['Diagnóstico',2,'s'],[$cvOk?'✓ '.$cvDiag:'⚠ '.$cvDiag,0,'s'],['CV ideal: 30-50%',0,'s']];
+    }
+    $rows[]=[];
+
+    // ── 4. ANÁLISIS FOOD COST POR PARTIDA ──
+    $rows[]=[['4. FOOD COST POR PARTIDA',1,'s']];
+    $rows[]=[['PARTIDA',1,'s'],['Nº platos',1,'s'],['FC medio',1,'s'],['PVP medio',1,'s'],['Coste medio',1,'s']];
+    $porPartida=[];
+    foreach($datos as $d){
+        $p=$d['partida']?:'Sin partida';
+        $porPartida[$p][]=$d;
+    }
+    foreach($porPartida as $partida=>$platos){
+        $nP=count($platos);
+        $fcP=array_filter(array_column($platos,'fc'),fn($v)=>$v>0);
+        $avgFcP=count($fcP)>0?round(array_sum($fcP)/count($fcP),1):0;
+        $avgPvpP=round(array_sum(array_column($platos,'pvp'))/$nP,2);
+        $avgCosteP=round(array_sum(array_column($platos,'coste'))/$nP,2);
+        $rows[]=[[xe($partida),2,'s'],[$nP,0,'n'],[$avgFcP,7,'n'],[$avgPvpP,5,'n'],[$avgCosteP,4,'n']];
+    }
+    $rows[]=[];
+
+    // ── 5. TOP 5 MAYOR Y MENOR MARGEN ──
+    $rows[]=[['5. TOP PLATOS POR MARGEN',1,'s']];
+    usort($datos,fn($a,$b)=>$b['margen']<=>$a['margen']);
+    $rows[]=[['TOP 5 MAYOR MARGEN',2,'s'],['Plato',1,'s'],['Margen',1,'s'],['PVP',1,'s'],['FC',1,'s']];
+    for($i=0;$i<min(5,$n);$i++){
+        $d=$datos[$i];
+        $rows[]=[['',0,'s'],[xe($d['name']),0,'s'],[$d['margen'],3,'n'],[$d['pvp'],5,'n'],[$d['fc'],7,'n']];
+    }
+    $rows[]=[];
+    $rows[]=[['TOP 5 MENOR MARGEN',2,'s'],['Plato',1,'s'],['Margen',1,'s'],['PVP',1,'s'],['FC',1,'s']];
+    $bottom=array_slice($datos,-5);
+    $bottom=array_reverse($bottom);
+    foreach($bottom as $d){
+        $rows[]=[['',0,'s'],[xe($d['name']),0,'s'],[$d['margen'],3,'n'],[$d['pvp'],5,'n'],[$d['fc'],7,'n']];
+    }
+
+    return $rows;
+}
+
 // ─── CONSTRUIR HOJAS ─────────────────────────────────────────────────────────
 $allSheets=[];
 $allNames=[];
 
+$allSheets[]=buildDashboardSheet($carta,$fichas);
+$allNames[]='Dashboard';
 $allSheets[]=buildResumenSheet($carta,$fichas);
 $allNames[]='Resumen';
 

@@ -199,7 +199,7 @@ export default function CartasPage() {
       seccionName: f.seccion_name || (f.partida_name ? `[${f.partida_name}]` : 'Sin sección'),
       seccionId: f.seccion_id || null,
       udsVendidas: '',
-      pvpSinIva: parseFloat(f.pvp || 0).toFixed(2),
+      pvpSinIva: parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : (f.pvp || 0)).toFixed(2),
       foodCost: parseFloat(f.cost_per_portion || 0).toFixed(2),
       clasificacion: ''
     }))
@@ -450,16 +450,16 @@ export default function CartasPage() {
     const fichasSinSeccion = fichas.filter(f => !f.seccion_id)
     const n = fichas.length
     const avgCost = fichas.reduce((s, f) => s + (parseFloat(f.cost_per_portion) || 0), 0) / n
-    const avgPvp = fichas.reduce((s, f) => s + (parseFloat(f.pvp) || 0), 0) / n
+    const avgPvp = fichas.reduce((s, f) => s + (parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp) || 0), 0) / n
     const avgRatio = fichas.reduce((s, f) => s + (parseFloat(f.ratio_cost_income) || 0), 0) / n
-    const prices = fichas.map(f => parseFloat(f.pvp) || 0).filter(p => p > 0).sort((a, b) => a - b)
+    const prices = fichas.map(f => parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp) || 0).filter(p => p > 0).sort((a, b) => a - b)
     const minPrice = prices[0] || 0; const maxPrice = prices[prices.length - 1] || 0
     const dispersion = minPrice > 0 ? maxPrice / minPrice : 0
     const interval = (maxPrice - minPrice) / 3
     const lowCut = minPrice + interval; const highCut = minPrice + interval * 2
-    const low = fichas.filter(f => (parseFloat(f.pvp) || 0) <= lowCut).length
-    const mid = fichas.filter(f => { const p = parseFloat(f.pvp) || 0; return p > lowCut && p <= highCut }).length
-    const high = fichas.filter(f => (parseFloat(f.pvp) || 0) > highCut).length
+    const low = fichas.filter(f => (parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp) || 0) <= lowCut).length
+    const mid = fichas.filter(f => { const p = parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp) || 0; return p > lowCut && p <= highCut }).length
+    const high = fichas.filter(f => (parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp) || 0) > highCut).length
     return { total: n, avgCost, avgPvp, avgRatio, minPrice, maxPrice, dispersion, lowCut, highCut, low, mid, high }
   }
 
@@ -613,7 +613,7 @@ export default function CartasPage() {
                       fichas.forEach(f => {
                         const plato = platosRev.find(p => p.ficha_id === f.ficha_id)
                         const uds = plato ? (parseFloat(plato.uds_vendidas) || 0) : 0
-                        const pvp = parseFloat(f.pvp || 0)
+                        const pvp = parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : (f.pvp || 0))
                         const coste = parseFloat(f.cost_per_portion || 0)
                         totalVentas += uds
                         totalCoste += uds * coste
@@ -746,12 +746,12 @@ export default function CartasPage() {
                                               <div className="sm:hidden flex gap-2 mt-0.5 text-xs">
                                                 {f.partida_name && <span className="text-gray-400">{f.partida_name}</span>}
                                                 <span className="text-green-700 font-medium">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : ''}</span>
-                                                <span className="text-symbio-red font-bold">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : ''}</span>
+                                                <span className="text-symbio-red font-bold">{(parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)) > 0 ? `${(parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)).toFixed(2)}€` : ''}</span>
                                               </div>
                                             </td>
                                             <td className="hidden sm:table-cell text-gray-400 text-xs">{f.partida_name || '—'}</td>
                                             <td className="hidden sm:table-cell text-green-700 text-right">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : '—'}</td>
-                                            <td className="hidden sm:table-cell text-symbio-red font-bold text-right">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : '—'}</td>
+                                            <td className="hidden sm:table-cell text-symbio-red font-bold text-right">{(parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)) > 0 ? `${(parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)).toFixed(2)}€` : '—'}</td>
                                             <td className="hidden sm:table-cell">
                                               <select value={f.seccion_id || ''} onChange={e => assignFichaToSeccion(f.ficha_id, e.target.value ? parseInt(e.target.value) : null)} className="border border-gray-300 rounded text-xs py-0.5 px-1 bg-white" style={{fontSize:'11px',maxWidth:'110px'}}>
                                                 <option value="">Sin sección</option>
@@ -786,12 +786,12 @@ export default function CartasPage() {
                                           <div className="sm:hidden flex gap-2 mt-0.5 text-xs">
                                             {f.partida_name && <span className="text-gray-400">{f.partida_name}</span>}
                                             <span className="text-green-700 font-medium">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : ''}</span>
-                                            <span className="text-symbio-red font-bold">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : ''}</span>
+                                            <span className="text-symbio-red font-bold">{(parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp)) > 0 ? `${parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp).toFixed(2)}€` : ''}</span>
                                           </div>
                                         </td>
                                         <td className="hidden sm:table-cell text-gray-400 text-xs">{f.partida_name || '—'}</td>
                                         <td className="hidden sm:table-cell text-green-700 text-right">{f.cost_per_portion > 0 ? `${parseFloat(f.cost_per_portion).toFixed(2)}€` : '—'}</td>
-                                        <td className="hidden sm:table-cell text-symbio-red font-bold text-right">{f.pvp > 0 ? `${parseFloat(f.pvp).toFixed(2)}€` : '—'}</td>
+                                        <td className="hidden sm:table-cell text-symbio-red font-bold text-right">{(parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp)) > 0 ? `${parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp).toFixed(2)}€` : '—'}</td>
                                         {secciones.length > 0 && (
                                           <td className="hidden sm:table-cell">
                                             <select value="" onChange={e => assignFichaToSeccion(f.ficha_id, e.target.value ? parseInt(e.target.value) : null)} className="border border-gray-300 rounded text-xs py-0.5 px-1 bg-white" style={{fontSize:'11px',maxWidth:'100px'}}>
@@ -836,7 +836,7 @@ export default function CartasPage() {
                         {secciones.map(sec => {
                           const fichasSec = (cartaDetail?.fichas || []).filter(f => f.seccion_id === sec.id)
                           if (fichasSec.length === 0) return <div key={sec.id} className="text-xs text-gray-400 italic">📂 {sec.nombre} — sin fichas</div>
-                          const pvps = fichasSec.map(f => parseFloat(f.pvp)||0).filter(p=>p>0)
+                          const pvps = fichasSec.map(f => parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp)||0).filter(p=>p>0)
                           const costs = fichasSec.map(f => parseFloat(f.cost_per_portion)||0).filter(c=>c>0)
                           const avgPvp = pvps.length ? pvps.reduce((a,b)=>a+b,0)/pvps.length : 0
                           const avgCost = costs.length ? costs.reduce((a,b)=>a+b,0)/costs.length : 0
@@ -846,9 +846,9 @@ export default function CartasPage() {
                           const disp = minP > 0 ? maxP/minP : 0
                           const interval = (maxP - minP) / 3
                           const lowCut = minP + interval; const highCut = minP + interval * 2
-                          const low = fichasSec.filter(f => (parseFloat(f.pvp)||0) <= lowCut).length
-                          const mid = fichasSec.filter(f => { const p=parseFloat(f.pvp)||0; return p>lowCut&&p<=highCut }).length
-                          const high = fichasSec.filter(f => (parseFloat(f.pvp)||0) > highCut).length
+                          const low = fichasSec.filter(f => (parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp)||0) <= lowCut).length
+                          const mid = fichasSec.filter(f => { const p=parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp)||0; return p>lowCut&&p<=highCut }).length
+                          const high = fichasSec.filter(f => (parseFloat(parseFloat(f.pvp_deseado) > 0 ? f.pvp_deseado : f.pvp)||0) > highCut).length
                           return (
                             <div key={sec.id} className="card border border-gray-200">
                               <p className="font-semibold text-sm mb-3">📂 {sec.nombre} <span className="text-gray-400 font-normal text-xs">({fichasSec.length} platos)</span></p>

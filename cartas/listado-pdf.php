@@ -15,15 +15,24 @@ $adminLogo=$adminUser?($adminUser['logo_url']??''):'';
 if($adminLogo&&!str_starts_with($adminLogo,'http'))$adminLogo='https://symbio.cookinup.es/uploads/'.$adminLogo;
 
 // Fichas agrupadas por partida
-$fichas=Database::all("SELECT cf.*,ft.name as ficha_name,ft.partida_id,ft.portions,ft.total_cost,ft.cost_per_portion,ft.pvp,ft.pvp_with_vat,ft.ratio_cost_income,ft.is_vegan,ft.composition,ft.temp_service,ft.vajilla,p.name as partida_name FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id WHERE cf.carta_id=? AND cf.is_active=1 ORDER BY p.name,ft.name",[$cartaId]);
+$fichas=Database::all("SELECT cf.*,ft.name as ficha_name,ft.partida_id,ft.portions,ft.total_cost,ft.cost_per_portion,ft.pvp,ft.pvp_with_vat,ft.pvp_deseado,ft.vat_rate,ft.ratio_cost_income,ft.is_vegan,ft.composition,ft.temp_service,ft.vajilla,p.name as partida_name FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id WHERE cf.carta_id=? AND cf.is_active=1 ORDER BY p.name,ft.name",[$cartaId]);
 
 // Alérgenos por ficha
 $fichaIds=array_column($fichas,'ficha_id');
 $alergenosPorFicha=[];
 if(!empty($fichaIds)){
     $placeholders=implode(',',array_fill(0,count($fichaIds),'?'));
+    // Alérgenos de productos directos
     $algs=Database::all("SELECT fi.ficha_id,a.name as allergen_name,a.icon_file,pa.contains,pa.traces FROM ficha_ingredients fi JOIN products p ON fi.product_id=p.id JOIN product_allergens pa ON pa.product_id=p.id JOIN allergens a ON pa.allergen_id=a.id WHERE fi.ficha_id IN ($placeholders) AND pa.contains=1 GROUP BY fi.ficha_id,a.id ORDER BY a.sort_order",$fichaIds);
-    foreach($algs as $a) $alergenosPorFicha[$a['ficha_id']][]=$a;
+    foreach($algs as $a) $alergenosPorFicha[$a['ficha_id']][$a['allergen_name']]=$a;
+    // Alérgenos de subrecetas en escandallo (sub_recipe_id en ficha_ingredients)
+    $subAlgs=Database::all("SELECT fi.ficha_id,a.name as allergen_name,a.icon_file,pa.contains,pa.traces FROM ficha_ingredients fi JOIN base_recipe_ingredients bri ON bri.base_recipe_id=fi.sub_recipe_id JOIN product_allergens pa ON pa.product_id=bri.product_id JOIN allergens a ON pa.allergen_id=a.id WHERE fi.ficha_id IN ($placeholders) AND fi.sub_recipe_id IS NOT NULL AND pa.contains=1 GROUP BY fi.ficha_id,a.id ORDER BY a.sort_order",$fichaIds);
+    foreach($subAlgs as $a) $alergenosPorFicha[$a['ficha_id']][$a['allergen_name']]=$a;
+    // Alérgenos de subrecetas vinculadas (ficha_base_recipes)
+    $baseAlgs=Database::all("SELECT fbr.ficha_id,a.name as allergen_name,a.icon_file,pa.contains,pa.traces FROM ficha_base_recipes fbr JOIN base_recipe_ingredients bri ON bri.base_recipe_id=fbr.base_recipe_id JOIN product_allergens pa ON pa.product_id=bri.product_id JOIN allergens a ON pa.allergen_id=a.id WHERE fbr.ficha_id IN ($placeholders) AND pa.contains=1 GROUP BY fbr.ficha_id,a.id ORDER BY a.sort_order",$fichaIds);
+    foreach($baseAlgs as $a) $alergenosPorFicha[$a['ficha_id']][$a['allergen_name']]=$a;
+    // Convertir a arrays indexados
+    foreach($alergenosPorFicha as $fid=>$algsMap) $alergenosPorFicha[$fid]=array_values($algsMap);
 }
 
 function xelp($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
@@ -56,7 +65,13 @@ foreach($porPartida as $partida=>$platos){
         }
         if(!$algHtml)$algHtml='<span style="color:#27ae60;font-size:8px;">&#10003; Sin al&eacute;rgenos</span>';
 
-        $pvp=$p['pvp']??0;$pvpIva=$p['pvp_with_vat']??0;$coste=$p['cost_per_portion']??0;
+        // Usar pvp_deseado si existe, si no pvp sugerido por ratio
+        $pvpDeseado=(float)($p['pvp_deseado']??0);
+        $pvpSugerido=(float)($p['pvp']??0);
+        $pvp=$pvpDeseado>0?$pvpDeseado:$pvpSugerido;
+        $vatRate=(float)($p['vat_rate']??10);
+        $pvpIva=$pvpDeseado>0?round($pvpDeseado*(1+$vatRate/100),2):(float)($p['pvp_with_vat']??0);
+        $coste=(float)($p['cost_per_portion']??0);
         $fc=$pvp>0&&$coste>0?round($coste/$pvp*100,1):0;
         $fcColor=$fc>0?($fc<=30?'color:#27ae60;font-weight:700':($fc<=40?'color:#e67e22;font-weight:700':'color:#c0392b;font-weight:700')):'color:#888';
 
@@ -142,8 +157,8 @@ tr:not(.partida-row):nth-child(even) td{background:#fafafa;}
   <thead>
     <tr>
       <th style="width:32%">Plato</th>
-      <th style="width:9%;text-align:right">PVP</th>
-      <th style="width:9%;text-align:right">PVP+IVA</th>
+      <th style="width:9%;text-align:right">PVP s/IVA</th>
+      <th style="width:9%;text-align:right">PVP c/IVA</th>
       <th style="width:10%;text-align:right">Coste/Pax</th>
       <th style="width:10%;text-align:center">Food Cost</th>
       <th style="width:35%">Al&eacute;rgenos</th>

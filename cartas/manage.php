@@ -11,7 +11,7 @@ function getCarta(int $id, int $clientId, bool $isSA): ?array {
     global $user;
     $userRole=$user['role']??'';$userRestId=!empty($user['restaurantId'])?(int)$user['restaurantId']:0;
     if(in_array($userRole,['chef','staff'])&&$userRestId>0&&(int)($carta['restaurant_id']??0)!==$userRestId)return null;
-    $carta['fichas']=Database::all("SELECT cf.*,ft.name as ficha_name,ft.partida_id,ft.portions,ft.total_cost,ft.cost_per_portion,ft.pvp,ft.pvp_with_vat,ft.ratio_cost_income,ft.is_vegan,ft.photo_url,ft.complexity_points,p.name as partida_name,cs.nombre as seccion_name,cs.sort_order as seccion_order FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id LEFT JOIN carta_secciones cs ON cf.seccion_id=cs.id WHERE cf.carta_id=? AND cf.is_active=1 ORDER BY COALESCE(cs.sort_order,9999),cs.nombre,cf.sort_order,ft.name",[$id]);
+    $carta['fichas']=Database::all("SELECT cf.*,ft.name as ficha_name,ft.partida_id,ft.portions,ft.total_cost,ft.cost_per_portion,ft.pvp,ft.pvp_with_vat,ft.pvp_deseado,ft.ratio_cost_income,ft.is_vegan,ft.photo_url,ft.complexity_points,p.name as partida_name,cs.nombre as seccion_name,cs.sort_order as seccion_order FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id LEFT JOIN carta_secciones cs ON cf.seccion_id=cs.id WHERE cf.carta_id=? AND cf.is_active=1 ORDER BY COALESCE(cs.sort_order,9999),cs.nombre,cf.sort_order,ft.name",[$id]);
     $carta['secciones']=Database::all('SELECT * FROM carta_secciones WHERE carta_id=? ORDER BY sort_order,id',[$id]);
     $revs=Database::all("SELECT * FROM carta_revisiones WHERE carta_id=? ORDER BY fecha_revision DESC",[$id]);
     foreach($revs as &$rev){
