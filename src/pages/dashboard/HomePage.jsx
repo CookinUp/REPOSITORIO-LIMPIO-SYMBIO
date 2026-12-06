@@ -14,6 +14,7 @@ export default function HomePage() {
   const [filtroRestEquipo, setFiltroRestEquipo] = useState('todos')
   const [filtroRestOperativas, setFiltroRestOperativas] = useState('todos')
   const [filtroRestCartas, setFiltroRestCartas] = useState('todos')
+  const [filtroRestAppcc, setFiltroRestAppcc] = useState('todos')
 
   const isSA = user?.role === 'superadmin'
   const isAdmin = ['admin','chef_ejecutivo','management'].includes(user?.role)
@@ -203,6 +204,66 @@ export default function HomePage() {
               {analytics.appccDiasSin > 0 && <p className="text-xs text-orange-500">{analytics.appccDiasSin} días sin registros</p>}
             </div>
           </div>
+
+          {analytics.appccPorRestaurante && analytics.appccPorRestaurante.length > 0 && (() => {
+            const restAppcc = [...new Set(analytics.appccPorRestaurante.map(r => r.restaurant_name || 'Sin restaurante'))]
+            const mostrarFiltroAppcc = restAppcc.length > 1
+            const appccFiltrado = filtroRestAppcc === 'todos'
+              ? analytics.appccPorRestaurante
+              : analytics.appccPorRestaurante.filter(r => (r.restaurant_name || 'Sin restaurante') === filtroRestAppcc)
+            return (
+            <div className="bg-white rounded-xl shadow-symbio p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <ShieldCheck size={16} className="text-green-600" />
+                <h3 className="font-semibold text-sm text-gray-700">APPCC por restaurante</h3>
+              </div>
+              {mostrarFiltroAppcc && (
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  <button onClick={() => setFiltroRestAppcc('todos')} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${filtroRestAppcc === 'todos' ? 'bg-symbio-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-symbio-red'}`}>Todos</button>
+                  {restAppcc.map(rest => (
+                    <button key={rest} onClick={() => setFiltroRestAppcc(rest)} className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors truncate max-w-[120px] ${filtroRestAppcc === rest ? 'bg-symbio-red text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-symbio-red'}`}>{rest}</button>
+                  ))}
+                </div>
+              )}
+              <div className="space-y-2">
+                {appccFiltrado.map(r => {
+                  const esTemporadaInactiva = r.es_temporada && !r.en_temporada
+                  const colorCumpl = r.cumplimiento >= 80 ? 'text-green-600' : r.cumplimiento >= 50 ? 'text-amber-600' : 'text-red-600'
+                  const bgCumpl = r.cumplimiento >= 80 ? 'bg-green-50' : r.cumplimiento >= 50 ? 'bg-amber-50' : 'bg-red-50'
+                  return (
+                    <div key={r.restaurant_id} className={`rounded-lg p-3 ${esTemporadaInactiva ? 'bg-gray-50 opacity-60' : bgCumpl}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <span className="font-medium text-sm text-gray-800 truncate">{r.restaurant_name}</span>
+                          {esTemporadaInactiva && <span className="text-xs bg-gray-200 text-gray-500 px-1.5 py-0.5 rounded-full flex-shrink-0">Fuera temporada</span>}
+                          {r.es_temporada && r.en_temporada && <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full flex-shrink-0">Temporada</span>}
+                        </div>
+                        <div className="flex items-center gap-3 flex-shrink-0">
+                          {r.incidencias > 0 && (
+                            <span className="flex items-center gap-1 text-xs font-semibold text-red-600">
+                              <AlertTriangle size={12} />
+                              {r.incidencias}
+                            </span>
+                          )}
+                          <span className={`text-sm font-bold ${colorCumpl}`}>{r.cumplimiento}%</span>
+                          {r.dias_sin_reg > 0 && !esTemporadaInactiva && (
+                            <span className="text-xs text-orange-500">{r.dias_sin_reg}d sin reg.</span>
+                          )}
+                          {r.cierre_cerrado && <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full">Cerrado</span>}
+                        </div>
+                      </div>
+                      {!esTemporadaInactiva && r.tiene_registros && (
+                        <div className="mt-1.5 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                          <div className={`h-full rounded-full transition-all ${r.cumplimiento >= 80 ? 'bg-green-500' : r.cumplimiento >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{width: `${r.cumplimiento}%`}} />
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+            )
+          })()}
 
           {analytics.operativasStats && (
             <div className="bg-white rounded-xl shadow-symbio p-4">

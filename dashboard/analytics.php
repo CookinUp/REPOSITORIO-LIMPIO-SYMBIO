@@ -98,6 +98,67 @@ $timelineComposicion=safeAll("SELECT cf.carta_id,cf.created_at,
     ORDER BY cf.created_at DESC
     LIMIT 10",[$clientId]);
 
+
+// ── APPCC POR RESTAURANTE ─────────────────────────────────────────────────────
+// Obtener todos los restaurantes activos del cliente
+$restaurantesActivos = safeAll("SELECT r.id, r.name, r.es_temporada, r.fecha_apertura_temporada, r.fecha_cierre_temporada FROM restaurants r WHERE r.client_id=? AND r.is_active=1 AND EXISTS (SELECT 1 FROM appcc_equipos ae WHERE ae.restaurant_id=r.id AND ae.activo=1) ORDER BY r.name", [$clientId]);
+
+$appccPorRestaurante = [];
+$hoyDate = date('Y-m-d');
+$diaActual = (int)date('d');
+
+foreach ($restaurantesActivos as $rest) {
+    $restId = (int)$rest['id'];
+    
+    // Verificar si está en temporada (si es restaurante de temporada)
+    $enTemporada = true;
+    if ($rest['es_temporada']) {
+        $apertura = $rest['fecha_apertura_temporada'];
+        $cierre   = $rest['fecha_cierre_temporada'];
+        if ($apertura && $cierre) {
+            // Comparar solo mes-día para temporada anual
+            $hoyMD = date('m-d');
+            $aperMD = substr($apertura, 5); // MM-DD
+            $cierMD = substr($cierre, 5);   // MM-DD
+            if ($aperMD <= $cierMD) {
+                $enTemporada = ($hoyMD >= $aperMD && $hoyMD <= $cierMD);
+            } else {
+                // Temporada cruza año (ej: oct-mar)
+                $enTemporada = ($hoyMD >= $aperMD || $hoyMD <= $cierMD);
+            }
+        }
+    }
+    
+    // Incidencias pendientes de este restaurante
+    $incidencias = safeCount("SELECT COUNT(*) as cnt FROM appcc_registros WHERE client_id=? AND restaurant_id=? AND estado='incidencia' AND (accion_correctora IS NULL OR accion_correctora='')", [$clientId, $restId]);
+    
+    // Cumplimiento mensual de este restaurante
+    $diasConReg_r = (int)(safeGet("SELECT COUNT(DISTINCT DATE(fecha)) as dias FROM appcc_registros WHERE client_id=? AND restaurant_id=? AND mes_anio=?", [$clientId, $restId, $mesActual])['dias'] ?? 0);
+    $pctCumpl_r = $diasMes > 0 ? round($diasConReg_r / $diasMes * 100) : 0;
+    $diasSin_r = max(0, min($diaActual, $diasMes) - $diasConReg_r);
+    
+    // Estado del cierre mensual
+    $cierreMes = safeGet("SELECT id, cerrado_por, created_at FROM appcc_cierres_mes WHERE client_id=? AND restaurant_id=? AND mes_anio=?", [$clientId, $restId, $mesActual]);
+    $cierreCerrado = !empty($cierreMes);
+    
+    // ¿Tiene registros este mes? (para saber si APPCC aplica)
+    $tieneRegistros = safeCount("SELECT COUNT(*) as cnt FROM appcc_registros WHERE client_id=? AND restaurant_id=? AND mes_anio=?", [$clientId, $restId, $mesActual]) > 0;
+    
+    $appccPorRestaurante[] = [
+        'restaurant_id'   => $restId,
+        'restaurant_name' => $rest['name'],
+        'en_temporada'    => $enTemporada,
+        'es_temporada'    => (bool)$rest['es_temporada'],
+        'incidencias'     => $incidencias,
+        'cumplimiento'    => $pctCumpl_r,
+        'dias_con_reg'    => $diasConReg_r,
+        'dias_sin_reg'    => $diasSin_r,
+        'cierre_cerrado'  => $cierreCerrado,
+        'cierre_fecha'    => $cierreMes['created_at'] ?? null,
+        'tiene_registros' => $tieneRegistros,
+    ];
+}
+
 Response::success([
     'stats'=>$stats,
     'costStats'=>$costStats,
@@ -119,4 +180,5 @@ Response::success([
     'timelineRevisiones'=>$timelineRevisiones,
     'timelineStaff'=>$timelineStaff,
     'timelineComposicion'=>$timelineComposicion,
+    'appccPorRestaurante'=>$appccPorRestaurante,
 ]);
