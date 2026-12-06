@@ -69,6 +69,7 @@ match(true){
     $resource==='fichas'&&$action==='duplicate'     =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/fichas/duplicate.php';})(),
     $resource==='fichas'&&$action==='upload-photo'  =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/fichas/upload-photo.php';})(),
     $resource==='fichas'&&$action==='pdf'           =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/fichas/pdf.php';})(),
+    $resource==='fichas'&&is_numeric($action)&&($segments[2]??'')==='historial-costes'=>(function()use($action){$_GET['id']=$action;require __DIR__.'/fichas/historial-costes.php';})(),
     $resource==='fichas'&&is_numeric($action)       =>(function()use($action){$_GET['id']=$action;require __DIR__.'/fichas/manage.php';})(),
     $resource==='fichas'                            =>require __DIR__.'/fichas/index.php',
     $resource==='albaran'&&$action==='scan'        =>require __DIR__.'/albaran/scan.php',

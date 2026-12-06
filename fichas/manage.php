@@ -14,26 +14,26 @@ function getFullFicha(int $id, int $clientId, bool $isSA): ?array {
     $recipe['base_recipes']=Database::all("SELECT fbr.*,br.name as recipe_name,br.net_unit,br.net_cost_per_unit,br.total_cost FROM ficha_base_recipes fbr LEFT JOIN base_recipes br ON fbr.base_recipe_id=br.id WHERE fbr.ficha_id=? ORDER BY fbr.sort_order",[$id]);
     $recipe['mise_en_place']=Database::all("SELECT * FROM ficha_mise_en_place WHERE ficha_id=? ORDER BY sort_order",[$id]);
     $recipe['appcc']=Database::all("SELECT * FROM ficha_appcc WHERE ficha_id=? ORDER BY sort_order",[$id]);
-    // Alérgenos desde ingredientes
+    // Alérgenos desde ingredientes directos del escandallo
     $allergens=[];$seen=[];
     foreach($recipe['ingredients'] as $ing){
-        // Alérgenos de productos directos
-        if($ing['product_id']){
-            $pas=Database::all("SELECT pa.allergen_id,pa.contains,pa.traces,pa.may_contain,a.name as allergen_name,a.icon_file FROM product_allergens pa JOIN allergens a ON pa.allergen_id=a.id WHERE pa.product_id=?",[$ing['product_id']]);
+        if(!$ing['product_id'])continue;
+        $pas=Database::all("SELECT pa.allergen_id,pa.contains,pa.traces,pa.may_contain,a.name as allergen_name,a.icon_file FROM product_allergens pa JOIN allergens a ON pa.allergen_id=a.id WHERE pa.product_id=?",[$ing['product_id']]);
+        foreach($pas as $pa){$aid=$pa['allergen_id'];if(!isset($seen[$aid])){$seen[$aid]=$pa;$seen[$aid]['contains']=0;$seen[$aid]['traces']=0;$seen[$aid]['may_contain']=0;}if($pa['contains'])$seen[$aid]['contains']=1;elseif($pa['traces']&&!$seen[$aid]['contains'])$seen[$aid]['traces']=1;elseif($pa['may_contain']&&!$seen[$aid]['contains']&&!$seen[$aid]['traces'])$seen[$aid]['may_contain']=1;}
+    }
+    // Alérgenos desde subrecetas base del escandallo (ficha_ingredients con sub_recipe_id)
+    foreach($recipe['ingredients'] as $ing){
+        if(!$ing['sub_recipe_id'])continue;
+        // Obtener ingredientes de la subreceta base
+        $subIngs=Database::all("SELECT bri.product_id FROM base_recipe_ingredients bri WHERE bri.base_recipe_id=? AND bri.product_id IS NOT NULL",[$ing['sub_recipe_id']]);
+        foreach($subIngs as $subIng){
+            $pas=Database::all("SELECT pa.allergen_id,pa.contains,pa.traces,pa.may_contain,a.name as allergen_name,a.icon_file FROM product_allergens pa JOIN allergens a ON pa.allergen_id=a.id WHERE pa.product_id=?",[$subIng['product_id']]);
             foreach($pas as $pa){$aid=$pa['allergen_id'];if(!isset($seen[$aid])){$seen[$aid]=$pa;$seen[$aid]['contains']=0;$seen[$aid]['traces']=0;$seen[$aid]['may_contain']=0;}if($pa['contains'])$seen[$aid]['contains']=1;elseif($pa['traces']&&!$seen[$aid]['contains'])$seen[$aid]['traces']=1;elseif($pa['may_contain']&&!$seen[$aid]['contains']&&!$seen[$aid]['traces'])$seen[$aid]['may_contain']=1;}
         }
-        // Alérgenos de subrecetas en el escandallo (sub_recipe_id)
-        if(!empty($ing['sub_recipe_id'])){
-            $subIngs=Database::all("SELECT bri.product_id FROM base_recipe_ingredients bri WHERE bri.base_recipe_id=? AND bri.product_id IS NOT NULL",[$ing['sub_recipe_id']]);
-            foreach($subIngs as $subIng){
-                $pas=Database::all("SELECT pa.allergen_id,pa.contains,pa.traces,pa.may_contain,a.name as allergen_name,a.icon_file FROM product_allergens pa JOIN allergens a ON pa.allergen_id=a.id WHERE pa.product_id=?",[$subIng['product_id']]);
-                foreach($pas as $pa){$aid=$pa['allergen_id'];if(!isset($seen[$aid])){$seen[$aid]=$pa;$seen[$aid]['contains']=0;$seen[$aid]['traces']=0;$seen[$aid]['may_contain']=0;}if($pa['contains'])$seen[$aid]['contains']=1;elseif($pa['traces']&&!$seen[$aid]['contains'])$seen[$aid]['traces']=1;elseif($pa['may_contain']&&!$seen[$aid]['contains']&&!$seen[$aid]['traces'])$seen[$aid]['may_contain']=1;}
-            }
-        }
     }
-    // Alérgenos de subrecetas vinculadas (ficha_base_recipes)
-    $fichaBaseRecipes=Database::all("SELECT fbr.base_recipe_id FROM ficha_base_recipes fbr WHERE fbr.ficha_id=?",[$id]);
-    foreach($fichaBaseRecipes as $fbr){
+    // Alérgenos desde subrecetas base vinculadas (ficha_base_recipes)
+    foreach($recipe['base_recipes'] as $fbr){
+        if(empty($fbr['base_recipe_id']))continue;
         $subIngs=Database::all("SELECT bri.product_id FROM base_recipe_ingredients bri WHERE bri.base_recipe_id=? AND bri.product_id IS NOT NULL",[$fbr['base_recipe_id']]);
         foreach($subIngs as $subIng){
             $pas=Database::all("SELECT pa.allergen_id,pa.contains,pa.traces,pa.may_contain,a.name as allergen_name,a.icon_file FROM product_allergens pa JOIN allergens a ON pa.allergen_id=a.id WHERE pa.product_id=?",[$subIng['product_id']]);
@@ -57,7 +57,7 @@ if($method==='GET'){
 }
 
 if($method==='PUT'){
-    if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();
+    Auth::requireAdmin();Auth::blockIfReadOnly();
     if(($user['role']??'')==='staff')Response::forbidden('El rol staff no puede editar fichas técnicas');
     $recipe=$isSA?Database::get('SELECT * FROM fichas_tecnicas WHERE id=? AND is_active=1',[$id]):Database::get('SELECT * FROM fichas_tecnicas WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
     if(!$recipe)Response::notFound('Ficha no encontrada');
@@ -67,7 +67,7 @@ if($method==='PUT'){
     $body=getBody();
     Database::beginTransaction();
     try{
-        Database::run("UPDATE fichas_tecnicas SET restaurant_id=?,partida_id=?,name=?,name_en=?,season=?,year=?,portions=?,composition=?,elaboration=?,vajilla=?,temp_service=?,ratio_cost_income=?,non_food_cost=?,complexity_points=?,is_vegan=?,is_vegetarian=?,no_official_allergens=?,notes=?,vat_rate=?,fecha_creacion=?,updated_at=NOW() WHERE id=?",[!empty($body['restaurantId'])?(int)$body['restaurantId']:null,!empty($body['partidaId'])?(int)$body['partidaId']:null,(string)($body['name']??$recipe['name']??''),(string)($body['nameEn']??$recipe['name_en']??''),(string)($body['season']??$recipe['season']??''),!empty($body['year'])?(int)$body['year']:$recipe['year'],!empty($body['portions'])?(int)$body['portions']:$recipe['portions'],(string)($body['composition']??$recipe['composition']??''),(string)($body['elaboration']??$recipe['elaboration']??''),(string)($body['vajilla']??$recipe['vajilla']??''),(string)($body['tempService']??$recipe['temp_service']??''),$body['ratioCostIncome']??$recipe['ratio_cost_income'],$body['nonFoodCost']??$recipe['non_food_cost'],!empty($body['complexityPoints'])?(int)$body['complexityPoints']:$recipe['complexity_points'],isset($body['isVegan'])?(int)$body['isVegan']:$recipe['is_vegan'],isset($body['isVegetarian'])?(int)$body['isVegetarian']:($recipe['is_vegetarian']??0),isset($body['noOfficialAllergens'])?(int)$body['noOfficialAllergens']:$recipe['no_official_allergens'],(string)($body['notes']??$recipe['notes']??''),$body['vatRate']??$recipe['vat_rate'],!empty($body['fechaCreacion'])?$body['fechaCreacion']:($recipe['fecha_creacion']??date('Y-m-d')),$id]);
+        Database::run("UPDATE fichas_tecnicas SET restaurant_id=?,partida_id=?,name=?,name_en=?,season=?,year=?,portions=?,composition=?,elaboration=?,vajilla=?,temp_service=?,ratio_cost_income=?,non_food_cost=?,complexity_points=?,is_vegan=?,is_vegetarian=?,no_official_allergens=?,notes=?,vat_rate=?,pvp_deseado=?,updated_at=NOW() WHERE id=?",[!empty($body['restaurantId'])?(int)$body['restaurantId']:null,!empty($body['partidaId'])?(int)$body['partidaId']:null,(string)($body['name']??$recipe['name']??''),(string)($body['nameEn']??$recipe['name_en']??''),(string)($body['season']??$recipe['season']??''),!empty($body['year'])?(int)$body['year']:$recipe['year'],!empty($body['portions'])?(int)$body['portions']:$recipe['portions'],(string)($body['composition']??$recipe['composition']??''),(string)($body['elaboration']??$recipe['elaboration']??''),(string)($body['vajilla']??$recipe['vajilla']??''),(string)($body['tempService']??$recipe['temp_service']??''),$body['ratioCostIncome']??$recipe['ratio_cost_income'],$body['nonFoodCost']??$recipe['non_food_cost'],!empty($body['complexityPoints'])?(int)$body['complexityPoints']:$recipe['complexity_points'],isset($body['isVegan'])?(int)$body['isVegan']:$recipe['is_vegan'],isset($body['isVegetarian'])?(int)$body['isVegetarian']:$recipe['is_vegetarian'],isset($body['noOfficialAllergens'])?(int)$body['noOfficialAllergens']:$recipe['no_official_allergens'],(string)($body['notes']??$recipe['notes']??''),$body['vatRate']??$recipe['vat_rate'],isset($body['pvpDeseado'])?round((float)$body['pvpDeseado'],2):$recipe['pvp_deseado'],$id]);
         // Ingredientes
         if(isset($body['ingredients'])&&is_array($body['ingredients'])){
             Database::run('DELETE FROM ficha_ingredients WHERE ficha_id=?',[$id]);
@@ -116,11 +116,11 @@ if($method==='PUT'){
 }
 
 if($method==='DELETE'){
-    if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();
+    Auth::requireAdmin();Auth::blockIfReadOnly();
     if(($user['role']??'')==='staff')Response::forbidden('El rol staff no puede eliminar fichas técnicas');
     $recipe=$isSA?Database::get('SELECT * FROM fichas_tecnicas WHERE id=? AND is_active=1',[$id]):Database::get('SELECT * FROM fichas_tecnicas WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
     if(!$recipe)Response::notFound('Ficha no encontrada');
-    // Borrado físico — FK CASCADE elimina ingredientes, mise en place y APPCC automáticamente
+    // Borrado físico para optimizar BD
     Database::run('DELETE FROM fichas_tecnicas WHERE id=?',[$id]);
     Response::success([],'Ficha eliminada correctamente');
 }
