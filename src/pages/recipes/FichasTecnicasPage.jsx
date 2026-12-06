@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Plus, Search, Edit2, Trash2, X, ChevronLeft, ChevronRight, FileText, Copy, Leaf, Star, Camera, BookOpen, ClipboardList, AlertTriangle, Utensils, Download, Upload, CheckCircle, AlertCircle } from 'lucide-react'
+import { Plus, Search, Edit2, Trash2, X, ChevronLeft, ChevronRight, FileText, Copy, Leaf, Star, Camera, BookOpen, ClipboardList, AlertTriangle, Utensils, Download, Upload, CheckCircle, AlertCircle, TrendingUp } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
@@ -65,6 +65,9 @@ export default function FichasTecnicasPage() {
   const [search, setSearch] = useState('')
   const [filterPartida, setFilterPartida] = useState('')
   const [filterRestaurant, setFilterRestaurant] = useState('')
+  const [filterFoodCost, setFilterFoodCost] = useState('')
+  const [historialModal, setHistorialModal] = useState(null)
+  const [historialData, setHistorialData] = useState([])
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [modal, setModal] = useState(null)
@@ -99,6 +102,7 @@ export default function FichasTecnicasPage() {
   const watchVat = watch('vatRate', 10)
   const watchNonFood = watch('nonFoodCost', 0)
   const watchComplexity = watch('complexityPoints', 1)
+  const watchPvpDeseado = watch('pvpDeseado', 0)
 
   // Complejidad sugerida calculada en tiempo real
   const complejidadSugerida = calcularComplejidadSugerida({
@@ -151,7 +155,7 @@ export default function FichasTecnicasPage() {
   useEffect(() => { load() }, [load])
 
   const openCreate = () => {
-    reset({ portions: 1, ratioCostIncome: 25, vatRate: 10, nonFoodCost: 0, complexityPoints: 1, season: 'TODO EL AÑO', isVegan: false, isVegetarian: false, noOfficialAllergens: false })
+    reset({ portions: 1, ratioCostIncome: 25, vatRate: 10, nonFoodCost: 0, complexityPoints: 1, pvpDeseado: 0, season: 'TODO EL AÑO', isVegan: false, isVegetarian: false, noOfficialAllergens: false })
     setIngredients([]); setBaseRecipes([]); setMiseEnPlace([]); setAppcc([]); setCalcResult(null)
     setActiveTab('ficha'); setModal('create')
   }
@@ -168,7 +172,7 @@ export default function FichasTecnicasPage() {
         year: d.year || '', portions: d.portions || 1, restaurantId: d.restaurant_id || '',
         partidaId: d.partida_id || '', composition: d.composition || '',
         elaboration: d.elaboration || '', vajilla: d.vajilla || '',
-        tempService: d.temp_service || '', ratioCostIncome: d.ratio_cost_income || 25,
+        tempService: d.temp_service || '', ratioCostIncome: d.ratio_cost_income || 25, pvpDeseado: d.pvp_deseado || 0,
         nonFoodCost: d.non_food_cost || 0, complexityPoints: d.complexity_points || 1,
         vatRate: d.vat_rate ?? 10, isVegan: !!d.is_vegan, isVegetarian: !!d.is_vegetarian,
         fechaCreacion: d.fecha_creacion || new Date().toISOString().slice(0,10),
@@ -206,7 +210,7 @@ export default function FichasTecnicasPage() {
       reset({
         name: f.name || '', nameEn: f.name_en || '', season: f.season || 'TODO EL AÑO',
         year: f.year || '', portions: f.portions || 1, restaurantId: f.restaurant_id || '',
-        partidaId: f.partida_id || '', ratioCostIncome: f.ratio_cost_income || 25,
+        partidaId: f.partida_id || '', ratioCostIncome: f.ratio_cost_income || 25, pvpDeseado: f.pvp_deseado || 0,
         nonFoodCost: f.non_food_cost || 0, complexityPoints: f.complexity_points || 1,
         vatRate: f.vat_rate ?? 10, isVegan: !!f.is_vegan, isVegetarian: !!f.is_vegetarian, noOfficialAllergens: !!f.no_official_allergens,
         fechaCreacion: f.fecha_creacion || new Date().toISOString().slice(0,10)
@@ -241,7 +245,11 @@ export default function FichasTecnicasPage() {
       const gross = waste > 0 ? qty / (1 - waste / 100) : qty
       return s + (gross * uc)
     }, 0) + extraNF
-    return { total: total.toFixed(2), cpp: cpp.toFixed(2), pvp: pvp.toFixed(2), pvpVat: pvpVat.toFixed(2), grossMargin: (pvp - cpp).toFixed(2), nfCost: nfCost.toFixed(2) }
+    // FC real basado en PVP deseado
+    const pvpDeseado = parseFloat(watchPvpDeseado) || 0
+    const fcRealDeseado = pvpDeseado > 0 && cpp > 0 ? (cpp / pvpDeseado * 100) : 0
+    const margenDeseado = pvpDeseado > 0 ? (pvpDeseado - cpp) : 0
+    return { total: total.toFixed(2), cpp: cpp.toFixed(2), pvp: pvp.toFixed(2), pvpVat: pvpVat.toFixed(2), grossMargin: (pvp - cpp).toFixed(2), nfCost: nfCost.toFixed(2), fcRealDeseado: fcRealDeseado.toFixed(1), margenDeseado: margenDeseado.toFixed(2), pvpDeseado: pvpDeseado.toFixed(2) }
   }
 
   const addIngredient = (type = 'product') => {
@@ -355,6 +363,7 @@ export default function FichasTecnicasPage() {
         vajilla: data.vajilla || '',
         tempService: data.tempService || '',
         ratioCostIncome: parseFloat(data.ratioCostIncome) || 0,
+        pvpDeseado: parseFloat(data.pvpDeseado) || 0,
         nonFoodCost: parseFloat(data.nonFoodCost) || 0,
         complexityPoints: parseInt(data.complexityPoints) || parseInt(watchComplexity) || 1,
         isVegan: data.isVegan ? 1 : 0,
@@ -511,6 +520,18 @@ export default function FichasTecnicasPage() {
     document.body.removeChild(a)
   }
 
+  const loadHistorial = async (fichaId, nombre) => {
+    try {
+      const r = await api.get('/fichas/' + fichaId + '/historial-costes')
+      setHistorialData(r.data.historial || [])
+      setHistorialModal({ fichaId, nombre })
+    } catch(e) {
+      // Si no existe el endpoint aún, mostrar modal vacío
+      setHistorialData([])
+      setHistorialModal({ fichaId, nombre })
+    }
+  }
+
   const pvpCalc = calcPvp()
   const tabs = [
     { id: 'ficha', label: 'Ficha', icon: FileText },
@@ -523,6 +544,7 @@ export default function FichasTecnicasPage() {
   ]
 
   return (
+    <>
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex items-start justify-between flex-wrap gap-3">
@@ -546,6 +568,13 @@ export default function FichasTecnicasPage() {
           <option value="">Todas las partidas</option>
           {meta.partidas.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
+        <select value={filterFoodCost} onChange={e => { setFilterFoodCost(e.target.value); setPage(1) }} className="input-field w-auto">
+          <option value="">Food cost: todos</option>
+          <option value="ok">✓ Dentro del objetivo</option>
+          <option value="warning">↑ Ligeramente alto</option>
+          <option value="alert">⚠️ Muy alto</option>
+          <option value="nodata">Sin datos de coste</option>
+        </select>
         {meta.restaurants.length > 0 && (
           <select value={filterRestaurant} onChange={e => { setFilterRestaurant(e.target.value); setPage(1) }} className="input-field w-auto">
             <option value="">Todos los restaurantes</option>
@@ -564,8 +593,26 @@ export default function FichasTecnicasPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {fichas.map(f => (
-              <div key={f.id} className="bg-white rounded-xl shadow-symbio overflow-hidden hover:shadow-symbio-lg transition-shadow">
+            {fichas.filter(f => {
+              if (!filterFoodCost) return true
+              const ratio = parseFloat(f.ratio_cost_income) || 0
+              const pvpRefFilter = parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)
+              const realRatio = f.cost_per_portion > 0 && pvpRefFilter > 0 ? (parseFloat(f.cost_per_portion) / pvpRefFilter * 100) : 0
+              if (filterFoodCost === 'nodata') return realRatio === 0
+              if (filterFoodCost === 'ok') return realRatio > 0 && ratio > 0 && realRatio <= ratio
+              if (filterFoodCost === 'warning') return realRatio > 0 && ratio > 0 && realRatio > ratio && realRatio <= ratio * 1.2
+              if (filterFoodCost === 'alert') return realRatio > 0 && ratio > 0 && realRatio > ratio * 1.2
+              return true
+            }).map(f => (
+              <div key={f.id} className={`bg-white rounded-xl shadow-symbio overflow-hidden hover:shadow-symbio-lg transition-shadow border-t-4 ${(() => {
+                  const r = parseFloat(f.ratio_cost_income) || 0
+                  const pvpR = parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)
+                  const fc = f.cost_per_portion > 0 && pvpR > 0 ? (parseFloat(f.cost_per_portion) / pvpR * 100) : 0
+                  if (fc === 0 || r === 0) return 'border-gray-200'
+                  if (fc > r * 1.2) return 'border-red-400'
+                  if (fc > r) return 'border-amber-400'
+                  return 'border-green-400'
+                })()}`}>
                 <div className="relative h-36 bg-symbio-beige-dark overflow-hidden cursor-pointer" onClick={() => openEdit(f)}>
                   {f.photo_url && <img src={f.photo_url} alt={f.name} className="w-full h-full object-cover" />}
                   {!f.photo_url && <div className="absolute inset-0 flex items-center justify-center text-gray-300"><Camera size={32} /></div>}
@@ -591,7 +638,27 @@ export default function FichasTecnicasPage() {
                     </div>
                     <div className="text-center">
                       <p className="text-xs text-gray-400">Ratio</p>
-                      <p className="text-xs font-bold text-gray-700">{f.ratio_cost_income > 0 ? `${f.ratio_cost_income}%` : '—'}</p>
+                      {(() => {
+                        const ratio = parseFloat(f.ratio_cost_income) || 0
+                        // Usar PVP deseado si existe, si no usar PVP calculado por ratio
+                        const pvpRef = parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)
+                        const realRatio = f.cost_per_portion > 0 && pvpRef > 0 ? (parseFloat(f.cost_per_portion) / pvpRef * 100) : 0
+                        const overTarget = realRatio > 0 && ratio > 0 && realRatio > ratio
+                        const highAlert = realRatio > 0 && ratio > 0 && realRatio > ratio * 1.2
+                        return (
+                          <div className="flex flex-col gap-0.5">
+                            {realRatio > 0 ? (
+                              <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full text-center ${highAlert ? 'bg-red-100 text-red-700' : overTarget ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}`}>
+                                FC {realRatio.toFixed(1)}% {highAlert ? '⚠️' : overTarget ? '↑' : '✓'}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-400 px-1">Sin PVP</span>
+                            )}
+                            <p className="text-xs text-gray-400 text-center">Obj: {ratio > 0 ? `${ratio}%` : '—'}</p>
+                            {parseFloat(f.pvp_deseado) > 0 && <p className="text-xs text-gray-400 text-center">PVP: {parseFloat(f.pvp_deseado).toFixed(2)}€</p>}
+                          </div>
+                        )
+                      })()} 
                     </div>
                   </div>
                   <div className="flex gap-1">
@@ -599,6 +666,7 @@ export default function FichasTecnicasPage() {
                     <ObtenerRecetaMenu onExport={(mode, fontSize) => openPdf(f.id, mode, fontSize)} />
                     {canEdit && <>
                       <button onClick={() => duplicateFicha(f.id)} className="btn-outline btn-sm" title="Duplicar"><Copy size={12} /></button>
+                      <button onClick={() => loadHistorial(f.id, f.name)} className="btn-outline btn-sm" title="Historial de costes"><TrendingUp size={12} /></button>
                       <button onClick={() => deleteFicha(f.id)} className="btn-danger btn-sm"><Trash2 size={12} /></button>
                     </>}
                   </div>
@@ -754,7 +822,7 @@ export default function FichasTecnicasPage() {
               {/* TAB: ESCANDALLO */}
               {activeTab === 'escandallo' && (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 bg-gray-50 rounded-xl p-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-3 bg-gray-50 rounded-xl p-3">
                     <div>
                       <label className="label text-xs">Ratio food cost (%)</label>
                       <input type="number" step="0.01" {...register('ratioCostIncome')} className="input-field text-sm" placeholder="25" />
@@ -770,6 +838,11 @@ export default function FichasTecnicasPage() {
                     <div>
                       <label className="label text-xs">Nº personas</label>
                       <input type="number" {...register('portions')} className="input-field text-sm" placeholder="10" />
+                    </div>
+                    <div>
+                      <label className="label text-xs">PVP deseado (€)</label>
+                      <input type="number" step="0.01" {...register('pvpDeseado')} className="input-field text-sm" placeholder="0.00" />
+                      <p className="text-xs text-gray-400 mt-0.5">Precio real de venta</p>
                     </div>
                   </div>
                   <div className="flex gap-2 flex-wrap">
@@ -846,6 +919,41 @@ export default function FichasTecnicasPage() {
                       <div><p className="text-xs text-gray-400">Coste/Persona</p><p className="font-bold text-green-400">{pvpCalc.cpp} €</p></div>
                       <div><p className="text-xs text-gray-400">PVP Sugerido</p><p className="font-bold text-symbio-red-light">{pvpCalc.pvp} €</p></div>
                       <div><p className="text-xs text-gray-400">PVP + IVA</p><p className="font-bold text-symbio-red-light">{pvpCalc.pvpVat} €</p></div>
+                      {parseFloat(pvpCalc.pvpDeseado) > 0 && (() => {
+                        const fcReal = parseFloat(pvpCalc.fcRealDeseado)
+                        const fcObj = parseFloat(watchRatio) || 0
+                        const ok = fcReal > 0 && fcObj > 0 && fcReal <= fcObj
+                        const warn = fcReal > 0 && fcObj > 0 && fcReal > fcObj && fcReal <= fcObj * 1.2
+                        const alert = fcReal > 0 && fcObj > 0 && fcReal > fcObj * 1.2
+                        const pvpIva = (parseFloat(pvpCalc.pvpDeseado) * (1 + (parseFloat(watchVat)||10)/100)).toFixed(2)
+                        return (
+                          <div className={`col-span-2 sm:col-span-5 mt-2 p-3 rounded-xl border-2 ${ok ? 'border-green-300 bg-green-50' : warn ? 'border-yellow-300 bg-yellow-50' : alert ? 'border-red-300 bg-red-50' : 'border-gray-200 bg-white'}`}>
+                            <p className="text-xs font-bold text-gray-600 mb-2">📊 Análisis con tu PVP de venta</p>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                              <div className="bg-white rounded-lg p-2 shadow-sm">
+                                <p className="text-xs text-gray-400">PVP sin IVA</p>
+                                <p className="font-bold text-gray-800">{pvpCalc.pvpDeseado} €</p>
+                              </div>
+                              <div className="bg-white rounded-lg p-2 shadow-sm">
+                                <p className="text-xs text-gray-400">PVP con IVA</p>
+                                <p className="font-bold text-gray-800">{pvpIva} €</p>
+                              </div>
+                              <div className="bg-white rounded-lg p-2 shadow-sm">
+                                <p className="text-xs text-gray-400">Margen bruto</p>
+                                <p className="font-bold text-green-600">{pvpCalc.margenDeseado} €</p>
+                              </div>
+                              <div className={`rounded-lg p-2 shadow-sm ${ok ? 'bg-green-100' : warn ? 'bg-yellow-100' : alert ? 'bg-red-100' : 'bg-gray-100'}`}>
+                                <p className="text-xs text-gray-500">Food cost real</p>
+                                <p className={`font-bold text-lg ${ok ? 'text-green-700' : warn ? 'text-yellow-700' : alert ? 'text-red-700' : 'text-gray-500'}`}>
+                                  {fcReal > 0 ? `${pvpCalc.fcRealDeseado}%` : '—'}
+                                  {ok ? ' ✓' : warn ? ' ↑' : alert ? ' ⚠️' : ''}
+                                </p>
+                                <p className="text-xs text-gray-400">Obj: {fcObj > 0 ? `${fcObj}%` : '—'}</p>
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })()}
                     </div>
                   )}
                 </div>
@@ -1159,5 +1267,47 @@ export default function FichasTecnicasPage() {
         </div>
       )}
     </div>
+
+    {/* Modal historial de costes */}
+    {historialModal && (
+      <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-lg">
+          <div className="p-4 border-b flex items-center justify-between">
+            <div>
+              <h3 className="font-bold text-sm">📈 Historial de costes</h3>
+              <p className="text-xs text-gray-500">{historialModal.nombre}</p>
+            </div>
+            <button onClick={() => setHistorialModal(null)} className="text-gray-400 hover:text-red-500"><X size={18} /></button>
+          </div>
+          <div className="p-4">
+            {historialData.length === 0 ? (
+              <div className="text-center py-8 text-gray-400">
+                <TrendingUp size={32} className="mx-auto mb-2 opacity-30" />
+                <p className="text-sm">Sin historial de costes registrado.</p>
+                <p className="text-xs mt-1">El historial se registrará automáticamente cuando se guarden cambios en el escandallo.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {historialData.map((h, i) => (
+                  <div key={i} className="flex justify-between items-center py-2 border-b border-gray-100 text-sm">
+                    <span className="text-gray-500 text-xs">{new Date(h.fecha).toLocaleDateString('es-ES')}</span>
+                    <div className="flex gap-4">
+                      <span className="text-green-700">Coste: <strong>{parseFloat(h.coste_pax).toFixed(2)}€</strong></span>
+                      <span className="text-symbio-red">PVP: <strong>{parseFloat(h.pvp).toFixed(2)}€</strong></span>
+                      <span className="text-gray-600">FC: <strong>{parseFloat(h.food_cost_real).toFixed(1)}%</strong></span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-amber-600 bg-amber-50 rounded-lg p-2 mt-3">💡 Próximamente: el historial se registrará automáticamente cada vez que cambien los precios de los ingredientes.</p>
+          </div>
+          <div className="p-4 border-t flex justify-end">
+            <button onClick={() => setHistorialModal(null)} className="btn-secondary btn-sm">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   )
 }
