@@ -1,4 +1,5 @@
 <?php
+set_exception_handler(function($e){ header('Content-Type: application/json'); echo json_encode(['error'=>$e->getMessage(),'line'=>$e->getLine()]); exit; });
 require_once __DIR__.'/../config/bootstrap.php';
 $user=Auth::authenticate();
 if($user['role']!=='superadmin')Response::forbidden('Solo superadmin');
@@ -14,7 +15,7 @@ function nextNumero(){
 if($method==='GET'){
     $id=getParam('id','');
     if($id&&is_numeric($id)){
-        $c=Database::get("SELECT sc.*,c.company_name,c.legal_name,c.tax_id,c.address,c.city,c.province,c.postal_code,c.country,c.phone,c.email FROM symbio_contratos sc LEFT JOIN clients c ON sc.client_id=c.id WHERE sc.id=?",[(int)$id]);
+        $c=Database::get("SELECT sc.*,c.company_name,c.nombre_comercial,c.tax_id,c.address,c.city,c.province,c.postal_code,c.country,c.phone,c.email,c.logo_url FROM symbio_contratos sc LEFT JOIN clients c ON sc.client_id=c.id WHERE sc.id=?",[(int)$id]);
         if(!$c)Response::notFound('Contrato no encontrado');
         Response::success(['contrato'=>$c]);
     }
@@ -35,14 +36,18 @@ if($method==='GET'){
 if($method==='POST'){
     $body=getBody();
     $numero=nextNumero();
-    Database::run("INSERT INTO symbio_contratos (numero,client_id,license_id,fecha_contrato,fecha_inicio,fecha_fin,plan_nombre,precio_mensual,precio_anual,max_restaurantes,incluye_appcc,incluye_consultoria,permanencia_meses,forma_pago,firmado,fecha_firma,firmado_por,firmado_cargo,firmado_dni,notas,clausulas_adicionales,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    Database::run("INSERT INTO symbio_contratos (numero,client_id,license_id,fecha_contrato,fecha_inicio,fecha_fin,plan_nombre,precio_mensual_base,precio_mensual,precio_anual,iva_porcentaje,max_restaurantes,incluye_appcc,incluye_consultoria,precio_appcc,precio_consultoria_mod,permanencia_meses,forma_pago,firmado,fecha_firma,firmado_por,firmado_cargo,firmado_dni,lugar_firma,notas,clausulas_adicionales,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [$numero,(int)($body['clientId']??0),!empty($body['licenseId'])?(int)$body['licenseId']:null,
          $body['fechaContrato']??date('Y-m-d'),$body['fechaInicio']??null,$body['fechaFin']??null,
-         sanitize($body['planNombre']??''),$body['precioMensual']??null,$body['precioAnual']??null,
+         sanitize($body['planNombre']??''),$body['precioMensualBase']??null,$body['precioMensual']??null,$body['precioAnual']??null,
+         $body['ivaPorcentaje']??21,
+         $body['ivaPorcentaje']??21,
          !empty($body['maxRestaurantes'])?(int)$body['maxRestaurantes']:null,
          (int)($body['incluyeAppcc']??0),(int)($body['incluyeConsultoria']??0),
+         $body['precioAppcc']??25,$body['precioConsultoriaMod']??18,
          (int)($body['permanenciaMeses']??12),sanitize($body['formaPago']??'Transferencia bancaria'),
          (int)($body['firmado']??0),$body['fechaFirma']??null,sanitize($body['firmadoPor']??''),
+         sanitize($body['firmadoCargo']??''),sanitize($body['firmadoDni']??''),sanitize($body['lugarFirma']??''),
          sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),
          $user['email']??'superadmin']);
     $newId=(int)Database::lastInsertId();
@@ -52,12 +57,15 @@ if($method==='POST'){
 if($method==='PUT'){
     $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
     $body=getBody();
-    Database::run("UPDATE symbio_contratos SET client_id=?,license_id=?,fecha_contrato=?,fecha_inicio=?,fecha_fin=?,plan_nombre=?,precio_mensual=?,precio_anual=?,max_restaurantes=?,incluye_appcc=?,incluye_consultoria=?,permanencia_meses=?,forma_pago=?,firmado=?,fecha_firma=?,firmado_por=?,firmado_cargo=?,firmado_dni=?,notas=?,clausulas_adicionales=?,updated_at=NOW() WHERE id=?",
+    Database::run("UPDATE symbio_contratos SET client_id=?,license_id=?,fecha_contrato=?,fecha_inicio=?,fecha_fin=?,plan_nombre=?,precio_mensual_base=?,precio_mensual=?,precio_anual=?,iva_porcentaje=?,max_restaurantes=?,incluye_appcc=?,incluye_consultoria=?,precio_appcc=?,precio_consultoria_mod=?,permanencia_meses=?,forma_pago=?,firmado=?,fecha_firma=?,firmado_por=?,firmado_cargo=?,firmado_dni=?,notas=?,clausulas_adicionales=?,updated_at=NOW() WHERE id=?",
         [(int)($body['clientId']??0),!empty($body['licenseId'])?(int)$body['licenseId']:null,
          $body['fechaContrato']??date('Y-m-d'),$body['fechaInicio']??null,$body['fechaFin']??null,
-         sanitize($body['planNombre']??''),$body['precioMensual']??null,$body['precioAnual']??null,
+         sanitize($body['planNombre']??''),$body['precioMensualBase']??null,$body['precioMensual']??null,$body['precioAnual']??null,
+         $body['ivaPorcentaje']??21,
+         $body['ivaPorcentaje']??21,
          !empty($body['maxRestaurantes'])?(int)$body['maxRestaurantes']:null,
          (int)($body['incluyeAppcc']??0),(int)($body['incluyeConsultoria']??0),
+         $body['precioAppcc']??25,$body['precioConsultoriaMod']??18,
          (int)($body['permanenciaMeses']??12),sanitize($body['formaPago']??'Transferencia bancaria'),
          (int)($body['firmado']??0),$body['fechaFirma']??null,sanitize($body['firmadoPor']??''),sanitize($body['firmadoCargo']??''),sanitize($body['firmadoDni']??''),
          sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),$id]);

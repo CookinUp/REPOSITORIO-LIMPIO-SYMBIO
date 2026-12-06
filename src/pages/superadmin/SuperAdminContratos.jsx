@@ -55,7 +55,7 @@ export default function SuperAdminContratos() {
   }, [])
 
   const openCreate = () => {
-    reset({ permanenciaMeses: 12, formaPago: 'Transferencia bancaria', firmado: false, incluyeAppcc: false, incluyeConsultoria: false })
+    reset({ permanenciaMeses: 12, formaPago: 'Transferencia bancaria', firmado: false, incluyeAppcc: false, incluyeConsultoria: false, precioMensualBase: '', precioMensual: '', precioAnual: '', lugarFirma: '', ivaPorcentaje: 21, precioMensualConIva: '', precioAnualConIva: '' })
     setModal({ type: 'create' })
   }
 
@@ -70,7 +70,7 @@ export default function SuperAdminContratos() {
       incluyeAppcc: !!c.incluye_appcc, incluyeConsultoria: !!c.incluye_consultoria,
       permanenciaMeses: c.permanencia_meses || 12, formaPago: c.forma_pago || 'Transferencia bancaria',
       firmado: !!c.firmado, fechaFirma: c.fecha_firma?.slice(0, 10) || '',
-      firmadoPor: c.firmado_por || '', firmadoCargo: c.firmado_cargo || '', firmadoDni: c.firmado_dni || '', notas: c.notas || '',
+      firmadoPor: c.firmado_por || '', firmadoCargo: c.firmado_cargo || '', firmadoDni: c.firmado_dni || '', lugarFirma: c.lugar_firma || '', ivaPorcentaje: c.iva_porcentaje || 21, notas: c.notas || '',
       clausulasAdicionales: c.clausulas_adicionales || ''
     })
     setModal({ type: 'edit', contrato: c })
@@ -103,6 +103,36 @@ export default function SuperAdminContratos() {
   }
 
   const firmado = watch('firmado')
+  const incluyeAppcc = watch('incluyeAppcc')
+  const incluyeConsultoria = watch('incluyeConsultoria')
+  const licenseId = watch('licenseId')
+  const precioMensualBase = watch('precioMensualBase')
+  const precioAppccWatch = watch('precioAppcc')
+  const precioConsultoriaModWatch = watch('precioConsultoriaMod')
+
+  // Calcular precio total automáticamente según nº restaurantes
+  const maxRestaurantesWatch = watch('maxRestaurantes')
+  const ivaPorcentaje = watch('ivaPorcentaje')
+  useEffect(() => {
+    const lic = licenses.find(l => String(l.id) === String(licenseId))
+    const basePorRest = parseFloat(precioMensualBase || lic?.price_monthly || 0)
+    const nRest = parseInt(maxRestaurantesWatch) || 0
+    // Si ilimitados (vacío o 0) solo aplica si precio base es 0
+    const baseTotal = nRest > 0 ? basePorRest * nRest : (basePorRest === 0 ? 0 : basePorRest)
+    const appcc = incluyeAppcc ? parseFloat(precioAppccWatch || lic?.precio_appcc_registros || 25) * (nRest > 0 ? nRest : 1) : 0
+    const consultoria = incluyeConsultoria ? parseFloat(precioConsultoriaModWatch || lic?.precio_consultoria || 18) : 0
+    const totalMensual = baseTotal + appcc + consultoria
+    const totalAnual = totalMensual * 12
+    const iva = parseFloat(ivaPorcentaje || 21) / 100
+    const totalMensualConIva = totalMensual * (1 + iva)
+    const totalAnualConIva = totalAnual * (1 + iva)
+    if (!isNaN(totalMensual)) {
+      setValue('precioMensual', totalMensual.toFixed(2))
+      setValue('precioAnual', totalAnual.toFixed(2))
+      setValue('precioMensualConIva', totalMensualConIva.toFixed(2))
+      setValue('precioAnualConIva', totalAnualConIva.toFixed(2))
+    }
+  }, [incluyeAppcc, incluyeConsultoria, licenseId, precioMensualBase, precioAppccWatch, precioConsultoriaModWatch, maxRestaurantesWatch, ivaPorcentaje, licenses])
 
   return (
     <div className="p-4 max-w-6xl mx-auto">
@@ -172,7 +202,7 @@ export default function SuperAdminContratos() {
       {/* MODAL CREAR/EDITAR */}
       {modal && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl my-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-4xl my-4">
             <div className="flex items-center justify-between p-5 border-b">
               <div>
                 <h2 className="text-lg font-bold">{modal.type === 'create' ? 'Nuevo contrato' : `Editar ${modal.contrato?.numero}`}</h2>
@@ -217,27 +247,64 @@ export default function SuperAdminContratos() {
               </div>
 
               {/* Plan y precios */}
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label className="label">Plan contratado</label>
-                  <input {...register('planNombre')} placeholder="Ej: Symbio Enterprise" className="input-field" />
+              <div>
+                <label className="label">Plan contratado</label>
+                <input {...register('planNombre')} placeholder="Ej: Symbio Enterprise" className="input-field" />
+              </div>
+              <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                <p className="text-sm font-semibold text-gray-700">💰 Precios</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="label">Precio base plan (€/restaurante/mes)</label>
+                    <input type="number" step="0.01" {...register('precioMensualBase')} placeholder="Precio por restaurante/mes" className="input-field" />
+                    <p className="text-xs text-gray-400 mt-1">💡 Se multiplica por el nº de establecimientos. Si es ilimitado (0), solo aplica si el precio es 0.</p>
+                  </div>
+                  <div>
+                    <label className="label">Módulo APPCC (€/mes)</label>
+                    <input type="number" step="0.01" {...register('precioAppcc')} defaultValue="25" className="input-field" disabled={!incluyeAppcc} />
+                  </div>
+                  <div>
+                    <label className="label">Módulo Consultoría (€/mes)</label>
+                    <input type="number" step="0.01" {...register('precioConsultoriaMod')} defaultValue="18" className="input-field" disabled={!incluyeConsultoria} />
+                  </div>
+                  <div>
+                    <label className="label">Nº establecimientos</label>
+                    <input type="number" {...register('maxRestaurantes')} placeholder="Vacío = ilimitados" className="input-field" />
+                  </div>
                 </div>
-                <div>
-                  <label className="label">Precio mensual (€)</label>
-                  <input type="number" step="0.01" {...register('precioMensual')} className="input-field" />
+                <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-200">
+                  <div>
+                    <label className="label">Base imponible mensual <span className="text-xs text-green-600 font-normal">✓ calculado</span></label>
+                    <input type="number" step="0.01" {...register('precioMensual')} readOnly className="input-field bg-white font-semibold text-gray-700" />
+                  </div>
+                  <div>
+                    <label className="label">Base imponible anual <span className="text-xs text-green-600 font-normal">✓ calculado</span></label>
+                    <input type="number" step="0.01" {...register('precioAnual')} readOnly className="input-field bg-white font-semibold text-gray-700" />
+                  </div>
                 </div>
-                <div>
-                  <label className="label">Precio anual (€)</label>
-                  <input type="number" step="0.01" {...register('precioAnual')} className="input-field" />
+                <div className="grid grid-cols-3 gap-4 pt-2 border-t border-gray-200">
+                  <div>
+                    <label className="label">IVA aplicable (%)</label>
+                    <select {...register('ivaPorcentaje')} className="input-field">
+                      <option value="21">21% — España estándar</option>
+                      <option value="10">10% — Reducido</option>
+                      <option value="4">4% — Superreducido</option>
+                      <option value="0">0% — Exento / Extracomunitario</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">💰 Total mensual c/IVA <span className="text-xs text-green-600 font-normal">✓ auto</span></label>
+                    <input type="number" step="0.01" {...register('precioMensualConIva')} readOnly className="input-field bg-red-50 font-bold text-symbio-red text-base border-symbio-red" />
+                  </div>
+                  <div>
+                    <label className="label">💰 Total anual c/IVA <span className="text-xs text-green-600 font-normal">✓ auto</span></label>
+                    <input type="number" step="0.01" {...register('precioAnualConIva')} readOnly className="input-field bg-red-50 font-bold text-symbio-red text-base border-symbio-red" />
+                  </div>
                 </div>
               </div>
 
               {/* Condiciones */}
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label className="label">Nº establecimientos</label>
-                  <input type="number" {...register('maxRestaurantes')} placeholder="Vacío = ilimitados" className="input-field" />
-                </div>
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="label">Permanencia (meses)</label>
                   <input type="number" {...register('permanenciaMeses')} className="input-field" />
@@ -285,6 +352,10 @@ export default function SuperAdminContratos() {
                     <div>
                       <label className="label">DNI/NIF del firmante</label>
                       <input {...register('firmadoDni')} placeholder="Ej: 12345678A" className="input-field" />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="label">Lugar de firma</label>
+                      <input {...register('lugarFirma')} placeholder="Ej: Marbella, Málaga..." className="input-field" />
                     </div>
                   </div>
                 )}

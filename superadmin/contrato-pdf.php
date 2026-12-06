@@ -97,6 +97,15 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
 .footer img{height:14px;opacity:0.35;}
 .footer p{font-size:8px;color:#aaa;}
 
+.firma-section{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:10px;padding-top:20px;border-top:1px solid #e8ddd4;}
+.firma-box{text-align:center;}
+.firma-line{border-bottom:1.5px solid #1a1a1a;margin-bottom:10px;height:50px;}
+.firma-label{font-size:9px;color:#c0392b;text-transform:uppercase;letter-spacing:0.8px;font-weight:700;}
+.firma-name{font-size:11px;color:#1a1a1a;font-weight:700;margin-top:6px;}
+.firma-cargo{font-size:9px;color:#555;margin-top:2px;}
+.firma-nif{font-size:9px;color:#888;margin-top:1px;}
+.firma-fecha{font-size:9px;color:#888;margin-top:4px;}
+.firma-ok{font-size:9px;color:#27ae60;font-weight:700;margin-top:4px;}
 @page{margin:0;size:A4;}
 @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style>
@@ -170,10 +179,60 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
       <label>Plan contratado</label>
       <span><?=xec($c['plan_nombre']??'-')?></span>
     </div>
+    <?php
+    $iva=floatval($c['iva_porcentaje']??21);
+    $mensualBase=floatval($c['precio_mensual']??0);
+    $anualBase=floatval($c['precio_anual']??0);
+    $ivaMensual=$mensualBase*$iva/100;
+    $ivaAnual=$anualBase*$iva/100;
+    $mensualTotal=$mensualBase+$ivaMensual;
+    $anualTotal=$anualBase+$ivaAnual;
+    ?>
     <div class="data-item highlight">
-      <label>Precio mensual</label>
-      <span><?=fE($c['precio_mensual'])?></span>
+      <label>Total mensual (IVA incl.)</label>
+      <span style="font-size:14px"><?=fE($mensualTotal)?>/mes</span>
     </div>
+    <div class="data-item highlight">
+      <label>Total anual (IVA incl.)</label>
+      <span style="font-size:14px"><?=fE($anualTotal)?>/año</span>
+    </div>
+    <?php if($c['precio_mensual_base']??null): ?>
+    <div class="data-item">
+      <label>Precio base por restaurante</label>
+      <span><?=fE($c['precio_mensual_base'])?>/restaurante/mes</span>
+    </div>
+    <?php endif; ?>
+    <?php
+    $precioBase=$c['precio_mensual_base']??null;
+    $precioAppcc=$c['incluye_appcc']?($c['precio_appcc']??25):0;
+    $precioConsultoria=$c['incluye_consultoria']?($c['precio_consultoria_mod']??18):0;
+    if($precioBase||$precioAppcc||$precioConsultoria):
+    ?>
+    <div class="data-item full" style="background:#fff8f0;border:1px solid #f39c12;border-radius:6px;padding:8px 12px;margin-top:4px;">
+      <label style="color:#e67e22;">Desglose del precio</label>
+      <div style="font-size:10px;color:#333;margin-top:4px;line-height:1.8;">
+        <?php
+        $nRest=$c['max_restaurantes']??0;
+        $restLabel=$nRest>0?"$nRest restaurante".($nRest>1?'s':''):'Ilimitados';
+        ?>
+        <?php if($precioBase): ?><div>Plan base: <strong><?=fE($precioBase)?>/restaurante/mes</strong> × <?=$restLabel?></div><?php endif; ?>
+        <?php if($precioAppcc): ?><div>Módulo APPCC: <strong>+<?=fE($precioAppcc)?>/restaurante/mes</strong></div><?php endif; ?>
+        <?php if($precioConsultoria): ?><div>Módulo Consultoría: <strong>+<?=fE($precioConsultoria)?>/mes</strong></div><?php endif; ?>
+        <div style="border-top:1px solid #f39c12;margin-top:4px;padding-top:4px;">
+          <div>Base imponible mensual: <strong><?=fE($mensualBase)?>/mes</strong></div>
+          <?php if($iva>0): ?><div>IVA (<?=$iva?>%): <strong>+<?=fE($ivaMensual)?>/mes</strong></div><?php else: ?><div style="color:#27ae60">Operación exenta de IVA (0%)</div><?php endif; ?>
+          <div style="font-weight:700;color:#c0392b;margin-top:2px;">Total mensual c/IVA: <?=fE($mensualTotal)?>/mes</div>
+        </div>
+        <?php if($anualBase>0): ?>
+        <div style="border-top:1px solid #f39c12;margin-top:4px;padding-top:4px;">
+          <div>Base imponible anual: <strong><?=fE($anualBase)?>/año</strong></div>
+          <?php if($iva>0): ?><div>IVA (<?=$iva?>%): <strong>+<?=fE($ivaAnual)?>/año</strong></div><?php endif; ?>
+          <div style="font-weight:700;color:#c0392b;margin-top:2px;">Total anual c/IVA: <?=fE($anualTotal)?>/año</div>
+        </div>
+        <?php endif; ?>
+      </div>
+    </div>
+    <?php endif; ?>
     <div class="data-item">
       <label>Precio anual</label>
       <span><?=fE($c['precio_anual'])?></span>
@@ -189,6 +248,10 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
     <div class="data-item">
       <label>Módulo Consultoría</label>
       <span><?=$c['incluye_consultoria']?'✓ Incluido':'✗ No incluido'?></span>
+    </div>
+    <div class="data-item">
+      <label>IVA aplicable</label>
+      <span><?php echo $iva>0?$iva.'%':'0% — Exento';?></span>
     </div>
     <div class="data-item">
       <label>Permanencia mínima</label>
@@ -234,19 +297,40 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
 </div>
 <?php endif; ?>
 
+<!-- LUGAR Y FECHA -->
+<?php
+$ciudadFirma=$c['lugar_firma']??$emp['city']??'';
+$df=$c['fecha_firma']??date('Y-m-d');
+$partes=explode('-',$df);
+$meses=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+$fechaLarga=intval($partes[2]).' de '.$meses[intval($partes[1])-1].' de '.$partes[0];
+?>
+<div style="text-align:center;font-size:10px;color:#555;margin:30px 0 24px;font-style:italic;">
+  En <?=xec($ciudadFirma?:'-')?>, a <?=$fechaLarga?>
+</div>
+
 <!-- FIRMAS -->
 <div class="firma-section">
   <div class="firma-box">
     <div class="firma-line"></div>
     <div class="firma-label">Por el proveedor</div>
     <div class="firma-name"><?=xec($emp['company_name']??'CookinUp Servicios Gastronómicos')?></div>
+    <?php if($emp['tax_id']??''): ?><div class="firma-cargo">CIF: <?=xec($emp['tax_id'])?></div><?php endif; ?>
+    <div class="firma-fecha"><?=$fechaLarga?></div>
   </div>
   <div class="firma-box">
     <div class="firma-line"></div>
     <div class="firma-label">Por el cliente</div>
-    <div class="firma-name"><?=xec($c['nombre_comercial']??$c['company_name']??'')?></div>
     <?php if($c['firmado']&&$c['firmado_por']): ?>
-      <div style="font-size:9px;color:#27ae60;margin-top:4px;">✓ Firmado por: <?=xec($c['firmado_por'])?></div>
+      <div class="firma-name"><?=xec($c['firmado_por'])?></div>
+      <?php if($c['firmado_cargo']??''): ?><div class="firma-cargo"><?=xec($c['firmado_cargo'])?></div><?php endif; ?>
+      <?php if($c['firmado_dni']??''): ?><div class="firma-nif">DNI/NIF: <?=xec($c['firmado_dni'])?></div><?php endif; ?>
+      <div class="firma-fecha"><?=$fechaLarga?></div>
+      <div class="firma-ok">&#10003; Contrato firmado</div>
+    <?php else: ?>
+      <div class="firma-name"><?=xec($c['nombre_comercial']??$c['company_name']??'')?></div>
+      <?php if($c['tax_id']??''): ?><div class="firma-nif">CIF/NIF: <?=xec($c['tax_id'])?></div><?php endif; ?>
+      <div class="firma-fecha"><?=$fechaLarga?></div>
     <?php endif; ?>
   </div>
 </div>
