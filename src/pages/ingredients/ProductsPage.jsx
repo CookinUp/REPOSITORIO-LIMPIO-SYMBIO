@@ -14,6 +14,153 @@ async function downloadFile(url, filename) {
   try { const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } }); if (!res.ok) { toast.error('Error al descargar'); return }; const blob = await res.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); URL.revokeObjectURL(a.href) } catch { toast.error('Error al descargar') }
 }
 
+// Componente calculadora de mermas
+function MermasTab({ setValue, control }) {
+  const purchaseCost = useWatch({ control, name: 'purchaseCost' })
+  const formatQuantity = useWatch({ control, name: 'formatQuantity' })
+
+  const [pesoBruto, setPesoBruto] = useState('')
+  const [perdidaLimpieza, setPerdidaLimpieza] = useState('')
+  const [desperdicioAprovechable, setDesperdicioAprovechable] = useState('')
+  const [aplicado, setAplicado] = useState(false)
+
+  const pb = parseFloat(pesoBruto) || 0
+  const pl = parseFloat(perdidaLimpieza) || 0
+  const da = parseFloat(desperdicioAprovechable) || 0
+
+  const pesoNeto = pb > 0 ? Math.max(0, pb - pl) : null
+  const mermaReal = pb > 0 && pesoNeto !== null ? Math.max(0, pb - pesoNeto - da) : null
+  const pctMerma = pb > 0 && mermaReal !== null ? (mermaReal / pb) * 100 : null
+  const factorRendimiento = pb > 0 && pesoNeto !== null ? (pesoNeto + da) / pb : null
+
+  // Precio coste/kg neto: precio_compra / (formato_cantidad × factor_rendimiento)
+  const pc = parseFloat(purchaseCost) || 0
+  const fq = parseFloat(formatQuantity) || 0
+  let precioCosteNeto = null
+  if (pc > 0 && fq > 0 && factorRendimiento !== null && factorRendimiento > 0) {
+    precioCosteNeto = pc / (fq * factorRendimiento)
+  }
+
+  const aplicarAlProducto = () => {
+    if (pctMerma !== null) {
+      setValue('wastePercent', pctMerma.toFixed(2), { shouldDirty: true })
+    }
+    if (precioCosteNeto !== null) {
+      setValue('realUnitCost', precioCosteNeto.toFixed(4), { shouldDirty: true })
+      if (pc > 0 && fq > 0) {
+        setValue('unitCost', (pc / fq).toFixed(4), { shouldDirty: true })
+      }
+    }
+    setAplicado(true)
+    setTimeout(() => setAplicado(false), 2500)
+  }
+
+  const fmt = (v, dec = 3) => v !== null ? v.toFixed(dec) : '—'
+  const fmtPct = (v) => v !== null ? v.toFixed(2) + ' %' : '—'
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-symbio-beige rounded-xl p-4 text-sm text-gray-600">
+        <p className="font-semibold text-symbio-black mb-1">Calculadora de mermas</p>
+        <p className="text-xs">Introduce los pesos para calcular la merma real y el precio de coste neto. El desperdicio aprovechable (fondos, caldos, staff food) no se pierde — reduce la merma real.</p>
+      </div>
+
+      {/* Entradas */}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="label">Peso bruto (kg) *</label>
+          <input
+            type="number" step="0.001" min="0"
+            value={pesoBruto}
+            onChange={e => setPesoBruto(e.target.value)}
+            placeholder="0.000"
+            className="input-field"
+          />
+          <p className="text-xs text-gray-400 mt-1">Peso inicial antes de limpiar</p>
+        </div>
+        <div>
+          <label className="label">Pérdida de limpieza (kg) *</label>
+          <input
+            type="number" step="0.001" min="0"
+            value={perdidaLimpieza}
+            onChange={e => setPerdidaLimpieza(e.target.value)}
+            placeholder="0.000"
+            className="input-field"
+          />
+          <p className="text-xs text-gray-400 mt-1">Huesos, pieles, recortes no usables</p>
+        </div>
+        <div className="col-span-2">
+          <label className="label">Desperdicio aprovechable (kg)</label>
+          <input
+            type="number" step="0.001" min="0"
+            value={desperdicioAprovechable}
+            onChange={e => setDesperdicioAprovechable(e.target.value)}
+            placeholder="0.000"
+            className="input-field"
+          />
+          <p className="text-xs text-gray-400 mt-1">Fondos, caldos, staff food — reduce la merma real pero no el coste</p>
+        </div>
+      </div>
+
+      {/* Resultados */}
+      {pb > 0 && (
+        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+          <div className="bg-gray-50 px-4 py-2 border-b">
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Resultados</p>
+          </div>
+          <div className="grid grid-cols-2 gap-0 divide-x divide-y divide-gray-100">
+            <div className="p-3">
+              <p className="text-xs text-gray-500">Peso neto (kg)</p>
+              <p className="font-semibold text-symbio-black">{fmt(pesoNeto)}</p>
+            </div>
+            <div className="p-3">
+              <p className="text-xs text-gray-500">Merma real (kg)</p>
+              <p className="font-semibold text-symbio-black">{fmt(mermaReal)}</p>
+            </div>
+            <div className="p-3">
+              <p className="text-xs text-gray-500">% Merma</p>
+              <p className={`font-bold text-lg ${pctMerma !== null && pctMerma > 30 ? 'text-red-600' : 'text-symbio-red'}`}>
+                {fmtPct(pctMerma)}
+              </p>
+            </div>
+            <div className="p-3">
+              <p className="text-xs text-gray-500">Factor de rendimiento</p>
+              <p className="font-semibold text-symbio-black">{factorRendimiento !== null ? factorRendimiento.toFixed(4) : '—'}</p>
+            </div>
+            {precioCosteNeto !== null ? (
+              <div className="p-3 col-span-2 bg-green-50">
+                <p className="text-xs text-green-700">Precio coste real/kg neto</p>
+                <p className="font-bold text-xl text-green-700">{precioCosteNeto.toFixed(4)} €/kg</p>
+                <p className="text-xs text-green-600 mt-0.5">Precio compra ÷ (Formato × Factor rendimiento)</p>
+              </div>
+            ) : (
+              <div className="p-3 col-span-2 bg-amber-50">
+                <p className="text-xs text-amber-700">Introduce el coste de compra y el formato en el tab Costes para calcular el precio neto</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Botón aplicar */}
+      {pb > 0 && (
+        <button
+          type="button"
+          onClick={aplicarAlProducto}
+          className={`w-full py-3 rounded-xl font-semibold text-sm transition-all ${aplicado ? 'bg-green-500 text-white' : 'bg-symbio-red text-white hover:bg-symbio-red-dark'}`}
+        >
+          {aplicado ? '✓ Aplicado — revisa el tab Costes' : 'Aplicar merma al producto'}
+        </button>
+      )}
+      {pb > 0 && (
+        <p className="text-xs text-gray-400 text-center">
+          Actualiza % Merma{precioCosteNeto !== null ? ' y Coste real/ud' : ''} en el tab Costes
+        </p>
+      )}
+    </div>
+  )
+}
+
 // Componente de costes con cálculo automático
 function CostesTab({ register, setValue, getValues, control }) {
   const purchaseCost = useWatch({ control, name: 'purchaseCost' })
@@ -90,7 +237,7 @@ function CostesTab({ register, setValue, getValues, control }) {
 export default function ProductsPage() {
   const { user } = useAuthStore()
   const [products, setProducts] = useState([]); const [total, setTotal] = useState(0); const [meta, setMeta] = useState({ families: [], conservations: [], allergens: [], suppliers: [] }); const [search, setSearch] = useState(''); const [filterFamily, setFilterFamily] = useState(''); const [filterType, setFilterType] = useState('own'); const [filterSemi, setFilterSemi] = useState(''); const [page, setPage] = useState(1); const [loading, setLoading] = useState(true); const [modal, setModal] = useState(null); const [activeTab, setActiveTab] = useState('datos'); const [selectedAllergens, setSelectedAllergens] = useState([]); const [saving, setSaving] = useState(false); const [importing, setImporting] = useState(false)
-  const limit = 25; const isAdmin = user?.role === 'admin'; const canManage = isAdmin || user?.role === 'chef'
+  const limit = 25; const isAdmin = ['admin','chef_ejecutivo','management'].includes(user?.role); const canManage = isAdmin || user?.role === 'chef'
   const { register, handleSubmit, reset, setValue, watch, getValues, control, formState: { errors } } = useForm({ shouldUnregister: false })
 
   const loadMeta = async () => { try { const [metaR, suppR] = await Promise.all([api.get('/products/families'), api.get('/suppliers', { params: { limit: 200, type: 'own' } })]); setMeta({ families: metaR.data.families || [], conservations: metaR.data.conservations || [], allergens: metaR.data.allergens || [], suppliers: suppR.data.suppliers || [] }) } catch {} }
@@ -250,7 +397,7 @@ export default function ProductsPage() {
   const handleImport = async (e) => { const file = e.target.files[0]; if (!file) return; setImporting(true); const fd = new FormData(); fd.append('file', file); try { const r = await api.post('/products/import', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); toast.success(`${r.data.imported} productos importados`); if (r.data.errors?.length > 0) toast(`⚠️ ${r.data.errors.length} filas omitidas`, { icon: '⚠️' }); load() } catch (err) { toast.error(err.response?.data?.error || 'Error al importar') } finally { setImporting(false); e.target.value = '' } }
 
   const isGlobal = (p) => p.client_id === null
-  const tabs = [{ id: 'datos', label: 'Datos' }, { id: 'costes', label: 'Costes' }, { id: 'alergenos', label: 'Alérgenos' }]
+  const tabs = [{ id: 'datos', label: 'Datos' }, { id: 'costes', label: 'Costes' }, { id: 'mermas', label: 'Mermas' }, { id: 'alergenos', label: 'Alérgenos' }]
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -384,6 +531,9 @@ export default function ProductsPage() {
               )}
               {activeTab === 'costes' && (
                 <CostesTab register={register} setValue={setValue} getValues={getValues} control={control} />
+              )}
+              {activeTab === 'mermas' && (
+                <MermasTab setValue={setValue} getValues={getValues} control={control} />
               )}
               {activeTab === 'alergenos' && (
                 <div className="space-y-4">
