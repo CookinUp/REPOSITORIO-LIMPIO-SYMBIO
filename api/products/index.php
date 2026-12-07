@@ -3,7 +3,7 @@ require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];
 $user=Auth::authenticate();Auth::requireActiveLicense($user);
 Auth::requireModule($user,'products');
-$clientId=(int)$user['clientId'];
+$clientId=(int)($user['clientId']??$user['client_id']??0);
 
 function numVal($v): ?float { return (isset($v) && $v !== '' && $v !== null) ? (float)$v : null; }
 function intVal2($v): ?int { return (isset($v) && $v !== '' && $v !== null) ? (int)$v : null; }

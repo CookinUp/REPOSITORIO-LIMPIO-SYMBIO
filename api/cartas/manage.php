@@ -2,7 +2,7 @@
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
 $id=(int)($_GET['id']??0);if(!$id)Response::error('ID de carta requerido',400);
-$clientId=(int)($user['clientId']??0);$isSA=$user['role']==='superadmin';
+$clientId=(int)($user['clientId']??$user['client_id']??0);$isSA=$user['role']==='superadmin';
 
 function getCarta(int $id, int $clientId, bool $isSA): ?array {
     $carta=$isSA?Database::get("SELECT c.*,r.name as restaurant_name,r.logo_url as restaurant_logo,r.address as restaurant_address,r.city as restaurant_city,r.phone as restaurant_phone,r.website as restaurant_website,r.es_temporada as restaurant_es_temporada,r.fecha_apertura_temporada as restaurant_fecha_apertura,r.fecha_cierre_temporada as restaurant_fecha_cierre,bc.name as business_client_name,bc.logo_url as business_client_logo FROM cartas c LEFT JOIN restaurants r ON c.restaurant_id=r.id LEFT JOIN business_clients bc ON c.business_client_id=bc.id WHERE c.id=? AND c.is_active=1",[$id]):Database::get("SELECT c.*,r.name as restaurant_name,r.logo_url as restaurant_logo,r.address as restaurant_address,r.city as restaurant_city,r.phone as restaurant_phone,r.website as restaurant_website,r.es_temporada as restaurant_es_temporada,r.fecha_apertura_temporada as restaurant_fecha_apertura,r.fecha_cierre_temporada as restaurant_fecha_cierre,bc.name as business_client_name,bc.logo_url as business_client_logo FROM cartas c LEFT JOIN restaurants r ON c.restaurant_id=r.id LEFT JOIN business_clients bc ON c.business_client_id=bc.id WHERE c.id=? AND c.client_id=? AND c.is_active=1",[$id,$clientId]);
@@ -40,12 +40,12 @@ if($method==='PUT'){
     if(!$carta)Response::notFound('Carta no encontrada');
     $body=getBody();
     // Toggle activa/inactiva
-    if(isset($body['isActive'])){
+    if(array_key_exists('isActive',$body)&&count($body)===1){
         $nuevoEstado=$body['isActive']?1:0;
         Database::run('UPDATE cartas SET is_active=?,updated_at=NOW() WHERE id=?',[$nuevoEstado,$id]);
         Response::success(['id'=>$id,'is_active'=>$nuevoEstado],'Estado actualizado');
     }
-    if(isset($body['enVigor'])){
+    if(array_key_exists('enVigor',$body)&&count($body)===1){
         $nuevoEstado=$body['enVigor']?1:0;
         Database::run('UPDATE cartas SET en_vigor=?,updated_at=NOW() WHERE id=?',[$nuevoEstado,$id]);
         logActivity($user['id'],$clientId,$nuevoEstado?'activate_carta':'deactivate_carta','carta',$id);
@@ -71,14 +71,15 @@ if($method==='PUT'){
          $enVigorVal,
          $id]);
     logActivity($user['id'],$clientId,'update_carta','carta',$id);
-    Response::success([],'Carta actualizada correctamente');
+    $updated=getCarta($id,$clientId,$isSA);
+    Response::success(['carta'=>$updated],'Carta actualizada correctamente');
 }
 if($method==='DELETE'){
-    Auth::requireActiveLicense($user);if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();
-    $carta=$isSA?Database::get('SELECT * FROM cartas WHERE id=?',[$id]):Database::get('SELECT * FROM cartas WHERE id=? AND client_id=?',[$id,$clientId]);
-    if(!$carta)Response::notFound('Carta no encontrada');
-    // Borrado físico para optimizar BD
-    Database::run('DELETE FROM cartas WHERE id=?',[$id]);
-    Response::success([],'Carta eliminada correctamente');
+    Auth::requireActiveLicense($user);if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();$hard=(int)getParam('hard',0);
+    $carta=$isSA?Database::get('SELECT * FROM cartas WHERE id=?',[$id]):Database::get('SELECT * FROM cartas WHERE id=? AND client_id=?',[$id,$clientId]);if(!$carta)Response::notFound('Carta no encontrada');
+    if(!$hard){Database::run('UPDATE cartas SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);Response::success(['archived'=>true],'Carta archivada');}
+    if((int)$carta['is_active']===1)Response::error('Archiva la carta antes de eliminarla definitivamente',409);
+    $deps=(int)(Database::get('SELECT COUNT(*) AS cnt FROM operativas_diarias WHERE carta_id=?',[$id])['cnt']??0);if($deps>0)Response::error("No se puede eliminar definitivamente: tiene $deps operativas",409);
+    try{Database::run('DELETE FROM cartas WHERE id=?',[$id]);}catch(Throwable $e){Response::error('No se puede eliminar definitivamente por relaciones existentes',409);}Response::success(['deleted'=>true],'Carta eliminada definitivamente');
 }
 Response::error('Metodo no permitido',405);

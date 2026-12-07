@@ -2,7 +2,7 @@
 require_once __DIR__.'/../config/bootstrap.php';
 if($_SERVER['REQUEST_METHOD']!=='POST')Response::error('Metodo no permitido',405);
 $user=Auth::requireAdmin();Auth::requireActiveLicense($user);Auth::blockIfReadOnly();
-$clientId=(int)$user['clientId'];
+$clientId=(int)($user['clientId']??$user['client_id']??0);
 $body=getBody();
 $ids=$body['ids']??[];
 if(empty($ids)||!is_array($ids))Response::error('IDs requeridos',400);

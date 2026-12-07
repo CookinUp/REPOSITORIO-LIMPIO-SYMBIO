@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
-$clientId=(int)$user['clientId'];
+$clientId=(int)($user['clientId']??$user['client_id']??0);
 
 if($method==='GET'){
     $search=getParam('search','');$page=max(1,(int)getParam('page',1));$limit=min(100,max(1,(int)getParam('limit',20)));$offset=($page-1)*$limit;
@@ -22,9 +22,18 @@ if($method==='POST'){
     if($maxRest!==-1&&(int)$currentCount['cnt']>=$maxRest)Response::error("Has alcanzado el límite de $maxRest restaurante(s) de tu plan.",403,'RESTAURANT_LIMIT_REACHED');
     $uuid=generateUuid();
     $licenseId=Database::get('SELECT id FROM licenses WHERE client_id=? ORDER BY created_at DESC LIMIT 1',[$clientId]);
-    Database::run("INSERT INTO restaurants (uuid,client_id,license_id,business_client_id,name,company_name,address,postal_code,city,province,country,phone,email,website,contact_name,contact_phone,contact_role,description,es_temporada,fecha_apertura_temporada,fecha_cierre_temporada,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$uuid,$clientId,$licenseId['id'],!empty($body['businessClientId'])?(int)$body['businessClientId']:null,$name,sanitize($body['companyName']??''),sanitize($body['address']??''),sanitize($body['postalCode']??''),sanitize($body['city']??''),sanitize($body['province']??''),sanitize($body['country']??'España'),sanitize($body['phone']??''),sanitize($body['email']??''),sanitize($body['website']??''),sanitize($body['contactName']??''),sanitize($body['contactPhone']??''),sanitize($body['contactRole']??''),sanitize($body['description']??''),isset($body['esTemporada'])?(int)$body['esTemporada']:0,!empty($body['fechaAperturaTemporada'])?$body['fechaAperturaTemporada']:null,!empty($body['fechaCierreTemporada'])?$body['fechaCierreTemporada']:null,$user['email']]);
-    $newId=(int)Database::lastInsertId();
-    logActivity($user['id'],$clientId,'create_restaurant','restaurant',$newId);
-    Response::success(['id'=>$newId],'Restaurante creado correctamente',201);
+    if(!$licenseId)Response::error('Licencia no encontrada',400);
+    Database::beginTransaction();
+    try{
+        Database::run("INSERT INTO restaurants (uuid,client_id,license_id,business_client_id,name,company_name,address,postal_code,city,province,country,phone,email,website,contact_name,contact_phone,contact_role,description,es_temporada,fecha_apertura_temporada,fecha_cierre_temporada,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$uuid,$clientId,$licenseId['id'],!empty($body['businessClientId'])?(int)$body['businessClientId']:null,$name,sanitize($body['companyName']??''),sanitize($body['address']??''),sanitize($body['postalCode']??''),sanitize($body['city']??''),sanitize($body['province']??''),sanitize($body['country']??'España'),sanitize($body['phone']??''),sanitize($body['email']??''),sanitize($body['website']??''),sanitize($body['contactName']??''),sanitize($body['contactPhone']??''),sanitize($body['contactRole']??''),sanitize($body['description']??''),isset($body['esTemporada'])?(int)$body['esTemporada']:0,!empty($body['fechaAperturaTemporada'])?$body['fechaAperturaTemporada']:null,!empty($body['fechaCierreTemporada'])?$body['fechaCierreTemporada']:null,$user['email']]);
+        $newId=(int)Database::lastInsertId();
+        if(isset($body['spaces'])&&is_array($body['spaces']))foreach($body['spaces'] as $space){
+            if(empty($space['spaceTypeId']))continue;
+            Database::run("INSERT INTO restaurant_spaces (restaurant_id,space_type_id,name,m2,assignable) VALUES (?,?,?,?,?)",[$newId,(int)$space['spaceTypeId'],sanitize($space['name']??''),(float)($space['m2']??0),!empty($space['assignable'])?1:0]);
+        }
+        Database::commit();
+        logActivity($user['id'],$clientId,'create_restaurant','restaurant',$newId);
+        Response::success(['id'=>$newId],'Restaurante creado correctamente',201);
+    }catch(Throwable $e){Database::rollback();error_log('[RESTAURANT_CREATE] '.$e->getMessage());Response::error('No se pudo crear el restaurante',500);}
 }
 Response::error('Metodo no permitido',405);

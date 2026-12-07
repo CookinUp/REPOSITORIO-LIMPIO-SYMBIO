@@ -1,0 +1,18 @@
+Options -Indexes
+DirectoryIndex index.html index.php
+RewriteEngine On
+
+# Protect application internals.
+RewriteRule ^(?:config|middleware|utils)/ - [F,L,NC]
+
+# API requests are handled by the PHP router.
+RewriteCond %{REQUEST_URI} ^/api(?:/|$) [NC]
+RewriteRule ^api(?:/(.*))?$ index.php [QSA,L]
+
+# Serve existing files and directories directly.
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# React SPA fallback.
+RewriteRule ^ index.html [L]

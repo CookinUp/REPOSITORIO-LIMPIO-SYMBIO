@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);if($method!=='GET')Auth::requireModule($user,'recipes');
-$clientId=(int)$user['clientId'];
+$clientId=(int)($user['clientId']??$user['client_id']??0);
 $isChef=$user['role']==='chef';
 $userRestaurantId=$isChef&&!empty($user['restaurantId'])?(int)$user['restaurantId']:null;
 

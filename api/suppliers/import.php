@@ -2,7 +2,7 @@
 require_once __DIR__.'/../config/bootstrap.php';
 if($_SERVER['REQUEST_METHOD']!=='POST')Response::error('Metodo no permitido',405);
 $user=Auth::requireAdmin();Auth::requireActiveLicense($user);Auth::blockIfReadOnly();
-$clientId=(int)$user['clientId'];if(!$clientId)Response::error('Error: cliente no identificado',400);
+$clientId=(int)($user['clientId']??$user['client_id']??0);if(!$clientId)Response::error('Error: cliente no identificado',400);
 if(!isset($_FILES['file']))Response::error('No se recibio ningun archivo',400);
 $file=$_FILES['file'];if($file['error']!==UPLOAD_ERR_OK)Response::error('Error al subir el archivo',400);
 $handle=fopen($file['tmp_name'],'r');if(!$handle)Response::error('No se pudo leer el archivo',500);

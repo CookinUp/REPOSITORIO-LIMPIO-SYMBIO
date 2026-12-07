@@ -23,16 +23,17 @@ export default function HomePage() {
     if (!isSA) {
       api.get('/licenses/my-license').then(r => setLicense(r.data.license)).catch(() => {})
       if (isAdmin) {
-        api.get('/dashboard/analytics').then(r => setAnalytics(r.data)).catch(() => {})
+        const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+        api.get('/dashboard/analytics', { params: { local_date: localDate } }).then(r => setAnalytics(r.data)).catch(() => {})
         api.get('/chat/no_leidos').then(r => setUnreadChat(r.data?.no_leidos || 0)).catch(() => {})
       }
-      const pSup = user?.mod_suppliers ? api.get('/suppliers', { params: { limit: 1, type: 'own' } }) : Promise.resolve(null)
-      const pProd = user?.mod_products ? api.get('/products', { params: { limit: 1, type: 'own' } }) : Promise.resolve(null)
-      const pRec = user?.mod_recipes ? api.get('/base-recipes', { params: { limit: 1 } }) : Promise.resolve(null)
-      const pFic = user?.mod_recipes ? api.get('/fichas', { params: { limit: 1 } }) : Promise.resolve(null)
-      const pRest = api.get('/restaurants', { params: { limit: 1 } })
-      const pCart = user?.mod_menus_carta ? api.get('/cartas', { params: { limit: 1 } }) : Promise.resolve(null)
-      const pMenu = user?.mod_events ? api.get('/menus', { params: { limit: 1 } }) : Promise.resolve(null)
+      const pSup = user?.mod_suppliers ? api.get('/suppliers/', { params: { limit: 1, type: 'own' } }) : Promise.resolve(null)
+      const pProd = user?.mod_products ? api.get('/products/', { params: { limit: 1, type: 'own' } }) : Promise.resolve(null)
+      const pRec = user?.mod_recipes ? api.get('/base-recipes/', { params: { limit: 1 } }) : Promise.resolve(null)
+      const pFic = user?.mod_recipes ? api.get('/fichas/', { params: { limit: 1 } }) : Promise.resolve(null)
+      const pRest = api.get('/restaurants/', { params: { limit: 1 } })
+      const pCart = user?.mod_menus_carta ? api.get('/cartas/', { params: { limit: 1 } }) : Promise.resolve(null)
+      const pMenu = user?.mod_events ? api.get('/menus/index.php', { params: { limit: 1 } }) : Promise.resolve(null)
       const pCli = user?.mod_clients ? api.get('/business-clients', { params: { limit: 1 } }) : Promise.resolve(null)
       Promise.allSettled([pSup, pProd, pRec, pFic, pRest, pCart, pMenu, pCli]).then(([sup, prod, rec, fic, rest, cart, menu, cli]) => {
         setStats({
@@ -265,6 +266,28 @@ export default function HomePage() {
             )
           })()}
 
+          {user?.mod_events && analytics.menuEventosStats && (
+            <Link to="/dashboard/menus" className="block bg-white rounded-xl shadow-symbio hover:shadow-symbio-lg transition-shadow p-4">
+              <div className="flex items-center gap-2 mb-4">
+                <UtensilsCrossed size={17} className="text-orange-500" />
+                <h3 className="font-semibold text-sm text-gray-700">Menús de Eventos activos</h3>
+                <span className="ml-auto inline-flex items-center justify-center min-w-7 h-7 px-2 rounded-full bg-orange-100 text-orange-700 text-xs font-bold">{analytics.menuEventosStats.total_activos ?? 0}</span>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="rounded-lg bg-orange-50 p-3"><p className="text-xs text-gray-500">Nº de pax</p><p className="text-lg font-bold text-orange-700 mt-1">{Number(analytics.menuEventosStats.total_pax || 0).toLocaleString('es-ES')}</p></div>
+                <div className="rounded-lg bg-orange-50 p-3"><p className="text-xs text-gray-500">PVP total</p><p className="text-lg font-bold text-orange-700 mt-1">{Number(analytics.menuEventosStats.pvp_total || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</p></div>
+                <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">PVP/pax medio</p><p className="text-lg font-bold text-symbio-black mt-1">{Number(analytics.menuEventosStats.pvp_pax_medio || 0).toFixed(2)} €</p></div>
+                <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Food cost medio</p><p className={`text-lg font-bold mt-1 ${Number(analytics.menuEventosStats.fc_medio || 0) > 35 ? 'text-red-600' : 'text-green-600'}`}>{Number(analytics.menuEventosStats.fc_medio || 0).toFixed(1)}%</p></div>
+                <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Coste €/pax medio</p><p className="text-lg font-bold text-symbio-black mt-1">{Number(analytics.menuEventosStats.coste_pax_medio || 0).toFixed(2)} €</p></div>
+              </div>
+              {(analytics.menuEventosStats.menus || []).length > 0 && (
+                <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap gap-2">
+                  {analytics.menuEventosStats.menus.slice(0, 4).map(menu => <span key={menu.id} className="text-xs bg-gray-100 text-gray-600 rounded-full px-2.5 py-1 truncate max-w-[190px]">{menu.nombre_evento}</span>)}
+                </div>
+              )}
+            </Link>
+          )}
+
           {analytics.operativasStats && (
             <div className="bg-white rounded-xl shadow-symbio p-4">
               <div className="flex items-center gap-2 mb-3">
@@ -296,7 +319,7 @@ export default function HomePage() {
             </div>
           )}
 
-          {analytics.operativasHoy && analytics.operativasHoy.length > 0 && (() => {
+          {Array.isArray(analytics.operativasHoy) && (() => {
             // Restaurantes únicos con operativas hoy
             const restOps = [...new Set(analytics.operativasHoy.map(op => op.restaurant_name || 'Sin restaurante'))]
             const mostrarFiltroOps = restOps.length > 1
@@ -306,9 +329,11 @@ export default function HomePage() {
               : analytics.operativasHoy.filter(op => (op.restaurant_name || 'Sin restaurante') === filtroRestOperativas)
             const opsAgrupadas = opsFiltradas.reduce((acc, op) => {
               const key = op.restaurant_name || 'Sin restaurante'
-              if (!acc[key]) acc[key] = { total: 0, cerradas: 0 }
+              if (!acc[key]) acc[key] = { total: 0, cerradas: 0, totalTareas: 0, tareasCompletadas: 0 }
               acc[key].total++
               if (op.estado === 'cerrada') acc[key].cerradas++
+              acc[key].totalTareas += Number(op.total_tareas || 0)
+              acc[key].tareasCompletadas += Number(op.tareas_completadas || 0)
               return acc
             }, {})
             return (
@@ -326,20 +351,17 @@ export default function HomePage() {
                 </div>
               )}
               <div className="space-y-2">
+                {Object.keys(opsAgrupadas).length === 0 && <div className="rounded-lg bg-gray-50 p-4 text-center text-sm text-gray-400">No hay operativas para hoy.</div>}
                 {Object.entries(opsAgrupadas).map(([rest, data]) => (
-                  <div key={rest} className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600 truncate flex-1">{rest}</span>
-                    <div className="flex items-center gap-2 ml-2">
-                      <span className={`text-xs font-semibold ${data.cerradas === data.total ? 'text-green-600' : data.cerradas > 0 ? 'text-amber-600' : 'text-gray-400'}`}>
-                        {data.cerradas}/{data.total}
-                      </span>
-                      {data.cerradas === data.total
-                        ? <CheckCircle2 size={14} className="text-green-500" />
-                        : data.cerradas > 0
-                          ? <Clock size={14} className="text-amber-500" />
-                          : <MinusCircle size={14} className="text-gray-300" />
-                      }
-                    </div>
+                  <div key={rest} className="rounded-lg bg-gray-50 p-3">
+                    {(() => { const pct = data.totalTareas > 0 ? Math.round(data.tareasCompletadas / data.totalTareas * 100) : 0; return <>
+                      <div className="flex items-center justify-between text-sm gap-3">
+                        <span className="text-gray-700 font-medium truncate flex-1">{rest}</span>
+                        <span className={`text-xs font-bold ${pct === 100 ? 'text-green-600' : pct > 0 ? 'text-amber-600' : 'text-gray-400'}`}>{data.tareasCompletadas}/{data.totalTareas} tareas · {pct}%</span>
+                      </div>
+                      <div className="mt-2 h-2 bg-gray-200 rounded-full overflow-hidden"><div className={`h-full rounded-full transition-all ${pct === 100 ? 'bg-green-500' : pct >= 50 ? 'bg-amber-500' : 'bg-symbio-red'}`} style={{ width: `${pct}%` }} /></div>
+                      <p className="text-xs text-gray-400 mt-1">{data.total} operativa{data.total !== 1 ? 's' : ''} · {data.cerradas} cerrada{data.cerradas !== 1 ? 's' : ''}</p>
+                    </> })()}
                   </div>
                 ))}
               </div>

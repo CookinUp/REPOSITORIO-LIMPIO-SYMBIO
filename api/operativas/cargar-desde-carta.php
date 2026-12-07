@@ -2,10 +2,9 @@
 require_once __DIR__.'/../config/bootstrap.php';
 if($_SERVER['REQUEST_METHOD']!=='POST')Response::error('Metodo no permitido',405);
 $user=Auth::authenticate();Auth::requireActiveLicense($user);Auth::blockIfReadOnly();
-$clientId=(int)($user['clientId']??0);
+$clientId=(int)($user['clientId']??$user['client_id']??0);
 $body=getBody();
-$operativaId=(int)($body['operativaId']??0);if(!$operativaId)Response::error('ID de operativa requerido',400);
-$cartaId=(int)($body['cartaId']??0);if(!$cartaId)Response::error('ID de carta requerido',400);
+$operativaId=(int)($_GET['operativa_id']??$body['operativaId']??$body['operativa_id']??0);if(!$operativaId)Response::error('ID de operativa requerido',400);
 $turno=sanitize($body['turno']??'ambos');
 $incluirMise=!empty($body['incluirMise']);
 $incluirProduccion=!empty($body['incluirProduccion']);
@@ -14,6 +13,11 @@ $incluirLimpiezas=!empty($body['incluirLimpiezas']);
 
 $op=Database::get('SELECT * FROM operativas_diarias WHERE id=? AND client_id=?',[$operativaId,$clientId]);
 if(!$op)Response::notFound('Operativa no encontrada');
+$cartaId=(int)($body['cartaId']??$body['carta_id']??$op['carta_id']??0);
+if(!$cartaId)Response::error('La operativa no tiene una carta seleccionada',400);
+$carta=Database::get('SELECT id FROM cartas WHERE id=? AND client_id=? AND is_active=1',[$cartaId,$clientId]);
+if(!$carta)Response::notFound('Carta no encontrada');
+if((int)($op['carta_id']??0)!==$cartaId)Database::run('UPDATE operativas_diarias SET carta_id=?,updated_at=NOW() WHERE id=? AND client_id=?',[$cartaId,$operativaId,$clientId]);
 
 // Obtener fichas de la carta
 $fichas=Database::all("SELECT cf.ficha_id,ft.name as ficha_name,ft.portions FROM carta_fichas cf JOIN fichas_tecnicas ft ON cf.ficha_id=ft.id WHERE cf.carta_id=? AND cf.is_active=1",[$cartaId]);
@@ -29,7 +33,7 @@ $existingAppcc=Database::all('SELECT ficha_id,nombre FROM operativa_tareas WHERE
 $existingLimp=Database::all('SELECT limpieza_cat_id FROM operativa_tareas WHERE operativa_id=? AND tipo=\'limpieza\'',[$operativaId]);
 
 // Índices para búsqueda rápida
-$miseIdx=[];foreach($existingMise as $m){$miseIdx[$m['ficha_id'].'_'.$m['nombre']]=true;}
+$miseIdx=[];foreach($existingMise as $m){$miseIdx[mb_strtolower(trim((string)$m['nombre']),'UTF-8')]=true;}
 $prodIdx=[];foreach($existingProd as $p){if($p['base_recipe_id'])$prodIdx[$p['base_recipe_id']]=true;}
 $appccIdx=[];foreach($existingAppcc as $a){$appccIdx[$a['ficha_id'].'_'.$a['nombre']]=true;}
 $limpIdx=[];foreach($existingLimp as $l){if($l['limpieza_cat_id'])$limpIdx[$l['limpieza_cat_id']]=true;}
@@ -75,13 +79,24 @@ if($incluirLimpiezas){
     }
 }
 
-$msg="$inserted tareas cargadas".($skipped>0?" ($skipped ya existían, omitidas)":'');
+// Resolver tareas desde la carta aunque el frontend no envíe selecciones.
+$produccionesSeleccionadas=$body['produccionesSeleccionadas']??[];
+if($incluirProduccion&&!array_key_exists('produccionesSeleccionadas',$body)){
+    $autoProducciones=Database::all("SELECT DISTINCT br.id FROM carta_fichas cf JOIN ficha_base_recipes fbr ON fbr.ficha_id=cf.ficha_id JOIN base_recipes br ON br.id=fbr.base_recipe_id WHERE cf.carta_id=? AND cf.is_active=1 AND br.client_id=? AND br.is_active=1",[$cartaId,$clientId]);
+    $produccionesSeleccionadas=array_column($autoProducciones,'id');
+}
+$miseEnPlaceSeleccionada=$body['miseEnPlaceSeleccionada']??[];
+if($incluirMise&&!array_key_exists('miseEnPlaceSeleccionada',$body)){
+    $autoMise=Database::all("SELECT DISTINCT fmp.elaboration FROM ficha_mise_en_place fmp JOIN carta_fichas cf ON cf.ficha_id=fmp.ficha_id WHERE cf.carta_id=? AND cf.is_active=1 AND fmp.elaboration IS NOT NULL AND fmp.elaboration<>'' ORDER BY fmp.elaboration",[$cartaId]);
+    $miseEnPlaceSeleccionada=array_column($autoMise,'elaboration');
+}
+
 // PRODUCCIONES SELECCIONADAS (IDs de recetas base)
-if(!empty($body['produccionesSeleccionadas'])&&is_array($body['produccionesSeleccionadas'])){
-    foreach($body['produccionesSeleccionadas'] as $rawBrId){
+if(!empty($produccionesSeleccionadas)&&is_array($produccionesSeleccionadas)){
+    foreach($produccionesSeleccionadas as $rawBrId){
         $brId=(int)$rawBrId;if(!$brId)continue;
         if(isset($prodIdx[$brId])){$skipped++;continue;}
-        $br=Database::get('SELECT id,name,net_quantity,net_unit FROM base_recipes WHERE id=? AND is_active=1',[$brId]);
+        $br=Database::get('SELECT id,name,net_quantity,net_unit FROM base_recipes WHERE id=? AND client_id=? AND is_active=1',[$brId,$clientId]);
         if(!$br)continue;
         $maxOrder++;
         Database::run("INSERT INTO operativa_tareas (operativa_id,tipo,nombre,cantidad,unidad,turno,estado,base_recipe_id,sort_order) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -90,12 +105,12 @@ if(!empty($body['produccionesSeleccionadas'])&&is_array($body['produccionesSelec
     }
 }
 // MISE EN PLACE SELECCIONADA (nombres específicos pasados por el frontend)
-if(!empty($body['miseEnPlaceSeleccionada'])&&is_array($body['miseEnPlaceSeleccionada'])){
-    foreach($body['miseEnPlaceSeleccionada'] as $mNombre){
+if(!empty($miseEnPlaceSeleccionada)&&is_array($miseEnPlaceSeleccionada)){
+    foreach($miseEnPlaceSeleccionada as $mNombre){
         $nombre=sanitize($mNombre);if(empty($nombre))continue;
         // Buscar en todas las fichas de la carta para obtener conservación y observaciones
         $miseData=Database::get("SELECT fmp.* FROM ficha_mise_en_place fmp JOIN carta_fichas cf ON cf.ficha_id=fmp.ficha_id WHERE cf.carta_id=? AND fmp.elaboration=? LIMIT 1",[$cartaId,$nombre]);
-        $key='mise_'.$nombre;
+        $key=mb_strtolower(trim($nombre),'UTF-8');
         if(isset($miseIdx[$key])){$skipped++;continue;}
         $maxOrder++;
         Database::run("INSERT INTO operativa_tareas (operativa_id,tipo,nombre,descripcion,conservacion,turno,estado,sort_order) VALUES (?,?,?,?,?,?,?,?)",
@@ -103,4 +118,5 @@ if(!empty($body['miseEnPlaceSeleccionada'])&&is_array($body['miseEnPlaceSeleccio
         $miseIdx[$key]=true;$inserted++;
     }
 }
-Response::success(['inserted'=>$inserted,'skipped'=>$skipped],$msg);
+$msg="$inserted tareas cargadas".($skipped>0?" ($skipped ya existían, omitidas)":'');
+Response::success(['inserted'=>$inserted,'skipped'=>$skipped,'fichas'=>count($fichas),'producciones_disponibles'=>count($produccionesSeleccionadas),'mise_disponibles'=>count($miseEnPlaceSeleccionada)],$msg);

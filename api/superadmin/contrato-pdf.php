@@ -1,21 +1,11 @@
 <?php
-// Capturar errores para debug
-error_reporting(E_ALL);
-ini_set('display_errors', 0);
-set_exception_handler(function($e){
-    header('Content-Type: application/json');
-    echo json_encode(['error'=>$e->getMessage(),'file'=>basename($e->getFile()),'line'=>$e->getLine()]);
-    exit;
-});
-set_error_handler(function($errno,$errstr,$errfile,$errline){
-    throw new ErrorException($errstr,0,$errno,$errfile,$errline);
-});
+// Documento contractual imprimible. Los errores se registran sin exponer detalles internos.
 require_once __DIR__.'/../config/bootstrap.php';
 $tokenFromGet=getParam('token','');
 if($tokenFromGet){$payload=JWT::decode($tokenFromGet,JWT_SECRET);if(!$payload||isset($payload['_expired']))Response::unauthorized('Token invalido');$user=$payload;}
 else{$user=Auth::authenticate();}
 $isSA=$user['role']==='superadmin';
-$clientId=(int)($user['clientId']??0);
+$clientId=(int)($user['clientId']??$user['client_id']??0);
 
 $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
 
@@ -165,8 +155,8 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
 <div class="section">
   <div class="section-title">Objeto del Contrato</div>
   <p style="font-size:10.5px;color:#333;line-height:1.7;">
-    El presente contrato regula la prestación del servicio de software de gestión de cocinas profesionales 
-    <strong>SYMBIO by Cookin'Up</strong>, plataforma SaaS accesible vía web y dispositivos móviles, 
+    El presente contrato regula la prestación del servicio de software de gestión de cocinas profesionales
+    <strong>SYMBIO by Cookin'Up</strong>, plataforma SaaS accesible vía web y dispositivos móviles,
     bajo las condiciones económicas y técnicas descritas a continuación.
   </p>
 </div>
@@ -299,7 +289,7 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
 
 <!-- LUGAR Y FECHA -->
 <?php
-$ciudadFirma=$c['lugar_firma']??$emp['city']??'';
+$ciudadFirma=$c['lugar_firma']??'';
 $df=$c['fecha_firma']??date('Y-m-d');
 $partes=explode('-',$df);
 $meses=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];

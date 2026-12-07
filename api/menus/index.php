@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
-$clientId=(int)($user['clientId']??0);$isSA=$user['role']==='superadmin';
+$clientId=(int)($user['clientId']??$user['client_id']??0);$isSA=$user['role']==='superadmin';
 
 if($method==='GET'){
     $search=getParam('search','');$page=max(1,(int)getParam('page',1));$limit=min(50,max(1,(int)getParam('limit',20)));$offset=($page-1)*$limit;
@@ -24,8 +24,10 @@ if($method==='GET'){
 if($method==='POST'){
     Auth::requireAdmin();Auth::blockIfReadOnly();
     $body=getBody();$nombre=sanitize($body['nombreEvento']??'');if(!$nombre)Response::error('El nombre del evento es requerido',400);
+    $restaurantId=!empty($body['restaurantId'])?(int)$body['restaurantId']:null;
+    if($restaurantId&&!Database::get('SELECT id FROM restaurants WHERE id=? AND client_id=? AND is_active=1',[$restaurantId,$clientId]))Response::error('Restaurante no válido',400);
     Database::run("INSERT INTO menus_eventos (client_id,restaurant_id,business_client_id,created_by,nombre_evento,fecha_evento,n_personas,lugar_evento,es_catering,coste_ingreso_comida,coste_ingreso_bebida,asignacion_bebidas,iva_alimentacion,iva_bebidas,descuento,pvp_recomendado,datos_adicionales,alergias_restricciones,cliente_nombre,cliente_cif,cliente_telefono,cliente_email,cliente_direccion,estado_evento,estado_presupuesto) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        [$clientId,!empty($body['restaurantId'])?(int)$body['restaurantId']:null,!empty($body['businessClientId'])?(int)$body['businessClientId']:null,$user['email'],$nombre,
+        [$clientId,$restaurantId,!empty($body['businessClientId'])?(int)$body['businessClientId']:null,$user['email'],$nombre,
          !empty($body['fechaEvento'])?$body['fechaEvento']:null,(int)($body['nPersonas']??1),sanitize($body['lugarEvento']??''),
          isset($body['esCatering'])?(int)$body['esCatering']:0,(float)($body['costeIngresoComida']??21),(float)($body['costeIngresoBebida']??50),
          (float)($body['asignacionBebidas']??0),(float)($body['ivaAlimentacion']??10),(float)($body['ivaBebidas']??21),

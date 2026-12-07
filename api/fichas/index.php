@@ -2,7 +2,7 @@
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
 if($user['role']!=='superadmin')if($method!=='GET')Auth::requireModule($user,'recipes');
-$clientId=(int)($user['clientId']??0);$isSA=$user['role']==='superadmin';
+$clientId=(int)($user['clientId']??$user['client_id']??0);$isSA=$user['role']==='superadmin';
 
 if($method==='GET'){
     $search=getParam('search','');$partidaId=getParam('partida_id','');$restaurantId=getParam('restaurant_id','');

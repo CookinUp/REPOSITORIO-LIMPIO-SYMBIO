@@ -145,7 +145,7 @@ export default function FichasTecnicasPage() {
 
   const load = useCallback((forcePage) => {
     setLoading(true)
-    api.get('/fichas', { params: { search, partida_id: filterPartida, restaurant_id: filterRestaurant, page: forcePage ?? page, limit } })
+    api.get('/fichas/', { params: { search, partida_id: filterPartida, restaurant_id: filterRestaurant, page: forcePage ?? page, limit } })
       .then(r => { setFichas(r.data.fichas || []); setTotal(r.data.total || 0) })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -406,7 +406,7 @@ export default function FichasTecnicasPage() {
         }))
       }
       if (modal === 'create') {
-        const r = await api.post('/fichas', payload)
+        const r = await api.post('/fichas/', payload)
         toast.success('Ficha técnica creada')
         // Guardar ingredientes en el nuevo ID
         if (ingredients.length > 0 || baseRecipes.length > 0) {
@@ -432,9 +432,9 @@ export default function FichasTecnicasPage() {
   }
 
   const deleteFicha = async (id) => {
-    if (!confirm('¿Eliminar esta ficha técnica?')) return
-    try { await api.delete(`/fichas/${id}`); toast.success('Ficha eliminada'); load() }
-    catch (err) { toast.error(err.response?.data?.error || 'Error') }
+    if (!confirm('¿Archivar esta ficha técnica?')) return
+    try { await api.delete(`/fichas/${id}`); toast.success('Ficha archivada'); if (confirm('Ficha archivada. ¿Eliminarla definitivamente de la base de datos?')) await api.delete(`/fichas/${id}?hard=1`); load() }
+    catch (err) { toast.error(err.response?.data?.error || 'No se pudo completar la eliminación') }
   }
 
   const duplicateFicha = async (id) => {

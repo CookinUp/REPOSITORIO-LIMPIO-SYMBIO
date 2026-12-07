@@ -1,5 +1,4 @@
 <?php
-set_exception_handler(function($e){ header('Content-Type: application/json'); echo json_encode(['error'=>$e->getMessage(),'line'=>$e->getLine()]); exit; });
 require_once __DIR__.'/../config/bootstrap.php';
 $user=Auth::authenticate();
 if($user['role']!=='superadmin')Response::forbidden('Solo superadmin');
@@ -41,7 +40,6 @@ if($method==='POST'){
          $body['fechaContrato']??date('Y-m-d'),$body['fechaInicio']??null,$body['fechaFin']??null,
          sanitize($body['planNombre']??''),$body['precioMensualBase']??null,$body['precioMensual']??null,$body['precioAnual']??null,
          $body['ivaPorcentaje']??21,
-         $body['ivaPorcentaje']??21,
          !empty($body['maxRestaurantes'])?(int)$body['maxRestaurantes']:null,
          (int)($body['incluyeAppcc']??0),(int)($body['incluyeConsultoria']??0),
          $body['precioAppcc']??25,$body['precioConsultoriaMod']??18,
@@ -57,24 +55,22 @@ if($method==='POST'){
 if($method==='PUT'){
     $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
     $body=getBody();
-    Database::run("UPDATE symbio_contratos SET client_id=?,license_id=?,fecha_contrato=?,fecha_inicio=?,fecha_fin=?,plan_nombre=?,precio_mensual_base=?,precio_mensual=?,precio_anual=?,iva_porcentaje=?,max_restaurantes=?,incluye_appcc=?,incluye_consultoria=?,precio_appcc=?,precio_consultoria_mod=?,permanencia_meses=?,forma_pago=?,firmado=?,fecha_firma=?,firmado_por=?,firmado_cargo=?,firmado_dni=?,notas=?,clausulas_adicionales=?,updated_at=NOW() WHERE id=?",
+    Database::run("UPDATE symbio_contratos SET client_id=?,license_id=?,fecha_contrato=?,fecha_inicio=?,fecha_fin=?,plan_nombre=?,precio_mensual_base=?,precio_mensual=?,precio_anual=?,iva_porcentaje=?,max_restaurantes=?,incluye_appcc=?,incluye_consultoria=?,precio_appcc=?,precio_consultoria_mod=?,permanencia_meses=?,forma_pago=?,firmado=?,fecha_firma=?,firmado_por=?,firmado_cargo=?,firmado_dni=?,lugar_firma=?,notas=?,clausulas_adicionales=?,updated_at=NOW() WHERE id=?",
         [(int)($body['clientId']??0),!empty($body['licenseId'])?(int)$body['licenseId']:null,
          $body['fechaContrato']??date('Y-m-d'),$body['fechaInicio']??null,$body['fechaFin']??null,
          sanitize($body['planNombre']??''),$body['precioMensualBase']??null,$body['precioMensual']??null,$body['precioAnual']??null,
-         $body['ivaPorcentaje']??21,
          $body['ivaPorcentaje']??21,
          !empty($body['maxRestaurantes'])?(int)$body['maxRestaurantes']:null,
          (int)($body['incluyeAppcc']??0),(int)($body['incluyeConsultoria']??0),
          $body['precioAppcc']??25,$body['precioConsultoriaMod']??18,
          (int)($body['permanenciaMeses']??12),sanitize($body['formaPago']??'Transferencia bancaria'),
-         (int)($body['firmado']??0),$body['fechaFirma']??null,sanitize($body['firmadoPor']??''),sanitize($body['firmadoCargo']??''),sanitize($body['firmadoDni']??''),
+         (int)($body['firmado']??0),$body['fechaFirma']??null,sanitize($body['firmadoPor']??''),sanitize($body['firmadoCargo']??''),sanitize($body['firmadoDni']??''),sanitize($body['lugarFirma']??''),
          sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),$id]);
     Response::success([],'Contrato actualizado');
 }
 
 if($method==='DELETE'){
     $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
-    Database::run("DELETE FROM symbio_contratos WHERE id=?",[$id]);
-    Response::success([],'Contrato eliminado');
+    Response::json(['error'=>'El borrado está deshabilitado para proteger contratos históricos','code'=>'LOGICAL_DELETE_NOT_AVAILABLE'],409);
 }
 Response::error('Método no permitido',405);

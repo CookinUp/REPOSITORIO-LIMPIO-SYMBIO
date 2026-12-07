@@ -1,7 +1,7 @@
 -- ============================================================
 -- MIGRACIÓN: Nuevos campos módulo Consultoría - Presupuestos
--- Ejecutar en phpMyAdmin sobre g302224_symbio_db (producción)
--- y g302224_symbio_dev (desarrollo)
+-- Ejecutar en phpMyAdmin sobre base_de_datos_produccion (producción)
+-- y base_de_datos_desarrollo (desarrollo)
 -- Fecha: 22/09/2026
 -- NOTA: Si alguna columna ya existe, ejecutar las líneas una a una
 -- ============================================================

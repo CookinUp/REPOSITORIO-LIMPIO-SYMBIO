@@ -5,6 +5,9 @@ import { Toaster } from 'react-hot-toast'
 import App from './App'
 import ErrorBoundary from './components/shared/ErrorBoundary'
 import './styles/index.css'
+
+if (window.location.hostname === 'dev.symbio.cookinup.es') document.title = 'DEV SYMBIO'
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>

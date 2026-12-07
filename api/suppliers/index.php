@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
-$clientId=(int)$user['clientId'];
+$clientId=(int)($user['clientId']??$user['client_id']??0);
 if($method==='GET'){
     $search=getParam('search','');$page=max(1,(int)getParam('page',1));$limit=min(200,max(1,(int)getParam('limit',25)));$offset=($page-1)*$limit;$type=getParam('type','all');
     if($type==='own'){$where='WHERE s.is_active=1 AND s.client_id=?';$params=[$clientId];}

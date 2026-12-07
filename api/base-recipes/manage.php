@@ -118,12 +118,12 @@ if($method==='PUT'){
 }
 
 if($method==='DELETE'){
-    if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();
-    if(($user['role']??'')==='staff')Response::forbidden('El rol staff no puede modificar recetas base');
-    $recipe=Database::get('SELECT * FROM base_recipes WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
-    if(!$recipe)Response::notFound('Receta no encontrada');
-    // Borrado físico para optimizar BD
-    Database::run('DELETE FROM base_recipes WHERE id=?',[$id]);
-    Response::success([],'Receta eliminada correctamente');
+    if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();$hard=(int)getParam('hard',0);
+    $recipe=Database::get('SELECT * FROM base_recipes WHERE id=? AND client_id=?',[$id,$clientId]);if(!$recipe)Response::notFound('Receta no encontrada');
+    if(!$hard){Database::run('UPDATE base_recipes SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);Response::success(['archived'=>true],'Receta archivada');}
+    if((int)$recipe['is_active']===1)Response::error('Archiva la receta antes de eliminarla definitivamente',409);
+    $deps=(int)(Database::get('SELECT (SELECT COUNT(*) FROM ficha_base_recipes WHERE base_recipe_id=?)+(SELECT COUNT(*) FROM base_recipe_ingredients WHERE sub_recipe_id=?)+(SELECT COUNT(*) FROM operativa_tareas WHERE base_recipe_id=?)+(SELECT COUNT(*) FROM semielaborados_stock WHERE base_recipe_id=?) AS cnt',[$id,$id,$id,$id])['cnt']??0);
+    if($deps>0)Response::error("No se puede eliminar definitivamente: tiene $deps relaciones",409);
+    try{Database::run('DELETE FROM base_recipes WHERE id=?',[$id]);}catch(Throwable $e){Response::error('No se puede eliminar definitivamente por relaciones existentes',409);}Response::success(['deleted'=>true],'Receta eliminada definitivamente');
 }
 Response::error('Metodo no permitido',405);

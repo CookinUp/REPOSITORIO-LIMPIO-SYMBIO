@@ -240,8 +240,8 @@ export default function ProductsPage() {
   const limit = 25; const isAdmin = ['admin','chef_ejecutivo','management'].includes(user?.role); const canManage = isAdmin || user?.role === 'chef'
   const { register, handleSubmit, reset, setValue, watch, getValues, control, formState: { errors } } = useForm({ shouldUnregister: false })
 
-  const loadMeta = async () => { try { const [metaR, suppR] = await Promise.all([api.get('/products/families'), api.get('/suppliers', { params: { limit: 200, type: 'own' } })]); setMeta({ families: metaR.data.families || [], conservations: metaR.data.conservations || [], allergens: metaR.data.allergens || [], suppliers: suppR.data.suppliers || [] }) } catch {} }
-  const load = useCallback((forcePage) => { setLoading(true); api.get('/products', { params: { search, family_id: filterFamily, page: forcePage ?? page, limit, type: filterType, is_semi: filterSemi } }).then(r => { setProducts(r.data.products || []); setTotal(r.data.total || 0) }).catch(() => {}).finally(() => setLoading(false)) }, [search, filterFamily, page, filterType, filterSemi])
+  const loadMeta = async () => { try { const [metaR, suppR] = await Promise.all([api.get('/products/families'), api.get('/suppliers/', { params: { limit: 200, type: 'own' } })]); setMeta({ families: metaR.data.families || [], conservations: metaR.data.conservations || [], allergens: metaR.data.allergens || [], suppliers: suppR.data.suppliers || [] }) } catch {} }
+  const load = useCallback((forcePage) => { setLoading(true); api.get('/products/', { params: { search, family_id: filterFamily, page: forcePage ?? page, limit, type: filterType, is_semi: filterSemi } }).then(r => { setProducts(r.data.products || []); setTotal(r.data.total || 0) }).catch(() => {}).finally(() => setLoading(false)) }, [search, filterFamily, page, filterType, filterSemi])
   useEffect(() => { loadMeta() }, [])
   useEffect(() => { load() }, [load])
 
@@ -297,7 +297,7 @@ export default function ProductsPage() {
     try {
       const payload = { ...data, allergens: selectedAllergens, familyId: data.familyId || null, supplierId: data.supplierId || null, isVegan: data.isVegan ? 1 : 0, isSemiProcessed: data.isSemiProcessed ? 1 : 0 }
       if (modal === 'create') { 
-        await api.post('/products', payload)
+        await api.post('/products/', payload)
         toast.success('Producto creado')
         // Buscar el producto recién creado por nombre
         setSearch(payload.name || '')
@@ -346,7 +346,7 @@ export default function ProductsPage() {
       let page = 1
       const pageSize = 200
       while (true) {
-        const r = await api.get('/products', { params: { type: 'global', limit: pageSize, page, is_semi: '0' } })
+        const r = await api.get('/products/', { params: { type: 'global', limit: pageSize, page, is_semi: '0' } })
         const prods = r.data.products || []
         allIds = allIds.concat(prods.map(p => p.id))
         if (prods.length < pageSize) break
@@ -405,25 +405,14 @@ export default function ProductsPage() {
     setSelected(new Set()); setSelectMode(false); load()
   }
 
-  const deleteProduct = async (id, forceConfirm = false) => {
-    if (!forceConfirm && !confirm('¿Eliminar este producto?')) return
+  const deleteProduct = async (id) => {
+    if (!confirm('¿Archivar este producto?')) return
     try {
-      const url = forceConfirm ? `/products/${id}?confirm=1` : `/products/${id}`
-      const r = await api.delete(url)
-      // El backend puede pedir confirmación adicional si el producto está en escandallos
-      if (r.data?.requires_confirm) {
-        const recetas = r.data.recetas || []
-        const lista = recetas.map(r => `• ${r.receta_name} (${r.tipo === 'ficha' ? 'Ficha técnica' : 'Receta base'})`).join('\n')
-        const msg = `⚠️ Este producto está en ${r.data.count} escandallo(s):\n\n${lista}\n\n¿Confirmas que quieres eliminarlo? Deberás revisar y actualizar esos escandallos manualmente.`
-        if (!confirm(msg)) return
-        // Confirmar borrado definitivo
-        await api.delete(`/products/${id}?confirm=1`)
-        toast.success('Producto eliminado. Revisa los escandallos afectados.')
-      } else {
-        toast.success('Producto eliminado')
-      }
+      await api.delete(`/products/${id}`)
+      toast.success('Producto archivado')
+      if (confirm('Producto archivado. ¿Eliminarlo definitivamente de la base de datos?')) await api.delete(`/products/${id}?hard=1`)
       load()
-    } catch (err) { toast.error(err.response?.data?.error || 'Error') }
+    } catch (err) { toast.error(err.response?.data?.error || 'No se pudo completar la eliminación') }
   }
 
   const exportData = async (format) => { const token = localStorage.getItem('accessToken'); if (format === 'pdf') { window.open(`/api/products/export?format=pdf&token=${token}`, '_blank') } else { await downloadFile(`/api/products/export?format=excel&token=${token}`, `productos_${new Date().toISOString().slice(0,10)}.csv`) } }

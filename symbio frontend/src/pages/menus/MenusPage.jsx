@@ -80,7 +80,7 @@ export default function MenusPage() {
   const loadMenus = useCallback(async (forcePage) => {
     setLoading(true)
     try {
-      const r = await api.get('/menus', { params: { search, page: forcePage ?? page, limit, restaurant_id: filterRestaurant || undefined } })
+      const r = await api.get('/menus/index.php', { params: { search, page: forcePage ?? page, limit, restaurant_id: filterRestaurant || undefined } })
       setMenus(r.data.menus || [])
       setTotal(r.data.total || 0)
     } catch { toast.error('Error cargando menús') }
@@ -96,7 +96,7 @@ export default function MenusPage() {
 
 
   const openCreate = () => {
-    reset({ ivaAlimentacion: 10, ivaBebidas: 21, costeIngresoComida: 21, costeIngresoBebida: 50, descuento: 0, nPersonas: 1, esCatering: false })
+    reset({ ivaAlimentacion: 10, ivaBebidas: 21, costeIngresoComida: 21, costeIngresoBebida: 50, descuento: 0, nPersonas: 1, esCatering: false, estadoEvento: 'activo', estadoPresupuesto: 'borrador' })
     setAlergias('')
     setSelectedBC('')
     setCopa({ bebida: '', costeBebida: 0, aperitivoNombre: '', costeAperitivo: 0 })
@@ -167,6 +167,7 @@ export default function MenusPage() {
       await api.put(`/menus/${modal.id}`, { estadoPresupuesto: estado, notasConfirmacion: notas })
       const r = await api.get(`/menus/${modal.id}`)
       setMenuDetail(r.data.menu)
+      loadMenus(page)
       toast.success(`Presupuesto marcado como ${estado} ✓`)
     } catch { toast.error('Error actualizando estado') }
   }
@@ -198,19 +199,20 @@ export default function MenusPage() {
     setSaving(true)
     try {
       if (modal === 'create') {
-        const r = await api.post('/menus', { ...data, alergias_restricciones: alergias })
+        const r = await api.post('/menus/index.php', { ...data, alergias_restricciones: alergias })
+        const newId = Number(r.data.id)
+        if (!Number.isInteger(newId) || newId <= 0) throw new Error('La API no devolvió el ID del menú')
         toast.success('Menú creado')
-        setModal({ id: r.data.id })
-        await openEdit(r.data.id)
+        await openEdit(newId)
       } else {
         await api.put(`/menus/${modal.id}`, { ...data, alergias_restricciones: alergias })
         toast.success('Menú actualizado')
         const r = await api.get(`/menus/${modal.id}`)
         setMenuDetail(r.data.menu)
       }
-      if (modal === 'create') setSearch(data.name || '')
+      if (modal === 'create') setSearch(data.nombreEvento || '')
       setPage(1); loadMenus(1)
-    } catch { toast.error('Error guardando menú') }
+    } catch (error) { toast.error(error.response?.data?.error || error.message || 'Error guardando menú') }
     finally { setSaving(false) }
   }
 
@@ -304,8 +306,8 @@ export default function MenusPage() {
   }
 
   const deleteMenu = async (id) => {
-    if (!confirm('¿Eliminar este menú?')) return
-    try { await api.delete(`/menus/${id}`); toast.success('Menú eliminado'); loadMenus(); if (modal?.id === id) setModal(null) } catch { toast.error('Error eliminando') }
+    if (!confirm('¿Archivar este menú?')) return
+    try { await api.delete(`/menus/${id}`); toast.success('Menú archivado'); if (confirm('Menú archivado. ¿Eliminarlo definitivamente de la base de datos?')) await api.delete(`/menus/${id}?hard=1`); loadMenus(); if (modal?.id === id) setModal(null) } catch (error) { toast.error(error.response?.data?.error || 'No se pudo completar la eliminación') }
   }
 
   const openPdf = (mode) => {

@@ -2,7 +2,7 @@
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
 $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
-$clientId=(int)($user['clientId']??0);$isSA=$user['role']==='superadmin';
+$clientId=(int)($user['clientId']??$user['client_id']??0);$isSA=$user['role']==='superadmin';
 $userRestId=!empty($user['restaurantId'])?(int)$user['restaurantId']:0;
 
 $op=$isSA?Database::get("SELECT od.*,r.name as restaurant_name,c.name as carta_name FROM operativas_diarias od LEFT JOIN restaurants r ON od.restaurant_id=r.id LEFT JOIN cartas c ON od.carta_id=c.id WHERE od.id=?",[$id]):Database::get("SELECT od.*,r.name as restaurant_name,c.name as carta_name FROM operativas_diarias od LEFT JOIN restaurants r ON od.restaurant_id=r.id LEFT JOIN cartas c ON od.carta_id=c.id WHERE od.id=? AND od.client_id=?",[$id,$clientId]);
@@ -24,8 +24,9 @@ if($method==='PUT'){
     Response::success([],'Operativa actualizada');
 }
 if($method==='DELETE'){
-    Auth::requireAdmin();Auth::blockIfReadOnly();
-    Database::run('DELETE FROM operativas_diarias WHERE id=?',[$id]);
-    Response::success([],'Operativa eliminada');
+    Auth::requireAdmin();Auth::blockIfReadOnly();$hard=(int)getParam('hard',0);
+    if(!$hard){Database::run('UPDATE operativas_diarias SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);Response::success(['archived'=>true],'Operativa archivada');}
+    $archived=Database::get('SELECT id,is_active FROM operativas_diarias WHERE id=? AND client_id=?',[$id,$clientId]);if(!$archived)Response::notFound('Operativa no encontrada');if((int)$archived['is_active']===1)Response::error('Archiva la operativa antes de eliminarla definitivamente',409);
+    Database::run('DELETE FROM operativas_diarias WHERE id=? AND client_id=?',[$id,$clientId]);Response::success(['deleted'=>true],'Operativa eliminada definitivamente');
 }
 Response::error('Metodo no permitido',405);

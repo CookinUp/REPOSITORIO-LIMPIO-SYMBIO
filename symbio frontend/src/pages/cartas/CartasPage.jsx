@@ -133,7 +133,7 @@ export default function CartasPage() {
 
   const load = useCallback((forcePage) => {
     setLoading(true)
-    api.get('/cartas', { params: { search, restaurant_id: filterRest||undefined, page: forcePage ?? page, limit, showInactive: showInactivas ? '1' : '0' } })
+    api.get('/cartas/', { params: { search, restaurant_id: filterRest||undefined, page: forcePage ?? page, limit, showInactive: showInactivas ? '1' : '0' } })
       .then(r => { setCartas(r.data.cartas || []); setTotal(r.data.total || 0) })
       .catch(() => {}).finally(() => setLoading(false))
   }, [search, filterRest, page, showInactivas])
@@ -389,18 +389,35 @@ export default function CartasPage() {
   const onSubmit = async (data) => {
     setSaving(true)
     try {
-      if (modal === 'create') { await api.post('/cartas', data); toast.success('Carta creada') }
-      else { await api.put(`/cartas/${modal.id}`, data); toast.success('Carta actualizada') }
-      if (modal === 'create') setSearch(data.name || '')
-      setPage(1); load(1); setModal(null)
+      if (modal === 'create') {
+        const response = await api.post('/cartas/', data)
+        toast.success('Carta creada')
+        setSearch(data.name || '')
+        setPage(1); load(1); setModal(null)
+      } else {
+        const response = await api.put(`/cartas/${modal.id}`, data)
+        const saved = response.data.carta || (await api.get(`/cartas/${modal.id}`)).data.carta
+        setCartaDetail(saved)
+        setModal(saved)
+        reset({
+          name: saved.name || '', season: saved.season || 'TODO EL AÑO', year: saved.year || '',
+          restaurantId: saved.restaurant_id || '', businessClientId: saved.business_client_id || '', chefEjecutivoId: saved.chef_ejecutivo_id || '', chefId: saved.chef_id || '',
+          objetivoFoodCost: saved.objetivo_food_cost ?? 25, precioMedioComida: saved.precio_medio_comida ?? 0, precioMedioPlato: saved.precio_medio_plato ?? 0,
+          ticketMedioPax: saved.ticket_medio_pax ?? 0, cubiertosPrevistosDia: saved.cubiertos_previstos_dia ?? 0,
+          ratioStaffObjetivo: saved.ratio_staff_objetivo ?? 35, nivelComplejidad: saved.nivel_complejidad ?? 1,
+          notes: saved.notes || '', enVigor: saved.en_vigor !== 0,
+        })
+        toast.success('Carta actualizada')
+        load(1)
+      }
     } catch (err) { toast.error(err.response?.data?.error || 'Error') }
     finally { setSaving(false) }
   }
 
   const deleteCarta = async (id) => {
-    if (!confirm('¿Eliminar esta carta?')) return
-    try { await api.delete(`/cartas/${id}`); toast.success('Carta eliminada'); load() }
-    catch (err) { toast.error(err.response?.data?.error || 'Error') }
+    if (!confirm('¿Archivar esta carta?')) return
+    try { await api.delete(`/cartas/${id}`); toast.success('Carta archivada'); if (confirm('Carta archivada. ¿Eliminarla definitivamente de la base de datos?')) await api.delete(`/cartas/${id}?hard=1`); load() }
+    catch (err) { toast.error(err.response?.data?.error || 'No se pudo completar la eliminación') }
   }
 
   const toggleActivaCarta = async (c) => {

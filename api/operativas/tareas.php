@@ -25,9 +25,41 @@ if($method==='PUT'){
     $tarea=Database::get('SELECT * FROM operativa_tareas WHERE id=? AND operativa_id=?',[$tareaId,$operativaId]);
     if(!$tarea)Response::notFound('Tarea no encontrada');
     $body=getBody();
-    Database::run("UPDATE operativa_tareas SET nombre=?,descripcion=?,conservacion=?,cantidad=?,unidad=?,turno=?,responsable_id=?,responsable_nombre=?,estado=?,hora_inicio=?,hora_fin=?,caducidad=?,envasado_vacio=?,abatido=?,congelado=?,temperatura_objetivo=?,temperatura_real=?,es_critico=?,medida_correctora=?,notas=?,updated_at=NOW() WHERE id=?",
-        [sanitize($body['nombre']??$tarea['nombre']),sanitize($body['descripcion']??$tarea['descripcion']??''),sanitize($body['conservacion']??$tarea['conservacion']??''),isset($body['cantidad'])?(float)$body['cantidad']:$tarea['cantidad'],sanitize($body['unidad']??$tarea['unidad']??''),sanitize($body['turno']??$tarea['turno']),!empty($body['responsableId'])?(int)$body['responsableId']:$tarea['responsable_id'],sanitize($body['responsableNombre']??$tarea['responsable_nombre']??''),sanitize($body['estado']??$tarea['estado']),!empty($body['horaInicio'])?$body['horaInicio']:$tarea['hora_inicio'],!empty($body['horaFin'])?$body['horaFin']:$tarea['hora_fin'],!empty($body['caducidad'])?$body['caducidad']:$tarea['caducidad'],isset($body['envasadoVacio'])?(int)$body['envasadoVacio']:(int)$tarea['envasado_vacio'],isset($body['abatido'])?(int)$body['abatido']:(int)$tarea['abatido'],isset($body['congelado'])?(int)$body['congelado']:(int)$tarea['congelado'],sanitize($body['temperaturaObjetivo']??$tarea['temperatura_objetivo']??''),isset($body['temperaturaReal'])?(float)$body['temperaturaReal']:$tarea['temperatura_real'],isset($body['esCritico'])?(int)$body['esCritico']:(int)$tarea['es_critico'],sanitize($body['medidaCorrectora']??$tarea['medida_correctora']??''),sanitize($body['notas']??$tarea['notas']??''),$tareaId]);
-    Response::success([],'Tarea actualizada');
+    $nuevoEstado=sanitize($body['estado']??$tarea['estado']);
+    if(!in_array($nuevoEstado,['pendiente','en_proceso','completado'],true))Response::error('Estado de tarea no válido',400);
+    Database::beginTransaction();
+    try{
+        Database::run("UPDATE operativa_tareas SET nombre=?,descripcion=?,conservacion=?,cantidad=?,unidad=?,turno=?,responsable_id=?,responsable_nombre=?,estado=?,hora_inicio=?,hora_fin=?,caducidad=?,envasado_vacio=?,abatido=?,congelado=?,temperatura_objetivo=?,temperatura_real=?,es_critico=?,medida_correctora=?,notas=?,updated_at=NOW() WHERE id=?",
+            [sanitize($body['nombre']??$tarea['nombre']),sanitize($body['descripcion']??$tarea['descripcion']??''),sanitize($body['conservacion']??$tarea['conservacion']??''),isset($body['cantidad'])?(float)$body['cantidad']:$tarea['cantidad'],sanitize($body['unidad']??$tarea['unidad']??''),sanitize($body['turno']??$tarea['turno']),!empty($body['responsableId'])?(int)$body['responsableId']:$tarea['responsable_id'],sanitize($body['responsableNombre']??$tarea['responsable_nombre']??''),$nuevoEstado,!empty($body['horaInicio'])?$body['horaInicio']:$tarea['hora_inicio'],!empty($body['horaFin'])?$body['horaFin']:$tarea['hora_fin'],!empty($body['caducidad'])?$body['caducidad']:$tarea['caducidad'],isset($body['envasadoVacio'])?(int)$body['envasadoVacio']:(int)$tarea['envasado_vacio'],isset($body['abatido'])?(int)$body['abatido']:(int)$tarea['abatido'],isset($body['congelado'])?(int)$body['congelado']:(int)$tarea['congelado'],sanitize($body['temperaturaObjetivo']??$tarea['temperatura_objetivo']??''),isset($body['temperaturaReal'])?(float)$body['temperaturaReal']:$tarea['temperatura_real'],isset($body['esCritico'])?(int)$body['esCritico']:(int)$tarea['es_critico'],sanitize($body['medidaCorrectora']??$tarea['medida_correctora']??''),sanitize($body['notas']??$tarea['notas']??''),$tareaId]);
+        $stockAdded=false;$stockQuantity=0.0;$stockUnit='';
+        $becameCompleted=$nuevoEstado==='completado'&&($tarea['estado']??'')!=='completado';
+        if($becameCompleted&&($tarea['tipo']??'')==='produccion'&&!empty($tarea['base_recipe_id'])&&(float)($tarea['cantidad']??0)>0){
+            $alreadyMoved=Database::get("SELECT id FROM semielaborados_movimientos WHERE tarea_id=? AND tipo='entrada' LIMIT 1",[$tareaId]);
+            if(!$alreadyMoved){
+                $recipe=Database::get('SELECT id,name,net_unit FROM base_recipes WHERE id=? AND client_id=? AND is_active=1',[(int)$tarea['base_recipe_id'],$clientId]);
+                if(!$recipe)throw new RuntimeException('Receta base no encontrada para añadir al stock');
+                $cantidad=(float)$tarea['cantidad'];$unidad=sanitize($tarea['unidad']??$recipe['net_unit']??'kg');
+                $conservacion=mb_strtolower((string)($tarea['conservacion']??''),'UTF-8');
+                $ubicacion=!empty($tarea['congelado'])||str_contains($conservacion,'congel')?'congelador':'camara';
+                $fecha=date('Y-m-d');$caducidad=!empty($tarea['caducidad'])?$tarea['caducidad']:null;
+                $prefix=strtoupper(substr(preg_replace('/[^A-Za-z]/','',$op['restaurant_id']??'OP'),0,2));if($prefix==='')$prefix='OP';
+                $lote=$prefix.'-'.date('Ymd').'-'.str_pad((string)$tareaId,4,'0',STR_PAD_LEFT);
+                $stock=Database::get('SELECT * FROM semielaborados_stock WHERE base_recipe_id=? AND restaurant_id=? AND ubicacion=? AND is_active=1 FOR UPDATE',[(int)$recipe['id'],(int)$op['restaurant_id'],$ubicacion]);
+                if($stock){
+                    $anterior=(float)$stock['cantidad_disponible'];$posterior=$anterior+$cantidad;$stockId=(int)$stock['id'];
+                    Database::run('UPDATE semielaborados_stock SET cantidad_disponible=?,fecha_produccion=?,fecha_caducidad=?,lote=?,notas=?,updated_at=NOW() WHERE id=?',[$posterior,$fecha,$caducidad,$lote,sanitize($tarea['conservacion']??''),$stockId]);
+                }else{
+                    $anterior=0.0;$posterior=$cantidad;
+                    Database::run("INSERT INTO semielaborados_stock (client_id,restaurant_id,base_recipe_id,nombre,unidad,cantidad_disponible,cantidad_minima,ubicacion,fecha_produccion,fecha_caducidad,lote,notas,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",[$clientId,(int)$op['restaurant_id'],(int)$recipe['id'],sanitize($recipe['name']),$unidad,$cantidad,0,$ubicacion,$fecha,$caducidad,$lote,sanitize($tarea['conservacion']??''),$user['email']??'']);
+                    $stockId=(int)Database::lastInsertId();
+                }
+                Database::run("INSERT INTO semielaborados_movimientos (stock_id,operativa_id,tarea_id,tipo,cantidad,cantidad_anterior,cantidad_posterior,motivo,fecha,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",[$stockId,$operativaId,$tareaId,'entrada',$cantidad,$anterior,$posterior,'Producción completada: '.sanitize($recipe['name']),$fecha,$user['email']??'']);
+                $stockAdded=true;$stockQuantity=$cantidad;$stockUnit=$unidad;
+            }
+        }
+        Database::commit();
+        Response::success(['stock_added'=>$stockAdded,'stock_quantity'=>$stockQuantity,'stock_unit'=>$stockUnit],'Tarea actualizada');
+    }catch(Throwable $e){Database::rollback();error_log('[OPERATIVA_TAREA] '.$e->getMessage());Response::error('No se pudo actualizar la tarea',500);}
 }
 if($method==='DELETE'){
     Auth::blockIfReadOnly();

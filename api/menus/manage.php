@@ -38,7 +38,7 @@ if($method==='PUT'){
     $menu=$isSA?Database::get('SELECT * FROM menus_eventos WHERE id=? AND is_active=1',[$id]):Database::get('SELECT * FROM menus_eventos WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
     if(!$menu)Response::notFound('Menú no encontrado');
     $body=getBody();
-    Database::run("UPDATE menus_eventos SET restaurant_id=?,business_client_id=?,nombre_evento=?,fecha_evento=?,n_personas=?,lugar_evento=?,es_catering=?,coste_ingreso_comida=?,coste_ingreso_bebida=?,asignacion_bebidas=?,iva_alimentacion=?,iva_bebidas=?,descuento=?,pvp_recomendado=?,datos_adicionales=?,alergias_restricciones=?,cliente_nombre=?,cliente_cif=?,cliente_telefono=?,cliente_email=?,cliente_direccion=?,estado=?,estado_presupuesto=?,updated_at=NOW() WHERE id=?",
+    Database::run("UPDATE menus_eventos SET restaurant_id=?,business_client_id=?,nombre_evento=?,fecha_evento=?,n_personas=?,lugar_evento=?,es_catering=?,coste_ingreso_comida=?,coste_ingreso_bebida=?,asignacion_bebidas=?,iva_alimentacion=?,iva_bebidas=?,descuento=?,pvp_recomendado=?,datos_adicionales=?,alergias_restricciones=?,cliente_nombre=?,cliente_cif=?,cliente_telefono=?,cliente_email=?,cliente_direccion=?,estado_evento=?,estado_presupuesto=?,updated_at=NOW() WHERE id=?",
         [!empty($body['restaurantId'])?(int)$body['restaurantId']:$menu['restaurant_id'],
          !empty($body['businessClientId'])?(int)$body['businessClientId']:$menu['business_client_id'],
          sanitize($body['nombreEvento']??$menu['nombre_evento']),
@@ -60,7 +60,7 @@ if($method==='PUT'){
          sanitize($body['clienteTelefono']??$menu['cliente_telefono']??''),
          sanitize($body['clienteEmail']??$menu['cliente_email']??''),
          sanitize($body['clienteDireccion']??$menu['cliente_direccion']??''),
-         in_array($body['estado']??'',['activo','finalizado','cancelado'])?$body['estado']:($menu['estado']??'activo'),
+         in_array($body['estadoEvento']??'',['activo','finalizado','cancelado'],true)?$body['estadoEvento']:($menu['estado_evento']??'activo'),
          in_array($body['estadoPresupuesto']??'',['borrador','enviado','aceptado','rechazado'])?$body['estadoPresupuesto']:($menu['estado_presupuesto']??'borrador'),
          $id]);
     // Calcular y guardar pvp_recomendado
@@ -86,11 +86,10 @@ if($method==='PUT'){
     Response::success([],'Menú actualizado correctamente');
 }
 if($method==='DELETE'){
-    Auth::requireAdmin();Auth::blockIfReadOnly();
-    $menu=$isSA?Database::get('SELECT * FROM menus_eventos WHERE id=? AND is_active=1',[$id]):Database::get('SELECT * FROM menus_eventos WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
-    if(!$menu)Response::notFound('Menú no encontrado');
-    // Borrado físico para optimizar BD
-    Database::run('DELETE FROM menus_eventos WHERE id=?',[$id]);
-    Response::success([],'Menú eliminado correctamente');
+    Auth::requireAdmin();Auth::blockIfReadOnly();$hard=(int)getParam('hard',0);
+    $menu=$isSA?Database::get('SELECT * FROM menus_eventos WHERE id=?',[$id]):Database::get('SELECT * FROM menus_eventos WHERE id=? AND client_id=?',[$id,$clientId]);if(!$menu)Response::notFound('Menú no encontrado');
+    if(!$hard){Database::run('UPDATE menus_eventos SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);Response::success(['archived'=>true],'Menú archivado');}
+    if((int)$menu['is_active']===1)Response::error('Archiva el menú antes de eliminarlo definitivamente',409);
+    try{Database::run('DELETE FROM menus_eventos WHERE id=?',[$id]);}catch(Throwable $e){Response::error('No se puede eliminar definitivamente por relaciones existentes',409);}Response::success(['deleted'=>true],'Menú eliminado definitivamente');
 }
 Response::error('Metodo no permitido',405);

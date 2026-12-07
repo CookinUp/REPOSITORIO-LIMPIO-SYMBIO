@@ -96,7 +96,7 @@ export default function BaseRecipesPage() {
 
   const load = useCallback((forcePage) => {
     setLoading(true)
-    api.get('/base-recipes', { params: { search, page: forcePage ?? page, limit } })
+    api.get('/base-recipes/', { params: { search, page: forcePage ?? page, limit } })
       .then(r => { setRecipes(r.data.recipes || []); setTotal(r.data.total || 0) })
       .catch(() => {}).finally(() => setLoading(false))
   }, [search, page])
@@ -278,7 +278,7 @@ export default function BaseRecipesPage() {
         }))
       }
       if (modal === 'create') { 
-        await api.post('/base-recipes', payload)
+        await api.post('/base-recipes/', payload)
         toast.success('Receta creada')
         setModal(null)
       } else { 
@@ -291,9 +291,9 @@ export default function BaseRecipesPage() {
   }
 
   const deleteRecipe = async (id) => {
-    if (!confirm('¿Eliminar esta receta?')) return
-    try { await api.delete(`/base-recipes/${id}`); toast.success('Receta eliminada'); load() }
-    catch (err) { toast.error(err.response?.data?.error || 'Error') }
+    if (!confirm('¿Archivar esta receta base?')) return
+    try { await api.delete(`/base-recipes/${id}`); toast.success('Receta archivada'); if (confirm('Receta archivada. ¿Eliminarla definitivamente de la base de datos?')) await api.delete(`/base-recipes/${id}?hard=1`); load() }
+    catch (err) { toast.error(err.response?.data?.error || 'No se pudo completar la eliminación') }
   }
 
   const calculate = async () => {

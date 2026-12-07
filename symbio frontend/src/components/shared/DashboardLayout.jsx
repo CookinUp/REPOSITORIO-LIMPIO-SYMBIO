@@ -369,6 +369,12 @@ export default function DashboardLayout() {
           </div>
         </header>
 
+        {window.location.hostname === 'dev.symbio.cookinup.es' && (
+          <div className="bg-orange-500 text-white text-center text-xs sm:text-sm font-bold tracking-wide py-2 px-3 shadow-sm flex-shrink-0">
+            ENTORNO DE DESARROLLO
+          </div>
+        )}
+
         {/* Contenido */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6 pb-20 sm:pb-4">
           <Outlet />

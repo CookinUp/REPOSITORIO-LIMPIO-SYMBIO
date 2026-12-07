@@ -3,7 +3,7 @@ require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];
 $user=Auth::authenticate();Auth::requireActiveLicense($user);
 $clientId=(int)($user['clientId']??0);
-$isAdmin=in_array($user['role'],['admin','superadmin']);
+$isAdmin=in_array($user['role'],['admin','management','chef_ejecutivo','superadmin']);
 $isChef=$user['role']==='chef';
 $userRestaurantId=(int)($user['restaurantId']??0);
 

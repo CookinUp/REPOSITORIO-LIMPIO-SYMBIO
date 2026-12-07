@@ -2,7 +2,7 @@
 require_once __DIR__.'/../config/bootstrap.php';
 if($_SERVER['REQUEST_METHOD']!=='POST')Response::error('Solo POST',405);
 $user=Auth::authenticate();
-if(!in_array($user['role'],['admin','superadmin']))Response::forbidden('Solo admin');
+if(!in_array($user['role'],['admin','management','chef_ejecutivo','superadmin']))Response::forbidden('Solo admin');
 $clientId=(int)($user['clientId']??0);
 
 $recipes=Database::all('SELECT id FROM base_recipes WHERE client_id=? AND is_active=1 ORDER BY id',[$clientId]);

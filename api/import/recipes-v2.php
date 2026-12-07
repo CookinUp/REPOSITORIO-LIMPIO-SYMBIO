@@ -1,6 +1,6 @@
 <?php
 // Capturar TODO
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 error_reporting(E_ALL);
 ob_start();
 
@@ -18,7 +18,8 @@ register_shutdown_function(function(){
         ob_end_clean();
         http_response_code(500);
         header('Content-Type: application/json');
-        echo json_encode(['error' => $err['message'], 'file' => basename($err['file']), 'line' => $err['line']]);
+        error_log('[RECIPES-V2] '.$err['message']);
+        echo json_encode(['error'=>'Error interno al procesar la receta']);
     }
 });
 
@@ -29,7 +30,7 @@ $clientId = (int)($user['clientId'] ?? 0);
 $method = $_SERVER['REQUEST_METHOD'];
 
 // ── CONSTANTES ──────────────────────────────────────────────────────────────
-if (!defined('GOOGLE_VISION_KEY')) define('GOOGLE_VISION_KEY', 'AIzaSyBm4RpFc5LASYDSVtEEw-G-Oyn4E6AgnO8');
+if (!defined('GOOGLE_VISION_KEY')) define('GOOGLE_VISION_KEY', getenv('GOOGLE_VISION_KEY') ?: '');
 if (!defined('MAX_IMPORT_SIZE')) define('MAX_IMPORT_SIZE', 10 * 1024 * 1024); // 10MB
 
 // ── HELPERS ─────────────────────────────────────────────────────────────────
@@ -52,7 +53,7 @@ function normalizeUnit(string $unit, float &$qty): string {
 function parseIngredientLine(string $line): ?array {
     // Detectar si la línea empieza con * (formato chef en mayúsculas)
     $hasBullet = preg_match('/^[\x{2022}\*\-\x{2013}\x{00b7}]+/u', trim($line));
-    
+
     // Limpiar bullets y asteriscos al inicio
     $clean = preg_replace('/^[\x{2022}\*\-\x{2013}\x{00b7}\t\s]+/u', '', $line);
     $clean = trim($clean);
@@ -110,8 +111,8 @@ function splitIntoRecipes(string $text): array {
         // 4. Tiene longitud razonable (>5 chars, <150 chars)
         // Verbos de elaboración en imperativo que NO son títulos de receta
         $elaborationVerbs = '/^(SALPIMENTAR|CORTAR|POCHAR|MEZCLAR|AÑADIR|HERVIR|COCER|FREIR|ENVASAR|COCINAR|TRITURAR|COLAR|ENFRIAR|TEMPLAR|CALENTAR|ATEMPERAR|REALIZAR|SACAMOS|CLAVAMOS|CUBRIMOS|MEZCLAMOS|TEMPLAMOS|REALIZAMOS|NOTA:|COLOCAMOS|REMATAMOS|CALENTAMOS|POCHAMOS|PICAMOS|CORTAMOS|INTRODUCIMOS|LLEVAMOS|MONTAMOS|TOSTAMOS|MACHACAMOS|TRITURAMOS|SALPIMENTAMOS|ENVOLVEMOS|ASAMOS|HERVIMOS|COLAMOS|PONEMOS|DEJAMOS|RESERVAMOS|SERVIMOS|EMPLATAMOS|UNTAR|ESPOLVOREAR|TAMIZAR|BATIR|LAMINAR|ESCURRIR|RENOVAR|PELAR|RACIONAMOS|REENVASAMOS|ENVASAMOS|MARCAMOS|LAMINAMOS|ESCURRIMOS|AHUMAMOS|CLAVAMOS|CUBRIMOS|MEZCLAMOS|REALIZAMOS|CALENTAMOS|REMATAMOS|COLOCAMOS|POCHAMOS|PICAMOS|CORTAMOS|TEMPLAMOS|ATEMPERAR)/iu';
-        
-        $isAllCaps = strlen($trimmed) > 5 
+
+        $isAllCaps = strlen($trimmed) > 5
             && strlen($trimmed) < 150
             && mb_strtoupper($trimmed, 'UTF-8') === $trimmed
             && !preg_match('/^[\d\*\-\x{2022}\(]/u', $trimmed)  // No empieza con paréntesis
@@ -213,7 +214,7 @@ function parseRecipeBlock(string $title, array $lines): array {
 
 function callVisionOCR_PDF(string $pdfBase64): string {
     if (!defined('GOOGLE_VISION_KEY') || empty(GOOGLE_VISION_KEY)) return '';
-    
+
     // Estrategia 1: files:annotate (primeras 5 páginas, más rápido)
     $url = 'https://vision.googleapis.com/v1/files:annotate?key=' . GOOGLE_VISION_KEY;
     $body = json_encode([
@@ -233,7 +234,7 @@ function callVisionOCR_PDF(string $pdfBase64): string {
     $res = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    
+
     $text = '';
     if ($httpCode === 200) {
         $data = json_decode($res, true);
@@ -241,7 +242,7 @@ function callVisionOCR_PDF(string $pdfBase64): string {
             $text .= ($pageResp['fullTextAnnotation']['text'] ?? '') . "\n";
         }
     }
-    
+
     // Si hay texto suficiente, intentar páginas 6-9 también
     if (strlen(trim($text)) > 100) {
         $body2 = json_encode([
@@ -269,7 +270,7 @@ function callVisionOCR_PDF(string $pdfBase64): string {
             }
         }
     }
-    
+
     return trim($text);
 }
 
@@ -277,37 +278,37 @@ function callVisionOCR_PDF(string $pdfBase64): string {
 function parseOCRMultiRecipe(string $text): array {
     $lines = explode("\n", $text);
     $n = count($lines);
-    
+
     // Buscar separadores clave en el texto completo
     $escandalloPos = -1;
     $subrecetasPos = -1;
-    
+
     for ($i = 0; $i < $n; $i++) {
         $t = trim($lines[$i]);
         if ($escandalloPos < 0 && preg_match('/^ESCANDALLO$/iu', $t)) $escandalloPos = $i;
         if ($subrecetasPos < 0 && preg_match('/^FICHAS\s+DE\s+SUBRECETAS/iu', $t)) $subrecetasPos = $i;
     }
-    
+
     // Si hay subrecetas (formato Symbio PDF con FICHAS DE SUBRECETAS BASE)
     if ($subrecetasPos > 0) {
         $recipes = [];
-        
+
         // Ficha principal: desde inicio hasta ESCANDALLO (o hasta FICHAS si no hay ESCANDALLO)
         $mainEnd = $escandalloPos > 0 ? $escandalloPos : $subrecetasPos;
         $mainText = implode("\n", array_slice($lines, 0, $mainEnd));
         $mainRecipe = parseOCRText($mainText);
         if (!empty($mainRecipe['name'])) $recipes[] = $mainRecipe;
-        
+
         // Subrecetas: desde después de FICHAS DE SUBRECETAS BASE
         $subLines = array_slice($lines, $subrecetasPos + 1);
         $subBlocks = [];
         $currentBlock = [];
         $currentTitle = '';
-        
+
         foreach ($subLines as $line) {
             $t = trim($line);
             if (empty($t)) continue;
-            
+
             // Nuevo bloque de subreceta: línea en MAYÚSCULAS que no es sección
             if (mb_strtoupper($t,'UTF-8') === $t && strlen($t) > 5
                 && !preg_match('/^(INGREDIENTES?|ELABORACI[OÓ]N|COMPOSICI[OÓ]N|ESCANDALLO|AL[EÉ]RGENOS|PASO\s+\d|MISE\s+EN\s+PLACE)/iu', $t)
@@ -326,7 +327,7 @@ function parseOCRMultiRecipe(string $text): array {
         if (!empty($currentBlock) && !empty($currentTitle)) {
             $subBlocks[] = ['title'=>$currentTitle, 'lines'=>$currentBlock];
         }
-        
+
         foreach ($subBlocks as $block) {
             $blockText = implode("\n", $block['lines']);
             if (preg_match('/(INGREDIENTES?|COMPOSICI[OÓ]N)/iu', $blockText)
@@ -337,17 +338,17 @@ function parseOCRMultiRecipe(string $text): array {
                 if (!empty($r['name'])) $recipes[] = $r;
             }
         }
-        
+
         return empty($recipes) ? [parseOCRText($mainText)] : $recipes;
     }
-    
+
     // Sin subrecetas: usar parseOCRText normal
     // Si hay ESCANDALLO, cortar antes
     if ($escandalloPos > 0) {
         $mainText = implode("\n", array_slice($lines, 0, $escandalloPos));
         return [parseOCRText($mainText)];
     }
-    
+
     // Estrategia genérica: múltiples bloques INGREDIENTES
     $ingPositions = [];
     for ($i = 0; $i < $n; $i++) {
@@ -355,7 +356,7 @@ function parseOCRMultiRecipe(string $text): array {
         if (preg_match('/^(INGREDIENTES?\s*(\(KG\.?\))?|COMPOSICI[OÓ]N)$/iu', $t)) $ingPositions[] = $i;
     }
     if (count($ingPositions) <= 1) return [parseOCRText($text)];
-    
+
     $recipes = [];
     for ($b = 0; $b < count($ingPositions); $b++) {
         $ingPos = $ingPositions[$b];
@@ -572,8 +573,8 @@ function callVisionOCR(string $base64Image): string {
     if (isset($data['responses'][0]['error'])) {
         return "VISION_RESPONSE_ERROR: " . json_encode($data['responses'][0]['error']);
     }
-    return $data['responses'][0]['fullTextAnnotation']['text'] 
-        ?? $data['responses'][0]['textAnnotations'][0]['description'] 
+    return $data['responses'][0]['fullTextAnnotation']['text']
+        ?? $data['responses'][0]['textAnnotations'][0]['description']
         ?? '';
 }
 
@@ -733,7 +734,7 @@ function extractTextFromFile(string $tmpPath, string $mime, string $ext): string
         $base64 = base64_encode(file_get_contents($tmpPath));
         return callVisionOCR($base64);
     }
-    
+
     // PDF — usar files:annotate de Vision API que soporta PDFs directamente
     if ($ext === 'pdf') {
         // Primero intentar pdftotext si está disponible (más rápido)
@@ -746,7 +747,7 @@ function extractTextFromFile(string $tmpPath, string $mime, string $ext): string
         $pdfBase64 = base64_encode(file_get_contents($tmpPath));
         return callVisionOCR_PDF($pdfBase64);
     }
-    
+
     return '';
 }
 
@@ -884,9 +885,9 @@ function matchProducts(array $ingredients, int $clientId): array {
         $searchName = $ing['name'];
         // Extraer palabras significativas (>3 chars, no artículos)
         $stopWords = ['de', 'del', 'la', 'el', 'los', 'las', 'con', 'sin', 'para', 'por', 'una', 'uno'];
-        $words = array_filter(explode(' ', mb_strtolower($searchName, 'UTF-8')), 
+        $words = array_filter(explode(' ', mb_strtolower($searchName, 'UTF-8')),
             fn($w) => strlen($w) > 3 && !in_array($w, $stopWords));
-        
+
         $product = null;
         // Buscar por nombre completo primero
         $product = Database::get(
@@ -928,29 +929,7 @@ function matchProducts(array $ingredients, int $clientId): array {
 
 
 // ── ENDPOINT PRINCIPAL ───────────────────────────────────────────────────────
-if ($method === 'GET') {
-    $action = $_GET['action'] ?? '';
-    if ($action === 'test-vision') {
-        $key = defined('GOOGLE_VISION_KEY') ? GOOGLE_VISION_KEY : 'NO_KEY';
-        $url = 'https://vision.googleapis.com/v1/images:annotate?key=' . $key;
-        $pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-        $body = json_encode(['requests' => [['image' => ['content' => $pixel], 'features' => [['type' => 'LABEL_DETECTION', 'maxResults' => 1]]]]]);
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_TIMEOUT => 10, CURLOPT_SSL_VERIFYPEER => false]);
-        $res = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr = curl_error($ch);
-        curl_close($ch);
-        Response::success([
-            'key_length' => strlen($key),
-            'key_preview' => substr($key, 0, 10) . '...',
-            'http_code' => $httpCode,
-            'curl_error' => $curlErr,
-            'response_preview' => substr($res, 0, 300)
-        ], 'Vision API test');
-    }
-    Response::error('Método no permitido', 405);
-}
+if ($method === 'GET') { Response::error('Método no permitido',405); }
 
 if ($method === 'POST') {
     $action = $_GET['action'] ?? 'parse';
@@ -1005,7 +984,7 @@ if ($method === 'POST') {
         if ($type === 'base') {
             // Guardar como Receta Base
             // Generar ingredients_text con los nombres de ingredientes
-            $ingredientsText = implode("\n", array_map(fn($i) => 
+            $ingredientsText = implode("\n", array_map(fn($i) =>
                 ($i['quantity'] > 0 ? number_format($i['quantity'], 3) . ' ' . $i['unit'] . ' ' : '') . $i['name'],
                 $recipe['ingredients'] ?? []
             ));
@@ -1030,7 +1009,7 @@ if ($method === 'POST') {
         } else {
             // Guardar como Ficha Técnica
             // Generar ingredients_text con los nombres de ingredientes
-            $ingredientsTextFicha = implode("\n", array_map(fn($i) => 
+            $ingredientsTextFicha = implode("\n", array_map(fn($i) =>
                 ($i['quantity'] > 0 ? number_format($i['quantity'], 3) . ' ' . $i['unit'] . ' ' : '') . $i['name'],
                 $recipe['ingredients'] ?? []
             ));
@@ -1040,10 +1019,10 @@ if ($method === 'POST') {
                 [$clientId, sanitize($recipe['name']), sanitize($recipe['elaboration'] ?? ''), (int)($recipe['portions'] ?? 1), $ingredientsTextFicha, $user['email'] ?? 'import']
             );
             $fichaId = (int)Database::lastInsertId();
-            
+
             // Actualizar composition si viene en el body
             if (!empty($recipe['ingredients_text'])) {
-                Database::run("UPDATE fichas_tecnicas SET composition=? WHERE id=?", 
+                Database::run("UPDATE fichas_tecnicas SET composition=? WHERE id=?",
                     [sanitize($recipe['ingredients_text']), $fichaId]);
             }
 

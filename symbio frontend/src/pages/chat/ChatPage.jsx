@@ -218,7 +218,7 @@ export default function ChatPage() {
   const canalActivoRef = useRef(null)
   const isPageVisible = useRef(true)
 
-  const isAdmin = ['admin','superadmin'].includes(user?.role)
+  const isAdmin = ['admin','management','chef_ejecutivo','superadmin'].includes(user?.role)
   const userId = user?.id
 
   // Page Visibility API

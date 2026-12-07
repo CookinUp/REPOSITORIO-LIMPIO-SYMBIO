@@ -170,12 +170,14 @@ if($method==='PUT'){
 }
 
 if($method==='DELETE'){
-    Auth::requireAdmin();Auth::blockIfReadOnly();
+    Auth::requireAdmin();Auth::blockIfReadOnly();$hard=(int)getParam('hard',0);
     if(($user['role']??'')==='staff')Response::forbidden('El rol staff no puede eliminar fichas técnicas');
-    $recipe=$isSA?Database::get('SELECT * FROM fichas_tecnicas WHERE id=? AND is_active=1',[$id]):Database::get('SELECT * FROM fichas_tecnicas WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
+    $recipe=$isSA?Database::get('SELECT * FROM fichas_tecnicas WHERE id=?',[$id]):Database::get('SELECT * FROM fichas_tecnicas WHERE id=? AND client_id=?',[$id,$clientId]);
     if(!$recipe)Response::notFound('Ficha no encontrada');
-    // Borrado físico para optimizar BD
-    Database::run('DELETE FROM fichas_tecnicas WHERE id=?',[$id]);
-    Response::success([],'Ficha eliminada correctamente');
+    if(!$hard){Database::run('UPDATE fichas_tecnicas SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);Response::success(['archived'=>true],'Ficha archivada');}
+    if((int)$recipe['is_active']===1)Response::error('Archiva la ficha antes de eliminarla definitivamente',409);
+    $deps=(int)(Database::get('SELECT (SELECT COUNT(*) FROM carta_fichas WHERE ficha_id=?)+(SELECT COUNT(*) FROM menu_composicion WHERE ficha_id=?)+(SELECT COUNT(*) FROM operativa_tareas WHERE ficha_id=?) AS cnt',[$id,$id,$id])['cnt']??0);
+    if($deps>0)Response::error("No se puede eliminar definitivamente: tiene $deps relaciones",409);
+    try{Database::run('DELETE FROM fichas_tecnicas WHERE id=?',[$id]);}catch(Throwable $e){Response::error('No se puede eliminar definitivamente por relaciones existentes',409);}Response::success(['deleted'=>true],'Ficha eliminada definitivamente');
 }
 Response::error('Metodo no permitido',405);

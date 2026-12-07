@@ -29,8 +29,8 @@ export default function RegisterPage() {
         return
       }
       setMathError(false)
-      await api.post('/auth/register', { firstName: data.firstName, lastName: data.lastName, email: data.email, password: data.password, companyName: data.companyName, phone: data.phone })
-      setRegistered({ email: data.email, name: data.firstName })
+      const response = await api.post('/auth/register', { firstName: data.firstName, lastName: data.lastName, email: data.email, password: data.password, companyName: data.companyName, phone: data.phone })
+      setRegistered({ email: data.email, name: data.firstName, emailSent: response.data.emailSent !== false, message: response.data.message })
     } catch (err) { toast.error(err.response?.data?.error || 'Error al crear la cuenta') }
     finally { setLoading(false) }
   }
@@ -52,9 +52,9 @@ export default function RegisterPage() {
               <Mail size={22} className="text-amber-600 mt-0.5 flex-shrink-0" />
               <div>
                 <p className="font-bold text-amber-800 mb-1">⚠️ Verifica tu email antes de continuar</p>
-                <p className="text-amber-700 text-sm">Hemos enviado un email de verificación a:</p>
+                <p className="text-amber-700 text-sm">{registered.emailSent ? 'Hemos enviado un email de verificación a:' : 'No se pudo enviar automáticamente el email a:'}</p>
                 <p className="font-semibold text-amber-900 text-sm mt-1">{registered.email}</p>
-                <p className="text-amber-700 text-sm mt-2">Debes hacer clic en el enlace del email para activar tu cuenta y comenzar tu <strong>demo gratuita de 5 días</strong>.</p>
+                <p className="text-amber-700 text-sm mt-2">{registered.emailSent ? <>Debes hacer clic en el enlace del email para activar tu cuenta y comenzar tu <strong>demo gratuita de 5 días</strong>.</> : <>Tu cuenta está creada. Ve al inicio de sesión y utiliza <strong>Reenviar email de verificación</strong>.</>}</p>
               </div>
             </div>
           </div>

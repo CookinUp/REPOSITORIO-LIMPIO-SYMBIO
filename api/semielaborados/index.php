@@ -14,7 +14,7 @@ if($method==='GET'){
         $restaurantId=$userRestId; // no pueden ver otros restaurantes
     }
     // Admin puede ver sin restaurantId (ve todos), chef/staff requieren su restaurante
-    if(!$restaurantId&&!$isSA&&!in_array($userRole,['admin']))Response::error('Restaurante requerido',400);
+    if(!$restaurantId&&!$isSA&&!in_array($userRole,['admin','management','chef_ejecutivo']))Response::error('Restaurante requerido',400);
     $where=$isSA?'WHERE ss.is_active=1':'WHERE ss.client_id=? AND ss.is_active=1';
     $params=$isSA?[]:[$clientId];
     if($restaurantId){$where.=' AND ss.restaurant_id=?';$params[]=$restaurantId;}

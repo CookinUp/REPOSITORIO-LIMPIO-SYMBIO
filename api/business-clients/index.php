@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
-$clientId=(int)$user['clientId'];
+$clientId=(int)($user['clientId']??$user['client_id']??0);
 
 if($method==='GET'){
     $search=getParam('search','');$page=max(1,(int)getParam('page',1));$limit=min(100,max(1,(int)getParam('limit',20)));$offset=($page-1)*$limit;
@@ -15,7 +15,9 @@ if($method==='GET'){
 if($method==='POST'){
     Auth::requireAdmin();Auth::blockIfReadOnly();
     $body=getBody();$name=sanitize($body['name']??'');if(!$name)Response::error('El nombre del cliente es requerido',400);
-    Database::run("INSERT INTO business_clients (client_id,nif,name,address,postal_code,city,province,country,phone,email,website,contact_name,contact_role,contact_phone,contact_email,payment_method,applies_vat,vat_rate,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$clientId,sanitize($body['nif']??''),$name,sanitize($body['address']??''),sanitize($body['postalCode']??''),sanitize($body['city']??''),sanitize($body['province']??''),sanitize($body['country']??'España'),sanitize($body['phone']??''),sanitize($body['email']??''),sanitize($body['website']??''),sanitize($body['contactName']??''),sanitize($body['contactRole']??''),sanitize($body['contactPhone']??''),sanitize($body['contactEmail']??''),sanitize($body['paymentMethod']??''),isset($body['appliesVat'])?(int)$body['appliesVat']:0,!empty($body['vatRate'])?(float)$body['vatRate']:0,sanitize($body['notes']??''),$user['email']]);
+    $nif=sanitize($body['nif']??'');
+    if($nif&&Database::get('SELECT id FROM business_clients WHERE client_id=? AND nif=? AND is_active=1',[$clientId,$nif]))Response::error('Ya existe un cliente con ese NIF/CIF',409);
+    Database::run("INSERT INTO business_clients (client_id,nif,name,address,postal_code,city,province,country,phone,email,website,contact_name,contact_role,contact_phone,contact_email,payment_method,applies_vat,vat_rate,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$clientId,$nif,$name,sanitize($body['address']??''),sanitize($body['postalCode']??''),sanitize($body['city']??''),sanitize($body['province']??''),sanitize($body['country']??'España'),sanitize($body['phone']??''),sanitize($body['email']??''),sanitize($body['website']??''),sanitize($body['contactName']??''),sanitize($body['contactRole']??''),sanitize($body['contactPhone']??''),sanitize($body['contactEmail']??''),sanitize($body['paymentMethod']??''),isset($body['appliesVat'])?(int)$body['appliesVat']:0,!empty($body['vatRate'])?(float)$body['vatRate']:0,sanitize($body['notes']??''),$user['email']]);
     $newId=(int)Database::lastInsertId();
     logActivity($user['id'],$clientId,'create_business_client','business_client',$newId);
     Response::success(['id'=>$newId],'Cliente creado correctamente',201);

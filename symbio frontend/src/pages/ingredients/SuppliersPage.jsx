@@ -14,10 +14,10 @@ async function downloadFile(url, filename) {
 export default function SuppliersPage() {
   const { user } = useAuthStore()
   const [suppliers, setSuppliers] = useState([]); const [total, setTotal] = useState(0); const [search, setSearch] = useState(''); const [filterType, setFilterType] = useState('own'); const [page, setPage] = useState(1); const [loading, setLoading] = useState(true); const [modal, setModal] = useState(null); const [saving, setSaving] = useState(false); const [logoFile, setLogoFile] = useState(null); const [importing, setImporting] = useState(false)
-  const limit = 25; const isAdmin = user?.role === 'admin'
+  const limit = 25; const isAdmin = ['admin','management','chef_ejecutivo'].includes(user?.role)
   const { register, handleSubmit, reset, formState: { errors } } = useForm()
 
-  const load = useCallback((forcePage) => { setLoading(true); api.get('/suppliers', { params: { search, page: forcePage ?? page, limit, type: filterType } }).then(r => { setSuppliers(r.data.suppliers || []); setTotal(r.data.total || 0) }).catch(() => {}).finally(() => setLoading(false)) }, [search, page, filterType])
+  const load = useCallback((forcePage) => { setLoading(true); api.get('/suppliers/', { params: { search, page: forcePage ?? page, limit, type: filterType } }).then(r => { setSuppliers(r.data.suppliers || []); setTotal(r.data.total || 0) }).catch(() => {}).finally(() => setLoading(false)) }, [search, page, filterType])
   useEffect(() => { load() }, [load])
 
   const openCreate = () => { reset({ country: 'España' }); setLogoFile(null); setModal('create') }
@@ -27,7 +27,7 @@ export default function SuppliersPage() {
     setSaving(true)
     try {
       let id
-      if (modal === 'create') { const r = await api.post('/suppliers', data); id = r.data.id; toast.success('Proveedor creado') }
+      if (modal === 'create') { const r = await api.post('/suppliers/', data); id = r.data.id; toast.success('Proveedor creado') }
       else { await api.put(`/suppliers/${modal.id}`, data); id = modal.id; toast.success('Proveedor actualizado') }
       if (logoFile && id) { const fd = new FormData(); fd.append('logo', logoFile); await api.post(`/suppliers/upload-logo/${id}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }) }
       if (modal === 'create') setSearch(data.name || '')

@@ -28,7 +28,7 @@ function AlertaBadge({ diasCad, stockActual, stockMin }) {
 
 export default function SemielaboradosTab({ restaurantId, cartaId }) {
   const { user } = useAuthStore()
-  const canEdit = user?.role === 'admin' || user?.role === 'chef'
+  const canEdit = ['admin','management','chef_ejecutivo','chef'].includes(user?.role)
 
   const [activeView, setActiveView] = useState('inventario') // inventario | agenda | cierres
   const [cierres, setCierres] = useState([])

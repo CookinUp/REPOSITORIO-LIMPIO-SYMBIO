@@ -2,7 +2,7 @@
 require_once __DIR__.'/../config/bootstrap.php';
 if($_SERVER['REQUEST_METHOD']!=='POST')Response::error('Metodo no permitido',405);
 $user=Auth::requireAdmin();Auth::requireActiveLicense($user);Auth::blockIfReadOnly();
-$id=(int)($_GET['id']??0);if(!$id)Response::error('ID de proveedor requerido',400);$clientId=(int)$user['clientId'];
+$id=(int)($_GET['id']??0);if(!$id)Response::error('ID de proveedor requerido',400);$clientId=(int)($user['clientId']??$user['client_id']??0);
 $supplier=Database::get('SELECT * FROM suppliers WHERE id=? AND client_id=?',[$id,$clientId]);if(!$supplier)Response::notFound('Proveedor no encontrado');
 if(!isset($_FILES['logo']))Response::error('No se recibio ningun archivo',400);$file=$_FILES['logo'];if($file['error']!==UPLOAD_ERR_OK)Response::error('Error al subir el archivo',400);if($file['size']>MAX_FILE_SIZE)Response::error('El archivo es demasiado grande (max. 5MB)',400);
 $finfo=finfo_open(FILEINFO_MIME_TYPE);$mimeType=finfo_file($finfo,$file['tmp_name']);finfo_close($finfo);if(!in_array($mimeType,ALLOWED_IMAGE_TYPES))Response::error('Tipo de archivo no permitido.',400);

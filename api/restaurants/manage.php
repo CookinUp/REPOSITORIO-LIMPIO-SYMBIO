@@ -28,11 +28,14 @@ if($method==='PUT'){
 }
 
 if($method==='DELETE'){
-    Auth::requireAdmin();Auth::blockIfReadOnly();
-    $restaurant=Database::get('SELECT * FROM restaurants WHERE id=? AND client_id=? AND is_active=1',[$id,$clientId]);
+    Auth::requireAdmin();Auth::blockIfReadOnly();$hard=(int)getParam('hard',0);
+    $restaurant=Database::get('SELECT * FROM restaurants WHERE id=? AND client_id=?',[$id,$clientId]);
     if(!$restaurant)Response::notFound('Restaurante no encontrado');
-    Database::run('UPDATE restaurants SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);
-    logActivity($user['id'],$clientId,'delete_restaurant','restaurant',$id);
-    Response::success([],'Restaurante eliminado correctamente');
+    if(!$hard){Database::run('UPDATE restaurants SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);logActivity($user['id'],$clientId,'archive_restaurant','restaurant',$id);Response::success(['archived'=>true],'Restaurante archivado');}
+    if((int)$restaurant['is_active']===1)Response::error('Archiva el restaurante antes de eliminarlo definitivamente',409);
+    $deps=(int)(Database::get('SELECT (SELECT COUNT(*) FROM users WHERE restaurant_id=?)+(SELECT COUNT(*) FROM cartas WHERE restaurant_id=?)+(SELECT COUNT(*) FROM menus_eventos WHERE restaurant_id=?)+(SELECT COUNT(*) FROM operativas_diarias WHERE restaurant_id=?) AS cnt',[$id,$id,$id,$id])['cnt']??0);
+    if($deps>0)Response::error("No se puede eliminar definitivamente: tiene $deps registros relacionados",409);
+    try{Database::run('DELETE FROM restaurants WHERE id=? AND client_id=?',[$id,$clientId]);}catch(Throwable $e){Response::error('No se puede eliminar definitivamente por relaciones existentes',409);}
+    logActivity($user['id'],$clientId,'hard_delete_restaurant','restaurant',$id);Response::success(['deleted'=>true],'Restaurante eliminado definitivamente');
 }
 Response::error('Metodo no permitido',405);

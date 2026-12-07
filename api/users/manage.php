@@ -25,7 +25,7 @@ if($method==='PUT'){
 
     // Admin no puede cambiar su propio rol
     if($id===$me['id'])Response::error('No puedes editar tu propio usuario',403);
-    if(!in_array($role,['chef','staff']))Response::error('Rol no permitido',400);
+    if(!in_array($role,['chef_ejecutivo','management','chef','staff']))Response::error('Rol no permitido',400);
 
     Database::run('UPDATE users SET first_name=?,last_name=?,role=?,restaurant_id=?,is_active=?,updated_at=NOW() WHERE id=?',
         [$firstName,$lastName,$role,$restaurantId,$isActive,$id]);
@@ -47,6 +47,7 @@ if($method==='DELETE'){
     if($id===$me['id'])Response::error('No puedes eliminarte a ti mismo',403);
     if($target['role']==='admin')Response::error('No puedes eliminar al administrador principal',403);
     if($hard){
+        if((int)$target['is_active']===1)Response::error('Desactiva el usuario antes de eliminarlo definitivamente',409);
         // Eliminación definitiva de la BD
         Database::run('DELETE FROM users WHERE id=? AND client_id=?',[$id,$clientId]);
         logActivity($me['id'],$clientId,'hard_delete_user','user',$id);

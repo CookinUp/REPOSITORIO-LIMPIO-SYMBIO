@@ -15,7 +15,7 @@ export default function CierresPage() {
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
   const [filterRest, setFilterRest] = useState('')
-  const isAdmin = ['admin','superadmin'].includes(user?.role)
+  const isAdmin = ['admin','management','chef_ejecutivo','superadmin'].includes(user?.role)
   const isChef = user?.role === 'chef'
 
   const load = async () => {

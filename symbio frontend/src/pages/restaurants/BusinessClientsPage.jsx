@@ -285,13 +285,13 @@ export default function BusinessClientsPage() {
   const [saving, setSaving] = useState(false)
   const [logoFile, setLogoFile] = useState(null)
   const limit = 20
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = ['admin','management','chef_ejecutivo'].includes(user?.role)
   const { register, handleSubmit, reset, watch, formState: { errors } } = useForm()
   const appliesVat = watch('appliesVat')
 
   const load = useCallback((forcePage) => {
     setLoading(true)
-    api.get('/business-clients', { params: { search, page: forcePage ?? page, limit } })
+    api.get('/business-clients/', { params: { search, page: forcePage ?? page, limit } })
       .then(r => { setClients(r.data.clients || []); setTotal(r.data.total || 0) })
       .catch(() => {}).finally(() => setLoading(false))
   }, [search, page])
@@ -308,7 +308,7 @@ export default function BusinessClientsPage() {
     setSaving(true)
     try {
       let id
-      if (modal === 'create') { const r = await api.post('/business-clients', data); id = r.data.id; toast.success('Cliente creado') }
+      if (modal === 'create') { const r = await api.post('/business-clients/', data); id = r.data.id; toast.success('Cliente creado') }
       else { await api.put(`/business-clients/${modal.id}`, data); id = modal.id; toast.success('Cliente actualizado') }
       if (logoFile && id) {
         const fd = new FormData(); fd.append('logo', logoFile)
@@ -321,9 +321,9 @@ export default function BusinessClientsPage() {
   }
 
   const deleteClient = async (id) => {
-    if (!confirm('¿Eliminar este cliente?')) return
-    try { await api.delete(`/business-clients/${id}`); toast.success('Cliente eliminado'); load() }
-    catch (err) { toast.error(err.response?.data?.error || 'Error') }
+    if (!confirm('¿Archivar este cliente? Podrás conservar sus datos.')) return
+    try { await api.delete(`/business-clients/${id}`); toast.success('Cliente archivado'); if (confirm('Cliente archivado. ¿Eliminarlo definitivamente de la base de datos?')) await api.delete(`/business-clients/${id}?hard=1`); load() }
+    catch (err) { toast.error(err.response?.data?.error || 'No se pudo completar la eliminación') }
   }
 
   return (

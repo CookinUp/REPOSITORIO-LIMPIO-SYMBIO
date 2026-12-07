@@ -6,15 +6,17 @@ import api from '../../utils/api'
 import useAuthStore from '../../hooks/useAuthStore'
 
 const ROLES = [
+  { value: 'chef_ejecutivo', label: 'Chef Ejecutivo', desc: 'Mismos permisos administrativos que Admin' },
+  { value: 'management', label: 'Management', desc: 'Mismos permisos administrativos que Admin' },
   { value: 'chef', label: 'Chef / Jefe de cocina', desc: 'Puede crear y editar recetas, fichas y cartas de su restaurante' },
   { value: 'staff', label: 'Staff', desc: 'Solo lectura: puede ver recetas y usar la calculadora' },
 ]
 
 const ROLE_BADGE = {
-  admin: 'badge-blue', chef: 'badge-orange', staff: 'badge-gray', superadmin: 'badge-red'
+  admin: 'badge-blue', chef_ejecutivo: 'badge-blue', management: 'badge-blue', chef: 'badge-orange', staff: 'badge-gray', superadmin: 'badge-red'
 }
 const ROLE_LABEL = {
-  admin: 'Admin', chef: 'Chef', staff: 'Staff', superadmin: 'SuperAdmin'
+  admin: 'Admin', chef_ejecutivo: 'Chef Ejecutivo', management: 'Management', chef: 'Chef', staff: 'Staff', superadmin: 'SuperAdmin'
 }
 
 export default function UsersPage() {
@@ -32,7 +34,7 @@ export default function UsersPage() {
   const loadUsers = async () => {
     setLoading(true)
     try {
-      const r = await api.get('/users')
+      const r = await api.get('/users/')
       setUsers(r.data.users || [])
       setMeta({ maxUsers: r.data.maxUsers || 0, canAddMore: r.data.canAddMore !== false })
     } catch { toast.error('Error cargando usuarios') }
@@ -41,7 +43,7 @@ export default function UsersPage() {
 
   const loadRestaurants = async () => {
     try {
-      const r = await api.get('/restaurants', { params: { limit: 50 } })
+      const r = await api.get('/restaurants/', { params: { limit: 50 } })
       setRestaurants(r.data.restaurants || [])
     } catch {}
   }
@@ -72,7 +74,7 @@ export default function UsersPage() {
     setSaving(true)
     try {
       if (modal === 'create') {
-        await api.post('/users', data)
+        await api.post('/users/', data)
         toast.success('Usuario creado correctamente')
       } else {
         await api.put(`/users/${modal.id}`, data)

@@ -13,7 +13,7 @@ if($method==='GET'){
 
 if($method==='POST'){
     Auth::blockIfReadOnly();
-    if(!in_array($user['role'],['admin','chef']))Response::forbidden('Sin permisos');
+    if(!in_array($user['role'],['admin','management','chef_ejecutivo','chef']))Response::forbidden('Sin permisos');
     try{
     $body=getBody();
     $restaurantId=!empty($body['restaurantId'])?(int)$body['restaurantId']:$userRestId;
@@ -65,7 +65,7 @@ if($method==='POST'){
 }
 if($method==='DELETE'){
     Auth::blockIfReadOnly();
-    if(!in_array($user['role'],['admin','chef']))Response::forbidden('Sin permisos');
+    if(!in_array($user['role'],['admin','management','chef_ejecutivo','chef']))Response::forbidden('Sin permisos');
     $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
     $cierre=Database::get('SELECT * FROM semielaborados_cierres WHERE id=? AND client_id=?',[$id,$clientId]);
     if(!$cierre)Response::notFound('Cierre no encontrado');

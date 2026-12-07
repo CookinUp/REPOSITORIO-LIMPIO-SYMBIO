@@ -1,5 +1,5 @@
 // v1787606934
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus, ChevronLeft, ChevronRight, Settings, Download, RefreshCw, X, Save, CheckCircle, Clock, Circle, AlertTriangle, ChefHat, Droplets, Snowflake, Wind, Calendar, User, Printer, Package, Trash2 } from 'lucide-react'
 import SemielaboradosTab from './SemielaboradosTab'
@@ -109,6 +109,9 @@ export default function OperativasPage() {
 
   // Operativa activa (Kanban)
   const [activeOp, setActiveOp] = useState(null)
+  const activeOpIdRef = useRef(null)
+  const setActiveOperativa = useCallback((operativa) => { activeOpIdRef.current = operativa?.id ? Number(operativa.id) : null; setActiveOp(operativa) }, [])
+  const getActiveOperativaId = () => Number(activeOpIdRef.current || activeOp?.id || 0)
   const [activeKanbanTab, setActiveKanbanTab] = useState('kanban')
   const [tareas, setTareas] = useState([])
   const [opUsers, setOpUsers] = useState([])
@@ -209,7 +212,7 @@ export default function OperativasPage() {
   const loadOperativas = useCallback(async () => {
     setLoading(true)
     try {
-      const r = await api.get('/operativas', { params: { fecha: filterDate, restaurant_id: filterRest, page, limit: 20 } })
+      const r = await api.get('/operativas/', { params: { fecha: filterDate, restaurant_id: filterRest, page, limit: 20 } })
       setOperativas(r.data.operativas || [])
       setTotal(r.data.total || 0)
     } catch { toast.error('Error cargando operativas') }
@@ -240,11 +243,15 @@ export default function OperativasPage() {
     } catch { toast.error('Error eliminando operativa') }
   }
 
-      const openOp = async (op) => {
-    setActiveOp(op)
+  const openOp = async (op) => {
+    const requestedId = Number(op?.id)
+    if (!Number.isInteger(requestedId) || requestedId <= 0) { toast.error('Operativa no válida'); return }
     setLoadingOp(true)
     try {
-      const r = await api.get(`/operativas/${op.id}`)
+      const r = await api.get(`/operativas/${requestedId}`)
+      const detail = r.data.operativa
+      if (!detail?.id || !detail?.fecha) throw new Error('La API devolvió una operativa incompleta')
+      setActiveOperativa({ ...op, ...detail, id: Number(detail.id) })
       setTareas(r.data.tareas || [])
       // Incluir todos los usuarios del restaurante (admin, chef, staff)
       setOpUsers(r.data.users || [])
@@ -255,17 +262,41 @@ export default function OperativasPage() {
   const createOp = async () => {
     setSaving(true)
     try {
-      const r = await api.post('/operativas', newOp)
-      toast.success('Operativa creada')
+      const createResponse = await api.post('/operativas/', newOp)
+      if (Array.isArray(createResponse.data?.operativas)) throw new Error('El servidor convirtió la creación en una consulta. Revisa la barra final de la ruta.')
+      const created = createResponse.data.operativa
+      const createdId = Number(created?.id || createResponse.data.id)
+      if (!Number.isInteger(createdId) || createdId <= 0) throw new Error('La API no devolvió el ID de la operativa')
+
+      const detailResponse = await api.get(`/operativas/${createdId}`)
+      const detail = detailResponse.data.operativa
+      if (!detail?.id || !detail?.fecha) throw new Error('No se pudo recuperar la operativa completa')
+      setActiveOperativa({ ...created, ...detail, id: createdId })
+      setTareas(detailResponse.data.tareas || [])
+      setOpUsers(detailResponse.data.users || [])
       setShowCreate(false)
       loadOperativas()
-      // Abrir la nueva operativa
-      const r2 = await api.get(`/operativas/${r.data.id}`)
-      setActiveOp({ ...r2.data.operativa, id: r.data.id })
-      setTareas(r2.data.tareas || [])
-      setOpUsers(r2.data.users || [])
-    } catch (e) { toast.error(e.response?.data?.error || 'Error creando operativa') }
-    finally { setSaving(false) }
+
+      // Con carta: abrir el selector, cargar opciones y mantenerlas sin marcar.
+      if (detail.carta_id) {
+        setCargarOpts({ cartaId: String(detail.carta_id), turno: 'ambos', incluirMise: false, incluirProduccion: false, incluirAppcc: false, incluirLimpiezas: false })
+        setMiseSeleccionadas(new Set())
+        setProduccionesSeleccionadas(new Set())
+        setFilterPartida('')
+        setFilterPartidaProd('')
+        await Promise.all([
+          loadMiseDisponibles(detail.carta_id, ''),
+          loadProduccionesDisponibles(detail.carta_id, '', detail.restaurant_id),
+        ])
+        setShowCargar(true)
+        toast.success('Operativa creada. Selecciona las tareas que deseas cargar.')
+      } else {
+        setShowCargar(false)
+        toast.success('Operativa creada')
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.error || error.message || 'Error creando operativa')
+    } finally { setSaving(false) }
   }
 
   const imprimirEtiqueta = (tarea, cantidad = 1, caducidad = '', formato = 'etiqueta', posInicio = 1) => {
@@ -283,34 +314,19 @@ export default function OperativasPage() {
   const updateEstado = async (tareaId, estado) => {
     try {
       const tarea = tareas.find(t => t.id === tareaId)
-      await api.put(`/operativas/tareas/${activeOp.id}/${tareaId}`, { estado })
+      const updateResponse = await api.put(`/operativas/tareas/${getActiveOperativaId()}/${tareaId}`, { estado })
       setTareas(prev => prev.map(t => t.id === tareaId ? { ...t, estado } : t))
-      // Al completar producción → SUMAR al stock (entrada)
-      if (estado === 'completado' && tarea?.tipo === 'produccion' && tarea?.base_recipe_id && tarea?.cantidad > 0) {
-        // Determinar ubicación según conservación de la tarea
-        const ubicacionAuto = tarea.congelado ? 'congelador' : tarea.frioPositivo ? 'camara' : tarea.conservacion?.toLowerCase().includes('congel') ? 'congelador' : 'camara'
-        // Generar lote automático
-        const prefix = (activeOp?.restaurant_name || 'SB').replace(/[^A-Za-z]/g,'').substring(0,2).toUpperCase()
-        const loteAuto = `${prefix}-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${String(tarea.id).padStart(4,'0')}`
-        try {
-          await api.post('/semielaborados', {
-            restaurantId: activeOp.restaurant_id,
-            baseRecipeId: tarea.base_recipe_id,
-            cantidad: tarea.cantidad,
-            ubicacion: ubicacionAuto,
-            fechaProduccion: new Date().toISOString().split('T')[0],
-            fechaCaducidad: tarea.caducidad || null,
-            lote: loteAuto,
-            notas: tarea.conservacion || '',
-          })
-          toast.success(`✅ +${tarea.cantidad} ${tarea.unidad || ''} de "${tarea.nombre}" añadido al stock`)
-        } catch {}
+      // La entrada a stock se realiza de forma atómica en el backend al completar la tarea.
+      if (updateResponse.data?.stock_added) {
+        toast.success(`✅ +${updateResponse.data.stock_quantity} ${updateResponse.data.stock_unit || ''} de "${tarea?.nombre || 'receta base'}" añadido al stock`)
       }
       // Al completar elaboración → preguntar si imprimir etiqueta
       if (estado === 'completado' && tarea && ['mise_en_place', 'produccion'].includes(tarea.tipo)) {
         setTimeout(() => setEtiquetaModal({ tarea: { ...tarea, estado: 'completado' }, cantidad: 1, caducidad: tarea.caducidad || '', formato: 'etiqueta' }), 200)
       }
-    } catch { toast.error('Error actualizando estado') }
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Error actualizando estado')
+    }
   }
 
   const saveTarea = async () => {
@@ -318,13 +334,13 @@ export default function OperativasPage() {
     setSaving(true)
     try {
       if (showTareaModal === 'new') {
-        await api.post(`/operativas/tareas/${activeOp.id}`, newTarea)
+        await api.post(`/operativas/tareas/${getActiveOperativaId()}`, newTarea)
         toast.success('Tarea añadida')
       } else {
-        await api.put(`/operativas/tareas/${activeOp.id}/${showTareaModal.id}`, newTarea)
+        await api.put(`/operativas/tareas/${getActiveOperativaId()}/${showTareaModal.id}`, newTarea)
         toast.success('Tarea actualizada')
       }
-      const r = await api.get(`/operativas/${activeOp.id}`)
+      const r = await api.get(`/operativas/${getActiveOperativaId()}`)
       setTareas(r.data.tareas || [])
       setShowTareaModal(null)
     } catch { toast.error('Error guardando tarea') }
@@ -334,25 +350,28 @@ export default function OperativasPage() {
   const deleteTarea = async (tareaId) => {
     if (!confirm('¿Eliminar esta tarea?')) return
     try {
-      await api.delete(`/operativas/tareas/${activeOp.id}/${tareaId}`)
+      await api.delete(`/operativas/tareas/${getActiveOperativaId()}/${tareaId}`)
       setTareas(prev => prev.filter(t => t.id !== tareaId))
       setShowTareaModal(null)
       toast.success('Tarea eliminada')
     } catch { toast.error('Error eliminando tarea') }
   }
 
-  const loadProduccionesDisponibles = async (cartaId, partidaId) => {
+  const loadProduccionesDisponibles = async (cartaId, partidaId, restaurantIdOverride = null) => {
     if (!cartaId) return
     setLoadingProd(true)
     try {
-      const r = await api.get('/semielaborados/producciones-carta', { params: { carta_id: cartaId, restaurant_id: activeOp?.restaurant_id || '', partida_id: partidaId || '' } })
+      const r = await api.get('/semielaborados/producciones-carta', { params: { carta_id: cartaId, restaurant_id: restaurantIdOverride || activeOp?.restaurant_id || '', partida_id: partidaId || '' } })
       // Filtrar por partida si está seleccionada
       const all = r.data.producciones || []
       const filtered = partidaId ? all.filter(p => p.partida_name === (r.data.partidas||[]).find(pt=>pt.id==partidaId)?.name) : all
       setProduccionesDisponibles(filtered)
       setPartidasProd(r.data.partidas || [])
-    } catch {}
-    finally { setLoadingProd(false) }
+      return filtered
+    } catch {
+      setProduccionesDisponibles([])
+      return []
+    } finally { setLoadingProd(false) }
   }
 
   const toggleProduccion = (id) => setProduccionesSeleccionadas(prev => {
@@ -383,8 +402,11 @@ export default function OperativasPage() {
       const misesFiltradas = misesUnicas.filter(m => !prodNombres.has(m.nombre?.toLowerCase().trim()))
       setMiseDisponibles(misesFiltradas)
       setPartidasMise(r.data.partidas || [])
-    } catch {}
-    finally { setLoadingMise(false) }
+      return misesFiltradas
+    } catch {
+      setMiseDisponibles([])
+      return []
+    } finally { setLoadingMise(false) }
   }
 
   const toggleMise = (nombre) => setMiseSeleccionadas(prev => {
@@ -402,17 +424,20 @@ export default function OperativasPage() {
     if (!cargarOpts.cartaId && activeOp?.carta_id) {
       setCargarOpts(p => ({ ...p, cartaId: activeOp.carta_id }))
     }
+    const operativaId = getActiveOperativaId()
+    if (!Number.isInteger(operativaId) || operativaId <= 0) { toast.error('No se ha podido identificar la operativa activa'); return }
     setSaving(true)
     try {
-      const r = await api.post('/operativas/cargar-desde-carta', { operativaId: activeOp.id, ...cargarOpts, cartaId: cargarOpts.cartaId || activeOp?.carta_id, miseEnPlaceSeleccionada: Array.from(miseSeleccionadas), produccionesSeleccionadas: Array.from(produccionesSeleccionadas) })
-      toast.success(`${r.data.inserted} tareas cargadas`)
-      const r2 = await api.get(`/operativas/${activeOp.id}`)
+      const r = await api.post(`/operativas/cargar-desde-carta/${operativaId}`, { ...cargarOpts, operativaId, cartaId: Number(cartaIdToUse), miseEnPlaceSeleccionada: Array.from(miseSeleccionadas), produccionesSeleccionadas: Array.from(produccionesSeleccionadas) })
+      toast.success(r.data.message || `${r.data.inserted} tareas cargadas`)
+      if (Number(r.data.inserted || 0) === 0 && Number(r.data.skipped || 0) === 0) toast('La carta no contiene tareas seleccionables', { icon: 'ℹ️' })
+      const r2 = await api.get(`/operativas/${getActiveOperativaId()}`)
       setTareas(r2.data.tareas || [])
       setShowCargar(false)
     } catch (e) {
       // Solo mostrar error si realmente falló la carga (no si las tareas se cargaron bien)
       if (!e?.response?.data?.inserted) {
-        toast.error('Error cargando tareas')
+        toast.error(e?.response?.data?.error || 'Error cargando tareas')
       }
     }
     finally { setSaving(false) }
@@ -420,7 +445,7 @@ export default function OperativasPage() {
 
   const openPdf = () => {
     const token = localStorage.getItem('accessToken')
-    window.open(`/api/operativas/pdf/${activeOp.id}?token=${token}`, '_blank')
+    window.open(`/api/operativas/pdf/${getActiveOperativaId()}?token=${token}`, '_blank')
   }
 
   const openEditTarea = (t) => {
@@ -581,10 +606,11 @@ export default function OperativasPage() {
         <div className="flex gap-2">
           <button onClick={() => { clearCola(); setColaModal(false) }} className="btn-secondary flex-1 text-xs">🗑️ Vaciar cola</button>
           <button onClick={() => {
-            const token = localStorage.getItem('accessToken')
-            const params = cola.map(item => `items[]=${item.tareaId}:${item.cantidad}:${encodeURIComponent(item.caducidad || '')}`).join('&')
-            window.open(`/api/operativas/etiqueta-cola?token=${token}&${params}&posicion=${posicionInicio}`, '_blank')
-            clearCola(); setColaModal(false)
+            const token = localStorage.getItem('accessToken') || ''
+            const params = new URLSearchParams({ token, posicion: String(posicionInicio) })
+            cola.forEach(item => params.append('items[]', `${item.tareaId}:${item.cantidad}:${item.caducidad || ''}`))
+            const popup = window.open(`/api/operativas/etiqueta-cola?${params.toString()}`, '_blank', 'noopener,noreferrer')
+            if (popup) { clearCola(); setColaModal(false) } else toast.error('El navegador ha bloqueado la ventana de impresión')
           }} className="btn-primary flex-1 text-xs">
             🖨️ Imprimir cola ({totalColaEtiquetas})
           </button>
@@ -734,10 +760,10 @@ export default function OperativasPage() {
       {/* Header operativa activa */}
       <div className="bg-symbio-black text-white rounded-xl p-4 mb-4 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <button onClick={() => setActiveOp(null)} className="p-1.5 text-gray-400 hover:text-white rounded-lg"><ChevronLeft size={18}/></button>
+          <button onClick={() => setActiveOperativa(null)} className="p-1.5 text-gray-400 hover:text-white rounded-lg"><ChevronLeft size={18}/></button>
           <div>
             <h2 className="font-bold text-base">{activeOp.restaurant_name} — {activeOp.carta_name || 'Sin carta'}</h2>
-            <p className="text-gray-400 text-xs">{new Date(activeOp.fecha).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})} · {activeOp.turno === 'manana' ? 'Turno Mañana' : activeOp.turno === 'tarde' ? 'Turno Tarde' : 'Día Completo'} · Chef: {activeOp.chef_turno_nombre || '—'}</p>
+            <p className="text-gray-400 text-xs">{activeOp.fecha ? new Date(`${String(activeOp.fecha).slice(0,10)}T00:00:00`).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}) : 'Fecha no disponible'} · {activeOp.turno === 'manana' ? 'Turno Mañana' : activeOp.turno === 'tarde' ? 'Turno Tarde' : 'Día Completo'} · Chef: {activeOp.chef_turno_nombre || '—'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">

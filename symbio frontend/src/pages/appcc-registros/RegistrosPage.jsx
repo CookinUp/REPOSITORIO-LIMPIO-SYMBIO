@@ -32,7 +32,7 @@ export default function RegistrosPage() {
   const [filterMes, setFilterMes] = useState(mesActual)
   const [resolverModal, setResolverModal] = useState(null)
   const [resolverTexto, setResolverTexto] = useState('')
-  const isAdmin = ['admin','superadmin'].includes(user?.role)
+  const isAdmin = ['admin','management','chef_ejecutivo','superadmin'].includes(user?.role)
   const isChef = user?.role === 'chef'
   const isStaff = user?.role === 'staff'
 

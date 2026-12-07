@@ -1,12 +1,11 @@
 <?php
 class Email {
-    private static string $logoSymbio = 'https://symbio.cookinup.es/logo-symbio.png';
-    private static string $logoCookinup = 'https://symbio.cookinup.es/logo-cookinup.png';
+    private static function logoUrl(string $file): string { return rtrim(FRONTEND_URL,'/').'/'.$file; }
 
     private static function baseTemplate(string $content): string {
         $year = date('Y');
-        $ls = self::$logoSymbio;
-        $lc = self::$logoCookinup;
+        $ls = self::logoUrl('logo-symbio.png');
+        $lc = self::logoUrl('logo-cookinup.png');
         return "<!DOCTYPE html>
 <html lang='es'>
 <head>
@@ -65,7 +64,6 @@ class Email {
 
     private static function sendMail(string $to, string $subject, string $html): bool {
         // Usar mail() de PHP que pasa por MailChannels (mismo relay que el webmail)
-        $boundary = md5(time());
         $headers = implode("\r\n", [
             'MIME-Version: 1.0',
             'Content-Type: text/html; charset=UTF-8',
@@ -83,12 +81,11 @@ class Email {
     }
 
     private static function send(string $to, string $subject, string $content): bool {
-        if (APP_ENV === 'development') { error_log("[EMAIL DEV] To:$to Subject:$subject"); return true; }
         return self::sendMail($to, $subject, self::baseTemplate($content));
     }
 
     public static function sendVerification(string $to, string $name, string $token): bool {
-        $url = FRONTEND_URL . '/verify-email?token=' . $token;
+        $url = rtrim(FRONTEND_URL,'/') . '/verify-email?token=' . rawurlencode($token);
         return self::send($to, '¡Bienvenido a SYMBIO! Verifica tu email', "
             <h2>¡Bienvenido a SYMBIO, $name! 🎉</h2>
             <p>Gracias por registrarte. Para activar tu cuenta y comenzar tu <strong>demo gratuita de 5 días</strong>, necesitas verificar tu dirección de email.</p>
@@ -106,7 +103,7 @@ class Email {
     }
 
     public static function sendPasswordReset(string $to, string $name, string $token): bool {
-        $url = FRONTEND_URL . '/reset-password?token=' . $token;
+        $url = rtrim(FRONTEND_URL,'/') . '/reset-password?token=' . rawurlencode($token);
         return self::send($to, 'Recuperar contraseña — SYMBIO', "
             <h2>Recuperar contraseña</h2>
             <p>Hola <strong>$name</strong>, hemos recibido una solicitud para restablecer la contraseña de tu cuenta SYMBIO.</p>
@@ -137,7 +134,7 @@ class Email {
     }
 
     public static function sendLicenseExpiringSoon(string $to, string $name, string $planName, string $expiryDate, int $daysLeft): bool {
-        $url = FRONTEND_URL . '/dashboard/licencia';
+        $url = rtrim(FRONTEND_URL,'/') . '/dashboard/license';
         return self::send($to, "Tu licencia SYMBIO vence en $daysLeft dias", "
             <h2>Tu licencia vence pronto</h2>
             <p>Hola <strong>$name</strong>, tu licencia <strong>$planName</strong> vencera el <strong>$expiryDate</strong> ($daysLeft dias).</p>

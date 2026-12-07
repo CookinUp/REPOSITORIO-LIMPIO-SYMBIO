@@ -13,7 +13,7 @@ if($method==='GET'){
         $total=Database::get("SELECT COUNT(*) as cnt FROM users u $where",$params);
         Response::success(['users'=>$users,'total'=>(int)$total['cnt'],'page'=>$page,'limit'=>$limit,'readonly'=>true]);
     }else{
-        Auth::requireActiveLicense($user);$clientId=$user['clientId'];
+        Auth::requireActiveLicense($user);$clientId=(int)($user['clientId']??$user['client_id']??0);
         $users=Database::all("SELECT u.id,u.uuid,u.first_name,u.last_name,u.email,u.role,u.restaurant_id,u.is_active,u.email_verified,u.last_login_at,u.created_at,r.name as restaurant_name,(SELECT COUNT(*) FROM devices d WHERE d.user_id=u.id AND d.is_trusted=1) as device_count FROM users u LEFT JOIN restaurants r ON u.restaurant_id=r.id WHERE u.client_id=? AND u.role!='superadmin' ORDER BY u.role,u.first_name",[$clientId]);
         $license=Database::get('SELECT p.max_users FROM licenses l JOIN plans p ON l.plan_id=p.id WHERE l.client_id=? ORDER BY l.created_at DESC LIMIT 1',[$clientId]);
         $maxUsers=(int)($license['max_users']??1);
@@ -22,8 +22,11 @@ if($method==='GET'){
 }
 if($method==='POST'){
     $user=Auth::requireAdmin();Auth::requireActiveLicense($user);Auth::blockIfReadOnly();
-    $body=getBody();$firstName=sanitize($body['firstName']??'');$lastName=sanitize($body['lastName']??'');$email=strtolower(trim($body['email']??''));$password=$body['password']??'';$role=sanitize($body['role']??'');$restaurantId=!empty($body['restaurantId'])?(int)$body['restaurantId']:null;$clientId=$user['clientId'];
-    if(!in_array($role,['chef','staff']))Response::error('Rol no permitido. Solo chef o staff.',400);
+    $body=getBody();$firstName=sanitize($body['firstName']??'');$lastName=sanitize($body['lastName']??'');$email=strtolower(trim($body['email']??''));$password=$body['password']??'';$role=sanitize($body['role']??'');$restaurantId=!empty($body['restaurantId'])?(int)$body['restaurantId']:null;$clientId=(int)($user['clientId']??$user['client_id']??0);
+    if(!$firstName||!$lastName)Response::error('Nombre y apellido son requeridos',400);
+    if(!$email)Response::error('Email o nombre de usuario requerido',400);
+    if(!isValidPassword($password))Response::error('La contraseña debe tener al menos 8 caracteres, mayúsculas, minúsculas y números',400);
+    if(!in_array($role,['chef_ejecutivo','management','chef','staff'],true))Response::error('Rol no permitido',400);
     $license=Database::get('SELECT p.max_users FROM licenses l JOIN plans p ON l.plan_id=p.id WHERE l.client_id=? ORDER BY l.created_at DESC LIMIT 1',[$clientId]);
     $currentCount=Database::get('SELECT COUNT(*) as cnt FROM users WHERE client_id=? AND is_active=1',[$clientId]);
     $maxUsers=(int)($license['max_users']??1);if($maxUsers!==-1&&(int)$currentCount['cnt']>=$maxUsers)Response::error("Has alcanzado el limite de $maxUsers usuarios.",403,'USER_LIMIT_REACHED');

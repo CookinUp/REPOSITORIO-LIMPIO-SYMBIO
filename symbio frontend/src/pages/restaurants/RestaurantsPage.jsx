@@ -157,18 +157,18 @@ export default function RestaurantsPage() {
     { id: 10, name: 'Terraza' }, { id: 11, name: 'Sin Definir' }
   ])
   const limit = 20
-  const isAdmin = user?.role === 'admin'
+  const isAdmin = ['admin','management','chef_ejecutivo'].includes(user?.role)
   const { register, handleSubmit, reset, watch, setValue, control, formState: { errors } } = useForm()
 
   const load = useCallback((forcePage) => {
     setLoading(true)
-    api.get('/restaurants', { params: { search, page: forcePage ?? page, limit } })
+    api.get('/restaurants/', { params: { search, page: forcePage ?? page, limit } })
       .then(r => { setRestaurants(r.data.restaurants || []); setTotal(r.data.total || 0) })
       .catch(() => {}).finally(() => setLoading(false))
   }, [search, page])
 
   const loadMeta = async () => {
-    try { const r = await api.get('/business-clients', { params: { limit: 100 } }); setBusinessClients(r.data.clients || []) } catch {}
+    try { const r = await api.get('/business-clients/', { params: { limit: 100 } }); setBusinessClients(r.data.clients || []) } catch {}
   }
 
   useEffect(() => { loadMeta() }, [])
@@ -193,7 +193,7 @@ export default function RestaurantsPage() {
     setSaving(true)
     try {
       let id
-      if (modal === 'create') { const r = await api.post('/restaurants', { ...data, spaces }); id = r.data.id; toast.success('Restaurante creado') }
+      if (modal === 'create') { const r = await api.post('/restaurants/', { ...data, spaces }); id = r.data.id; toast.success('Restaurante creado') }
       else { await api.put(`/restaurants/${modal.id}`, { ...data, spaces }); id = modal.id; toast.success('Restaurante actualizado') }
       if (logoFile && id) {
         const fd = new FormData(); fd.append('logo', logoFile)
@@ -206,9 +206,9 @@ export default function RestaurantsPage() {
   }
 
   const deleteRestaurant = async (id) => {
-    if (!confirm('¿Eliminar este restaurante?')) return
-    try { await api.delete(`/restaurants/${id}`); toast.success('Restaurante eliminado'); load() }
-    catch (err) { toast.error(err.response?.data?.error || 'Error') }
+    if (!confirm('¿Archivar este restaurante? Podrás conservar sus datos.')) return
+    try { await api.delete(`/restaurants/${id}`); toast.success('Restaurante archivado'); if (confirm('Restaurante archivado. ¿Eliminarlo definitivamente de la base de datos?')) await api.delete(`/restaurants/${id}?hard=1`); load() }
+    catch (err) { toast.error(err.response?.data?.error || 'No se pudo completar la eliminación') }
   }
 
   const addSpace = () => setSpaces(prev => [...prev, { spaceTypeId: 1, name: '', m2: 0, assignable: false }])

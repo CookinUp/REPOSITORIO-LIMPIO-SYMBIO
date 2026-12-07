@@ -8,14 +8,14 @@ class Auth {
     }
     public static function requireAdmin(): array {
         $user=self::authenticate();
-        if($user['role']!=='admin')Response::forbidden('Se requiere rol de administrador de cliente');
+        if(!in_array($user['role'],['admin','management','chef_ejecutivo'],true))Response::forbidden('Se requiere rol administrativo');
         return $user;
     }
     public static function requireSuperAdmin(): array {
         $user=self::authenticate();if($user['role']!=='superadmin')Response::forbidden('Acceso restringido a SuperAdmin');return $user;
     }
     public static function requireAdminOrSuperAdmin(): array {
-        $user=self::authenticate();if(!in_array($user['role'],['admin','superadmin']))Response::forbidden('Se requiere rol de administrador');return $user;
+        $user=self::authenticate();if(!in_array($user['role'],['admin','management','chef_ejecutivo','superadmin'],true))Response::forbidden('Se requiere rol de administrador');return $user;
     }
     public static function requireActiveLicense(array $user): void {
         if($user['role']==='superadmin')Response::forbidden('SuperAdmin no tiene acceso a modulos de datos');

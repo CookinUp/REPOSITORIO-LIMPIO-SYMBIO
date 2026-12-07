@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
-$clientId=(int)($user['clientId']??0);$isSA=$user['role']==='superadmin';
+$clientId=(int)($user['clientId']??$user['client_id']??0);$isSA=$user['role']==='superadmin';
 if($method==='GET'){
     $search=getParam('search','');$page=max(1,(int)getParam('page',1));$limit=min(50,max(1,(int)getParam('limit',20)));$offset=($page-1)*$limit;
     $showInactive=($_GET['showInactive']??'0')==='1';
@@ -29,7 +29,9 @@ if($method==='GET'){
 if($method==='POST'){
     if(!in_array($user['role'],['admin','chef_ejecutivo','management','chef']))Response::forbidden('Sin permisos');Auth::blockIfReadOnly();
     $body=getBody();$name=sanitize($body['name']??'');if(!$name)Response::error('El nombre de la carta es requerido',400);
-    Database::run("INSERT INTO cartas (client_id,restaurant_id,business_client_id,chef_ejecutivo_id,chef_id,name,season,year,objetivo_food_cost,precio_medio_comida,precio_medio_plato,ticket_medio_pax,cubiertos_previstos_dia,nivel_complejidad,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$clientId,!empty($body['restaurantId'])?(int)$body['restaurantId']:null,!empty($body['businessClientId'])?(int)$body['businessClientId']:null,!empty($body['chefEjecutivoId'])?(int)$body['chefEjecutivoId']:null,!empty($body['chefId'])?(int)$body['chefId']:null,$name,sanitize($body['season']??''),!empty($body['year'])?(int)$body['year']:null,$body['objetivoFoodCost']??0,$body['precioMedioComida']??0,$body['precioMedioPlato']??0,$body['ticketMedioPax']??0,$body['cubiertosPrevistosDia']??0,$body['nivelComplejidad']??1,sanitize($body['notes']??''),$user['email']]);
+    $restaurantId=!empty($body['restaurantId'])?(int)$body['restaurantId']:null;
+    if($restaurantId&&!Database::get('SELECT id FROM restaurants WHERE id=? AND client_id=? AND is_active=1',[$restaurantId,$clientId]))Response::error('Restaurante no válido',400);
+    Database::run("INSERT INTO cartas (client_id,restaurant_id,business_client_id,chef_ejecutivo_id,chef_id,name,season,year,objetivo_food_cost,precio_medio_comida,precio_medio_plato,ticket_medio_pax,cubiertos_previstos_dia,nivel_complejidad,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",[$clientId,$restaurantId,!empty($body['businessClientId'])?(int)$body['businessClientId']:null,!empty($body['chefEjecutivoId'])?(int)$body['chefEjecutivoId']:null,!empty($body['chefId'])?(int)$body['chefId']:null,$name,sanitize($body['season']??''),!empty($body['year'])?(int)$body['year']:null,$body['objetivoFoodCost']??0,$body['precioMedioComida']??0,$body['precioMedioPlato']??0,$body['ticketMedioPax']??0,$body['cubiertosPrevistosDia']??0,$body['nivelComplejidad']??1,sanitize($body['notes']??''),$user['email']]);
     $newId=(int)Database::lastInsertId();
     logActivity($user['id'],$clientId,'create_carta','carta',$newId);
     Response::success(['id'=>$newId],'Carta creada correctamente',201);

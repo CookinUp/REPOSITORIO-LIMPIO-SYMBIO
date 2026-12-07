@@ -1,0 +1,9 @@
+{
+  "name": "DEV SYMBIO",
+  "short_name": "DEV SYMBIO",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f0eb",
+  "theme_color": "#f97316",
+  "lang": "es"
+}
