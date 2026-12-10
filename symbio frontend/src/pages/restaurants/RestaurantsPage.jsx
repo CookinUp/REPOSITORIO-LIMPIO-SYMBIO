@@ -175,12 +175,12 @@ export default function RestaurantsPage() {
   useEffect(() => { load() }, [load])
 
   const openCreate = () => {
-    reset({ country: 'España', m2PerDiner: 1.5, m2PerChef: 3.4 })
+    reset({ country: 'España', m2PerDiner: 1.5, m2PerChef: 3.4, esTemporada: false, fechaAperturaTemporada: '', fechaCierreTemporada: '' })
     setLogoFile(null); setLogoPreview(null); setSpaces([]); setActiveTab('datos'); setModal('create')
   }
 
   const openEdit = async (r) => {
-    reset({ name: r.name, companyName: r.company_name || '', businessClientId: r.business_client_id || '', address: r.address || '', postalCode: r.postal_code || '', city: r.city || '', province: r.province || '', country: r.country || 'España', phone: r.phone || '', email: r.email || '', website: r.website || '', contactName: r.contact_name || '', contactPhone: r.contact_phone || '', contactRole: r.contact_role || '', description: r.description || '', salaMq: r.sala_m2 || '', cocinaMq: r.cocina_m2 || '', terrazaMq: r.terraza_m2 || '', otrosMq: r.otros_m2 || '', totalMq: r.m2_total || '', m2PerDiner: r.m2_per_diner || 1.5, m2PerChef: r.m2_per_chef || 3.4, capacityDiners: r.capacity_diners || '', capacityChefs: r.capacity_chefs || '', esTemporada: !!r.es_temporada, fechaAperturaTemporada: r.fecha_apertura_temporada || '', fechaCierreTemporada: r.fecha_cierre_temporada || '' })
+    reset({ name: r.name, legalName: r.legal_name || '', taxId: r.tax_id || '', businessClientId: r.business_client_id || '', address: r.address || '', postalCode: r.postal_code || '', city: r.city || '', province: r.province || '', country: r.country || 'España', phone: r.phone || '', email: r.email || '', website: r.website || '', contactName: r.contact_name || '', contactPhone: r.contact_phone || '', contactRole: r.contact_role || '', description: r.description || '', salaMq: r.sala_m2 || '', cocinaMq: r.cocina_m2 || '', terrazaMq: r.terraza_m2 || '', otrosMq: r.otros_m2 || '', totalMq: r.m2_total || '', m2PerDiner: r.m2_per_diner || 1.5, m2PerChef: r.m2_per_chef || 3.4, capacityDiners: r.capacity_diners || '', capacityChefs: r.capacity_chefs || '', esTemporada: !!r.es_temporada, fechaAperturaTemporada: r.fecha_apertura_temporada || '', fechaCierreTemporada: r.fecha_cierre_temporada || '' })
     setLogoFile(null); setLogoPreview(null); setActiveTab('datos')
     try {
       const res = await api.get(`/restaurants/${r.id}`)
@@ -339,18 +339,18 @@ export default function RestaurantsPage() {
                     </div>
                     {/* Temporada */}
                     <div className="flex items-center gap-3 p-3 bg-symbio-beige rounded-xl">
-                      <input type="checkbox" {...register('isTemporada')} className="w-4 h-4 accent-symbio-red" id="isTemporada" />
-                      <label htmlFor="isTemporada" className="text-sm font-medium cursor-pointer">Restaurante de temporada</label>
+                      <input type="checkbox" {...register('esTemporada')} className="w-4 h-4 accent-symbio-red" id="esTemporada" />
+                      <label htmlFor="esTemporada" className="text-sm font-medium cursor-pointer">Restaurante de temporada</label>
                     </div>
-                    {watch('isTemporada') && (
+                    {watch('esTemporada') && (
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label className="label">Fecha apertura</label>
-                          <input type="date" {...register('openingDate')} className="input-field" />
+                          <input type="date" {...register('fechaAperturaTemporada')} className="input-field" />
                         </div>
                         <div>
                           <label className="label">Fecha cierre</label>
-                          <input type="date" {...register('closingDate')} className="input-field" />
+                          <input type="date" {...register('fechaCierreTemporada')} className="input-field" />
                         </div>
                       </div>
                     )}

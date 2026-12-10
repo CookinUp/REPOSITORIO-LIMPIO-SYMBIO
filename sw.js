@@ -1,4 +1,4 @@
-const CACHE_NAME = 'symbio-dev-v004';
+const CACHE_NAME = 'symbio-prod-20261210-001';
 const STATIC_ASSETS = ['/', '/index.html'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS)));

@@ -172,16 +172,32 @@ export default function MenusPage() {
     } catch { toast.error('Error actualizando estado') }
   }
 
+  const productionStorageKey = (menuId) => `symbio-menu-production-${menuId}`
+
   const loadProduccionMenu = async () => {
     if (!modal?.id) return
     try {
       const r = await api.get(`/menus/produccion/${modal.id}`)
-      setProduccion(r.data.produccion || [])
-      // Inicializar tareas completadas
-      const init = {}
-      ;(r.data.produccion || []).forEach((p, i) => { init[i] = false })
-      setTareasCompletadas(init)
-    } catch {}
+      const lista = r.data.produccion || []
+      setProduccion(lista)
+      let guardadas = {}
+      try { guardadas = JSON.parse(localStorage.getItem(productionStorageKey(modal.id)) || '{}') } catch {}
+      const validas = {}
+      lista.forEach(plato => (plato.tareas || []).forEach(tarea => {
+        const key = tarea.key || `${plato.composicion_id}-${tarea.id}`
+        if (guardadas[key]) validas[key] = true
+      }))
+      setTareasCompletadas(validas)
+    } catch { toast.error('Error cargando la producción') }
+  }
+
+  const actualizarTareaProduccion = (key, completada) => {
+    setTareasCompletadas(prev => {
+      const siguiente = { ...prev, [key]: completada }
+      if (!completada) delete siguiente[key]
+      if (modal?.id) localStorage.setItem(productionStorageKey(modal.id), JSON.stringify(siguiente))
+      return siguiente
+    })
   }
 
   const openPresupuestoPdf = () => {
@@ -834,7 +850,7 @@ export default function MenusPage() {
                         <div className="space-y-3">
                           {produccion.map((plato, pi) => {
                             const totalTareas = plato.tareas?.length || 0
-                            const allDone = totalTareas > 0 && plato.tareas.every((_, ti) => tareasCompletadas[`${pi}-${ti}`])
+                            const allDone = totalTareas > 0 && plato.tareas.every(tarea => tareasCompletadas[tarea.key || `${plato.composicion_id}-${tarea.id}`])
                             return (
                               <div key={pi} className={`border rounded-xl overflow-hidden ${allDone ? 'border-green-300' : 'border-gray-200'}`}>
                                 <div className={`flex items-center justify-between px-3 py-2 ${allDone ? 'bg-green-50' : 'bg-gray-50'}`}>
@@ -843,10 +859,10 @@ export default function MenusPage() {
                                 </div>
                                 <div className="divide-y divide-gray-100">
                                   {(plato.tareas||[]).map((tarea, ti) => {
-                                    const key = `${pi}-${ti}`
+                                    const key = tarea.key || `${plato.composicion_id}-${tarea.id}`
                                     return (
                                       <div key={ti} className={`flex items-start gap-3 px-3 py-2 ${tareasCompletadas[key] ? 'bg-green-50' : 'bg-white'}`}>
-                                        <input type="checkbox" checked={!!tareasCompletadas[key]} onChange={e => setTareasCompletadas(prev => ({...prev, [key]: e.target.checked}))}
+                                        <input type="checkbox" checked={!!tareasCompletadas[key]} onChange={e => actualizarTareaProduccion(key, e.target.checked)}
                                           className="w-4 h-4 accent-symbio-red mt-0.5 flex-shrink-0 cursor-pointer" />
                                         <div className="flex-1 min-w-0">
                                           <div className="flex items-center gap-2 flex-wrap">

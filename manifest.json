@@ -1,0 +1,9 @@
+{
+  "name": "SYMBIO by CookinUp",
+  "short_name": "SYMBIO",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f0eb",
+  "theme_color": "#1a1a1a",
+  "lang": "es"
+}

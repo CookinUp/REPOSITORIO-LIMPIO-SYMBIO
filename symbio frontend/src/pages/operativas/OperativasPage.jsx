@@ -237,10 +237,12 @@ export default function OperativasPage() {
     e.stopPropagation()
     if (!confirm('¿Eliminar esta operativa y todas sus tareas?')) return
     try {
-      await api.delete(`/operativas/${id}`)
-      toast.success('Operativa eliminada')
+      await api.delete(`/operativas/${id}?hard=1`)
+      setOperativas(prev => prev.filter(op => op.id !== id))
+      setTotal(prev => Math.max(0, prev - 1))
+      toast.success('Operativa eliminada definitivamente')
       loadOperativas()
-    } catch { toast.error('Error eliminando operativa') }
+    } catch (error) { toast.error(error.response?.data?.error || 'Error eliminando operativa') }
   }
 
   const openOp = async (op) => {

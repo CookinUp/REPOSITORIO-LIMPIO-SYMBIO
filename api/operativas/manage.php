@@ -24,9 +24,22 @@ if($method==='PUT'){
     Response::success([],'Operativa actualizada');
 }
 if($method==='DELETE'){
-    Auth::requireAdmin();Auth::blockIfReadOnly();$hard=(int)getParam('hard',0);
-    if(!$hard){Database::run('UPDATE operativas_diarias SET is_active=0,updated_at=NOW() WHERE id=?',[$id]);Response::success(['archived'=>true],'Operativa archivada');}
-    $archived=Database::get('SELECT id,is_active FROM operativas_diarias WHERE id=? AND client_id=?',[$id,$clientId]);if(!$archived)Response::notFound('Operativa no encontrada');if((int)$archived['is_active']===1)Response::error('Archiva la operativa antes de eliminarla definitivamente',409);
-    Database::run('DELETE FROM operativas_diarias WHERE id=? AND client_id=?',[$id,$clientId]);Response::success(['deleted'=>true],'Operativa eliminada definitivamente');
+    Auth::requireAdmin();Auth::blockIfReadOnly();
+    Database::beginTransaction();
+    try{
+        // Conservar el historial de stock, pero desligarlo de la operativa y sus tareas.
+        Database::run('UPDATE semielaborados_movimientos SET operativa_id=NULL,tarea_id=NULL WHERE operativa_id=?',[$id]);
+        // Borrado explícito compatible incluso si la FK ON DELETE CASCADE no está instalada.
+        Database::run('DELETE FROM operativa_tareas WHERE operativa_id=?',[$id]);
+        $deleted=Database::run('DELETE FROM operativas_diarias WHERE id=? AND client_id=?',[$id,$clientId]);
+        if($deleted->rowCount()!==1)throw new RuntimeException('No se pudo eliminar la operativa');
+        Database::commit();
+        logActivity($user['id'],$clientId,'hard_delete_operativa','operativa',$id);
+        Response::success(['deleted'=>true],'Operativa eliminada definitivamente');
+    }catch(Throwable $e){
+        Database::rollback();
+        error_log('[OPERATIVA_DELETE] '.$e->getMessage());
+        Response::error('No se pudo eliminar definitivamente la operativa',409);
+    }
 }
 Response::error('Metodo no permitido',405);
