@@ -1,16 +1,21 @@
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { Lock, Save, User, Building2, Phone, Mail, Camera, CreditCard } from 'lucide-react'
+import { Lock, Save, User, Building2, Camera, CreditCard, Download, Trash2, X, AlertTriangle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
 import useAuthStore from '../../hooks/useAuthStore'
 
 export default function ProfilePage() {
-  const { user, updateUser } = useAuthStore()
+  const { user, updateUser, clearDeletedAccount } = useAuthStore()
   const [loading, setLoading] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
   const [avatarFile, setAvatarFile] = useState(null)
   const [avatarPreview, setAvatarPreview] = useState(null)
+  const [deleteStep, setDeleteStep] = useState(0)
+  const [deleteLoading, setDeleteLoading] = useState(false)
+  const [exportLoading, setExportLoading] = useState(false)
+  const [preflight, setPreflight] = useState(null)
+  const [deleteForm, setDeleteForm] = useState({ confirmation: '', currentPassword: '', reason: '', comment: '' })
 
   const { register: regPwd, handleSubmit: handlePwd, reset: resetPwd, formState: { errors: errPwd } } = useForm()
   const { register: regProfile, handleSubmit: handleProfile, reset: resetProfile, watch: watchProfile } = useForm()
@@ -79,6 +84,45 @@ export default function ProfilePage() {
       resetPwd()
     } catch (err) { toast.error(err.response?.data?.error || 'Error') }
     finally { setLoading(false) }
+  }
+
+  const downloadMyData = async () => {
+    setExportLoading(true)
+    try {
+      const response = await api.post('/account/export', {}, { responseType: 'blob' })
+      const url = URL.createObjectURL(response.data)
+      const link = document.createElement('a'); link.href = url; link.download = `symbio_export_${new Date().toISOString().slice(0,10)}.zip`; link.click()
+      URL.revokeObjectURL(url)
+      toast.success('Exportación descargada')
+    } catch (error) { toast.error(error.response?.data?.error || 'No se pudo generar la exportación') }
+    finally { setExportLoading(false) }
+  }
+
+  const startDeletion = async () => {
+    try {
+      const response = await api.get('/account/preflight')
+      setPreflight(response.data)
+      setDeleteStep(1)
+    } catch (error) { toast.error(error.response?.data?.error || 'No se pudo revisar la cuenta') }
+  }
+
+  const deleteAccount = async () => {
+    if (preflight?.blockedByLegalRetention) {
+      const labels = { symbio_contratos: 'contratos', symbio_facturas: 'facturas', symbio_presupuestos: 'presupuestos', consultoria_facturas: 'facturas de consultoría' }
+      const details = Object.entries(preflight.legalRetention || {}).filter(([, count]) => Number(count) > 0).map(([key, count]) => `${count} ${labels[key] || key}`).join(', ')
+      toast.error(`No se puede eliminar todavía: existen documentos sujetos a conservación legal${details ? ` (${details})` : ''}.`)
+      return
+    }
+    if (deleteForm.confirmation !== 'ELIMINAR' || !deleteForm.reason || !deleteForm.currentPassword) { toast.error('Completa la confirmación, contraseña y motivo de baja'); return }
+    setDeleteLoading(true)
+    try {
+      await api.delete('/account/delete', { data: deleteForm })
+      clearDeletedAccount()
+      if ('caches' in window) { const keys = await caches.keys(); await Promise.all(keys.map(key => caches.delete(key))) }
+      if ('serviceWorker' in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(reg => reg.unregister())) }
+      window.location.replace('/cuenta-eliminada')
+    } catch (error) { toast.error(error.response?.data?.error || 'No se pudo eliminar la cuenta') }
+    finally { setDeleteLoading(false) }
   }
 
   const avatarUrl = avatarPreview || user?.avatarUrl || null
@@ -222,6 +266,46 @@ export default function ProfilePage() {
           <button type="submit" disabled={loading} className="btn-primary">{loading ? <div className="spinner w-5 h-5" /> : <><Save size={16} />Guardar contraseña</>}</button>
         </form>
       </div>
+
+      {user?.role === 'admin' && <div className="card border-2 border-red-200 bg-red-50/30">
+        <h3 className="font-bold text-lg mb-2 flex items-center gap-2 text-red-700"><AlertTriangle size={18} />Eliminar cuenta</h3>
+        <p className="text-sm text-gray-600 mb-4">Antes de eliminar tu cuenta puedes descargar una copia de tus datos.</p>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={downloadMyData} disabled={exportLoading} className="btn-secondary"><Download size={16}/>{exportLoading ? 'Generando...' : 'Descargar mis datos'}</button>
+          <button type="button" onClick={startDeletion} className="btn-danger"><Trash2 size={16}/>Eliminar mi cuenta</button>
+        </div>
+        {preflight?.blockedByLegalRetention && <p className="text-xs text-amber-700 mt-3">La eliminación automática se bloqueará mientras existan documentos sujetos a revisión de conservación legal.</p>}
+      </div>}
+
+      {deleteStep > 0 && <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6">
+          <div className="flex justify-between gap-3 mb-4"><h2 className="text-xl font-bold text-red-700">Eliminar cuenta</h2><button onClick={() => setDeleteStep(0)}><X size={20}/></button></div>
+          {deleteStep === 1 && <>
+            <h3 className="font-bold mb-3">¿Seguro que deseas eliminar tu cuenta?</h3>
+            <p className="text-sm text-gray-600 mb-2">Esta acción eliminará permanentemente todos tus datos de Symbio.</p>
+            <p className="text-sm font-semibold text-red-600 mb-6">No podrá deshacerse.</p>
+            <div className="flex gap-3"><button className="btn-secondary flex-1" onClick={() => setDeleteStep(0)}>Cancelar</button><button className="btn-danger flex-1" onClick={() => setDeleteStep(2)}>Continuar</button></div>
+          </>}
+          {deleteStep === 2 && <>
+            <label className="label">Para confirmar escribe: <strong>ELIMINAR</strong></label>
+            <input value={deleteForm.confirmation} onChange={e => setDeleteForm(p => ({...p, confirmation:e.target.value}))} className="input-field mb-4" autoComplete="off" />
+            <label className="label">Contraseña actual</label>
+            <input type="password" value={deleteForm.currentPassword} onChange={e => setDeleteForm(p => ({...p, currentPassword:e.target.value}))} className="input-field mb-5" autoComplete="current-password" />
+            <div className="flex gap-3"><button className="btn-secondary flex-1" onClick={() => setDeleteStep(1)}>Atrás</button><button disabled={deleteForm.confirmation !== 'ELIMINAR' || !deleteForm.currentPassword} className="btn-danger flex-1" onClick={() => setDeleteStep(3)}>Continuar</button></div>
+          </>}
+          {deleteStep === 3 && <>
+            <label className="label">¿Por qué abandonas Symbio?</label>
+            <select value={deleteForm.reason} onChange={e => setDeleteForm(p => ({...p, reason:e.target.value}))} className="input-field mb-4">
+              <option value="">Selecciona un motivo</option><option value="no_uso">No lo utilizo</option><option value="demasiado_caro">Es demasiado caro</option><option value="faltan_funcionalidades">Me faltan funcionalidades</option><option value="otra_plataforma">Utilizo otra plataforma</option><option value="problemas_tecnicos">Problemas técnicos</option><option value="cierre_negocio">Cierre de negocio</option><option value="otro">Otro</option>
+            </select>
+            <label className="label">Comentarios opcionales</label>
+            <textarea maxLength={500} value={deleteForm.comment} onChange={e => setDeleteForm(p => ({...p, comment:e.target.value}))} className="input-field mb-1" rows={4}/>
+            <p className="text-xs text-gray-500 mb-5">No incluyas nombres, emails, teléfonos, direcciones ni datos fiscales.</p>
+            {preflight?.blockedByLegalRetention && <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 mb-4 text-sm text-amber-800"><p className="font-bold">Supresión automática bloqueada</p><p>Existen contratos, facturas o presupuestos sujetos a revisión de conservación legal. Puedes pulsar el botón para ver el detalle exacto.</p></div>}
+            <div className="flex gap-3"><button className="btn-secondary flex-1" onClick={() => setDeleteStep(2)}>Atrás</button><button disabled={!deleteForm.reason || deleteLoading} className="btn-danger flex-1" onClick={deleteAccount}>{deleteLoading ? 'Eliminando...' : 'Eliminar definitivamente'}</button></div>
+          </>}
+        </div>
+      </div>}
 
       {/* Info licencia */}
       <div className="card bg-symbio-beige border-0">

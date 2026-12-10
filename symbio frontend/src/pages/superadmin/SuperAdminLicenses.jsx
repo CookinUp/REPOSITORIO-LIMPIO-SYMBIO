@@ -44,7 +44,26 @@ export default function SuperAdminLicenses() {
   const openEdit = (lic) => { reset({ planCode: lic.plan_code, status: lic.status, billingCycle: lic.billing_cycle || 'monthly', notes: lic.notes || '', demoEndsAt: lic.demo_ends_at ? lic.demo_ends_at.substring(0,10) : '', currentPeriodEnd: lic.current_period_end ? lic.current_period_end.substring(0,10) : '', isPerpetual: !lic.current_period_end && lic.status === 'active', maxRestaurants: lic.max_restaurants ?? '', modConsultoria: !!lic.mod_consultoria, precioConsultoria: lic.precio_consultoria || 18, modAppccRegistros: !!lic.mod_appcc_registros, precioAppccRegistros: lic.precio_appcc_registros || 25, priceMonthly: lic.price_monthly ?? '', priceYearly: lic.price_yearly ?? '' }); setModal({ type: 'edit', license: lic }) }
 
   const onActivate = async (data) => { setSaving(true); try { await api.put(`/licenses/activate/${modal.license.id}`, data); toast.success(`Licencia activada`); setModal(null); load() } catch (err) { toast.error(err.response?.data?.error || 'Error') } finally { setSaving(false) } }
-  const onEdit = async (data) => { setSaving(true); try { const payload = { ...data, currentPeriodEnd: data.isPerpetual ? '' : data.currentPeriodEnd }; await api.put(`/licenses/${modal.license.id}`, payload); toast.success('Licencia actualizada'); setModal(null); load() } catch (err) { toast.error(err.response?.data?.error || 'Error') } finally { setSaving(false) } }
+  const onEdit = async (data) => {
+    setSaving(true)
+    try {
+      const payload = {
+        ...data,
+        isPerpetual: !!data.isPerpetual,
+        currentPeriodEnd: data.isPerpetual ? '' : (data.currentPeriodEnd || ''),
+        maxRestaurants: data.maxRestaurants === '' ? null : Number(data.maxRestaurants),
+        modConsultoria: !!data.modConsultoria,
+        modAppccRegistros: !!data.modAppccRegistros,
+        precioConsultoria: Number(data.precioConsultoria || 0),
+        precioAppccRegistros: Number(data.precioAppccRegistros || 0),
+        priceMonthly: data.priceMonthly === '' ? null : Number(data.priceMonthly),
+        priceYearly: data.priceYearly === '' ? null : Number(data.priceYearly),
+      }
+      await api.put(`/licenses/${modal.license.id}`, payload)
+      toast.success('Licencia actualizada'); setModal(null); load()
+    } catch (err) { toast.error(err.response?.data?.error || 'Error al actualizar la licencia') }
+    finally { setSaving(false) }
+  }
   const suspend = async (id) => { if (!confirm('¿Suspender esta licencia?')) return; try { await api.put(`/licenses/suspend/${id}`, { reason: 'Suspendida por SuperAdmin' }); toast.success('Licencia suspendida'); load() } catch (err) { toast.error(err.response?.data?.error || 'Error') } }
   const deleteLicense = async (id, company) => { if (!confirm(`¿ELIMINAR la licencia de "${company}" y TODOS sus datos? IRREVERSIBLE.`)) return; try { await api.delete(`/licenses/${id}`); toast.success('Licencia eliminada'); load() } catch (err) { toast.error(err.response?.data?.error || 'Error') } }
 

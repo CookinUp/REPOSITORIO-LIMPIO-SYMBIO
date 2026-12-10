@@ -71,6 +71,12 @@ if($method==='PUT'){
 
 if($method==='DELETE'){
     $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
-    Response::json(['error'=>'El borrado está deshabilitado para proteger contratos históricos','code'=>'LOGICAL_DELETE_NOT_AVAILABLE'],409);
+    $contrato=Database::get('SELECT id,numero,firmado FROM symbio_contratos WHERE id=?',[$id]);
+    if(!$contrato)Response::notFound('Contrato no encontrado');
+    if((int)$contrato['firmado']===1)Response::json(['success'=>false,'error'=>'No se puede eliminar un contrato firmado por obligaciones de conservación legal','code'=>'SIGNED_CONTRACT_PROTECTED'],409);
+    $deleted=Database::run('DELETE FROM symbio_contratos WHERE id=? AND firmado=0',[$id]);
+    if($deleted->rowCount()!==1)Response::error('No se pudo eliminar el contrato',409);
+    logActivity((int)$user['id'],null,'delete_contract','symbio_contract',$id,json_encode(['numero'=>$contrato['numero']],JSON_UNESCAPED_UNICODE));
+    Response::success(['deleted'=>true],'Contrato eliminado definitivamente');
 }
 Response::error('Método no permitido',405);

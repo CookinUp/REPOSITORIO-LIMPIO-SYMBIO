@@ -187,6 +187,21 @@ class Email {
         ");
     }
 
+    public static function sendAccountDeletionNotice(string $to, string $name, string $email, string $company, string $date, string $reason, string $comment=''): bool {
+        $escape=fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+        $reasonLabels=['no_uso'=>'No lo utiliza','demasiado_caro'=>'Es demasiado caro','faltan_funcionalidades'=>'Faltan funcionalidades','otra_plataforma'=>'Utiliza otra plataforma','problemas_tecnicos'=>'Problemas tecnicos','cierre_negocio'=>'Cierre de negocio','otro'=>'Otro'];
+        $reasonText=$reasonLabels[$reason]??$reason;
+        $content='<h2>Solicitud de baja de cliente Symbio</h2>'
+            .'<div class="info-box"><strong>Usuario:</strong> '.$escape($name).'<br>'
+            .'<strong>Email:</strong> '.$escape($email).'<br>'
+            .'<strong>Empresa:</strong> '.$escape($company).'<br>'
+            .'<strong>Fecha:</strong> '.$escape($date).'<br>'
+            .'<strong>Motivo:</strong> '.$escape($reasonText).'</div>'
+            .($comment!==''?'<p><strong>Comentario anonimizado:</strong><br>'.$escape($comment).'</p>':'')
+            .'<p style="font-size:12px;color:#888">Notificacion operativa. Aplicar la politica interna de acceso y eliminacion del correo.</p>';
+        return self::send($to,'Solicitud de baja de cliente Symbio',$content);
+    }
+
     public static function sendDemoStarted(string $to, string $name): bool {
         $url = FRONTEND_URL . '/dashboard';
         return self::send($to, 'Tu demo de SYMBIO ha comenzado!', "

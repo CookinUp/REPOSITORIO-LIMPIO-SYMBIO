@@ -61,6 +61,11 @@ const useAuthStore = create((set, get) => ({
     localStorage.clear()
     set({ user: null, isAuthenticated: false })
   },
+  clearDeletedAccount: () => {
+    localStorage.clear()
+    sessionStorage.clear()
+    set({ user: null, isAuthenticated: false, isLoading: false })
+  },
   updateUser: (updates) => set(s => ({ user: { ...s.user, ...updates } })),
 }))
 export default useAuthStore

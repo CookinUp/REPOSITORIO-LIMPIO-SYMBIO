@@ -32,6 +32,7 @@ import UsersPage from './pages/admin/UsersPage'
 import DevicesPage from './pages/admin/DevicesPage'
 import LicensePage from './pages/admin/LicensePage'
 import ProfilePage from './pages/admin/ProfilePage'
+import AccountDeletedPage from './pages/account/AccountDeletedPage'
 import ConsultoriaPage from './pages/consultoria/ConsultoriaPage'
 import SuperAdminBilling from './pages/superadmin/SuperAdminBilling'
 import SuperAdminEmpresa from './pages/superadmin/SuperAdminEmpresa'
@@ -98,6 +99,7 @@ export default function App() {
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/cuenta-eliminada" element={<AccountDeletedPage />} />
       <Route path="/superadmin" element={<PrivateRoute roles={["superadmin"]}><DashboardLayout /></PrivateRoute>}>
         <Route index element={<SuperAdminDashboard />} />
         <Route path="licenses" element={<SuperAdminLicenses />} />

@@ -92,9 +92,10 @@ export default function SuperAdminContratos() {
   }
 
   const onDelete = async (c) => {
-    if (!confirm(`¿Eliminar contrato ${c.numero}?`)) return
-    try { await api.delete(`/superadmin/contratos/${c.id}`); toast.success('Eliminado'); load() }
-    catch { toast.error('Error al eliminar') }
+    if (Number(c.firmado) === 1) { toast.error('Los contratos firmados están protegidos y no pueden eliminarse'); return }
+    if (!confirm(`¿Eliminar definitivamente el contrato no firmado ${c.numero}?`)) return
+    try { await api.delete(`/superadmin/contratos/${c.id}`); toast.success('Contrato eliminado definitivamente'); load() }
+    catch (error) { toast.error(error.response?.data?.error || 'Error al eliminar el contrato') }
   }
 
   const openPdf = (c) => {

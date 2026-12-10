@@ -4,6 +4,13 @@ class Auth {
         $token=self::getBearerToken();if(!$token)Response::unauthorized('Token de autenticacion requerido');
         $payload=JWT::decode($token,JWT_SECRET);if(!$payload)Response::unauthorized('Token invalido o expirado');
         if(isset($payload['_expired']))Response::json(['error'=>'Token expirado','code'=>'TOKEN_EXPIRED'],401);
+        $userId=(int)($payload['id']??0);if(!$userId)Response::unauthorized('Token invalido');
+        $dbUser=Database::get('SELECT id,client_id,role,is_active FROM users WHERE id=?',[$userId]);
+        if(!$dbUser||(int)$dbUser['is_active']!==1)Response::unauthorized('Usuario eliminado o inactivo');
+        if(($dbUser['role']??'')!=='superadmin'){
+            $tokenClient=(int)($payload['clientId']??0);$dbClient=(int)($dbUser['client_id']??0);
+            if(!$tokenClient||$tokenClient!==$dbClient||!Database::get('SELECT id FROM clients WHERE id=? AND is_active=1',[$dbClient]))Response::unauthorized('Cuenta eliminada o inactiva');
+        }
         return $payload;
     }
     public static function requireAdmin(): array {
