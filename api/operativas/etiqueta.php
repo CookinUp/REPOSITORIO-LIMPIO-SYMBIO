@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/etiqueta-publica-service.php';
 $method=$_SERVER['REQUEST_METHOD'];
 $tokenFromGet=getParam('token','');
 if($tokenFromGet){$payload=JWT::decode($tokenFromGet,JWT_SECRET);if(!$payload||isset($payload['_expired']))Response::unauthorized('Token invalido');$user=$payload;}
@@ -67,19 +68,8 @@ if($method==='GET'){
         $alergenos=$ings;
     }
     
-    // Datos para QR
     $caducidad=$tarea['caducidad_manual']??$tarea['caducidad']??null;
     $chef=trim($tarea['chef_turno_nombre']??'');
-    $qrData=json_encode([
-        'lote'=>$lote,
-        'nombre'=>$tarea['nombre'],
-        'elaborado'=>$tarea['op_fecha'],
-        'caduca'=>$caducidad,
-        'conservacion'=>$tarea['conservacion']??'',
-        'chef'=>$chef,
-        'restaurante'=>$tarea['restaurant_name']??'',
-        'alergenos'=>array_column($alergenos,'name'),
-    ],JSON_UNESCAPED_UNICODE);
     
     // Conservación con icono
     $conserv=$tarea['conservacion']??'';
@@ -100,8 +90,10 @@ if($method==='GET'){
         $alergenosHtml.='<span style="display:inline-flex;align-items:center;gap:2px;background:#fef3c7;border:1px solid #f59e0b;border-radius:3px;padding:1px 4px;font-size:7px;color:#92400e;margin:1px">'.$icon.htmlspecialchars($a['name']).'</span>';
     }
     
-    // QR
-    $qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=80x80&data='.urlencode($qrData);
+    // QR público con token corto y alta resolución para lectura móvil.
+    try{$public=etiquetaPublicSnapshot($tarea,$clientId,$cantidad,$caducidad,$alergenos);$publicUrl=$public['url'];}
+    catch(Throwable $e){error_log('[ETIQUETA_PUBLICA] '.$e->getMessage());$publicUrl=etiquetaPublicBaseUrl().'/api/etiqueta-publica?lote='.rawurlencode($lote);}
+    $qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=12&ecc=M&data='.urlencode($publicUrl);
     
     // Logos HTML
     // Logo restaurante prominente + symbio
@@ -119,7 +111,7 @@ if($method==='GET'){
         <div class="etiqueta">
           <div class="header">
             <div class="logos">'.$logosHtml.'</div>
-            <img src="'.$qrUrl.'" style="width:50px;height:50px" alt="QR">
+            <img src="'.$qrUrl.'" class="qr-code" alt="QR de trazabilidad">
           </div>
           <div class="nombre">'.htmlspecialchars($tarea['nombre']).'</div>
           <div class="divider"></div>
@@ -153,7 +145,8 @@ if($method==='GET'){
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:Arial,Helvetica,sans-serif;background:#f0f0f0;padding:8px;}
 '.$pageStyle.'
-.header{display:flex;justify-content:space-between;align-items:flex-start;}
+.header{display:flex;justify-content:space-between;align-items:flex-start;gap:3mm;}
+.qr-code{width:28mm;height:28mm;min-width:28mm;object-fit:contain;background:#fff;padding:1.5mm;image-rendering:pixelated;}
 .logos{display:flex;align-items:center;gap:4px;}
 .nombre{font-size:10px;font-weight:700;color:#1a1a1a;line-height:1.2;margin-top:2px;}
 .divider{height:1px;background:#e5e7eb;margin:2px 0;}

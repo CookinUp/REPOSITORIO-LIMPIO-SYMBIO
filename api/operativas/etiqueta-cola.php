@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/etiqueta-publica-service.php';
 
 $tokenFromGet = urldecode(getParam('token', ''));
 if ($tokenFromGet) {
@@ -109,26 +110,10 @@ foreach ($items as $item) {
         $alergenosHtml .= '<span style="display:inline-flex;align-items:center;gap:2px;background:#fef3c7;border:1px solid #f59e0b;border-radius:3px;padding:1px 4px;font-size:7px;color:#92400e;margin:1px">' . $icon . htmlspecialchars($a['name']) . '</span>';
     }
 
-    // QR
-    $qrPublicUrl=$baseUrl.'/api/etiqueta-publica?lote='.urlencode($lote);
-    $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' . urlencode($qrPublicUrl);
-
-    // SNAPSHOT: guardar en etiquetas_generadas para que el QR funcione siempre
-    $caducidadSnap = $tarea['caducidad_manual'] ?? $tarea['caducidad'] ?? null;
-    $alergenosSnap = [];
-    if(!empty($tarea['base_recipe_id'])){
-        $alergenosSnap=Database::all("SELECT DISTINCT a.name,a.icon_file FROM base_recipe_ingredients bri JOIN products p ON bri.product_id=p.id JOIN product_allergens pa ON pa.product_id=p.id JOIN allergens a ON pa.allergen_id=a.id WHERE bri.base_recipe_id=? AND pa.contains=1",[$tarea['base_recipe_id']]);
-    }
-    if(empty($alergenosSnap)&&!empty($tarea['nombre'])){
-        $prod=Database::get("SELECT id FROM products WHERE (name=? OR name LIKE ?) AND is_active=1 LIMIT 1",[$tarea['nombre'],'%'.substr($tarea['nombre'],0,15).'%']);
-        if($prod) $alergenosSnap=Database::all("SELECT DISTINCT a.name,a.icon_file FROM product_allergens pa JOIN allergens a ON pa.allergen_id=a.id WHERE pa.product_id=? AND pa.contains=1",[$prod['id']]);
-    }
-    $restLogoSnap=$tarea['restaurant_logo']??'';
-    if($restLogoSnap&&!str_starts_with($restLogoSnap,'http'))$restLogoSnap=$baseUrl.'/uploads/'.$restLogoSnap;
-    try {
-        Database::run("INSERT INTO etiquetas_generadas (lote,client_id,restaurant_id,tarea_id,nombre,elaborado,caduca,conservacion,zona_conservacion,temperatura_objetivo,chef_turno,restaurant_name,restaurant_logo,alergenos_json,cantidad) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE caduca=VALUES(caduca),cantidad=VALUES(cantidad),alergenos_json=VALUES(alergenos_json),zona_conservacion=VALUES(zona_conservacion)",
-            [$lote,$clientId,$tarea['restaurant_id']??null,$tarea['id']??null,$tarea['nombre'],$tarea['op_fecha']??null,$caducidadSnap,$tarea['conservacion']??null,$tarea['ubicacion']??null,$tarea['temperatura_objetivo']??null,trim($tarea['chef_turno_nombre']??''),$tarea['restaurant_name']??null,$restLogoSnap,json_encode($alergenosSnap,JSON_UNESCAPED_UNICODE),$cantidad]);
-    } catch(Exception $e){ /* tabla puede no existir aún */ }
+    // QR público con token corto y alta resolución para lectura móvil.
+    try{$public=etiquetaPublicSnapshot($tarea,$clientId,$cantidad,$caducidad,$alergenos);$publicUrl=$public['url'];}
+    catch(Throwable $e){error_log('[ETIQUETA_PUBLICA_COLA] '.$e->getMessage());$publicUrl=etiquetaPublicBaseUrl().'/api/etiqueta-publica?lote='.rawurlencode($lote);}
+    $qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=12&ecc=M&data='.urlencode($publicUrl);
 
     // Logos
     if ($restaurantLogo) {
@@ -160,7 +145,7 @@ foreach ($items as $item) {
               ' . ($alergenosHtml ? '<div class="alergenos">' . $alergenosHtml . '</div>' : '<div class="sin-alergenos">✓ Sin alérgenos</div>') . '
             </div>
             <div class="etiqueta-qr">
-              <img src="' . $qrUrl . '" style="width:82px;height:82px;display:block" alt="QR">
+              <img src="' . $qrUrl . '" class="qr-code" alt="QR de trazabilidad">
               <div style="font-size:5.5px;text-align:center;color:#9ca3af;margin-top:2px;line-height:1.3">Escanea<br>para info</div>
             </div>
           </div>
@@ -192,7 +177,8 @@ body{margin:0;padding:0;}
 .etiqueta-vacia{width:99.1mm;height:57mm;border:0.3px dashed #eee;box-sizing:border-box;}
 .etiqueta-inner{display:flex;flex-direction:row;gap:3px;height:100%;align-items:stretch;}
 .etiqueta-left{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0;overflow:hidden;}
-.etiqueta-qr{display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;padding-left:3px;border-left:0.5px solid #e5e7eb;}
+.etiqueta-qr{display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;padding-left:2mm;border-left:0.5px solid #e5e7eb;background:#fff;}
+.qr-code{width:25mm;height:25mm;min-width:25mm;object-fit:contain;background:#fff;padding:1.2mm;image-rendering:pixelated;}
 .logos-small{display:flex;align-items:center;gap:3px;margin-bottom:1px;}
 .logos-small img{height:14px;object-fit:contain;}
 .nombre{font-size:11px;font-weight:700;color:#1a1a1a;line-height:1.2;margin-top:2px;}

@@ -9,68 +9,18 @@ $menuId=(int)($_GET['menu_id']??0);if(!$menuId)Response::error('ID de menú requ
 $menu=$isSA?Database::get('SELECT me.*,r.name as restaurant_name,r.logo_url as restaurant_logo FROM menus_eventos me LEFT JOIN restaurants r ON me.restaurant_id=r.id WHERE me.id=? AND me.is_active=1',[$menuId]):Database::get('SELECT me.*,r.name as restaurant_name,r.logo_url as restaurant_logo FROM menus_eventos me LEFT JOIN restaurants r ON me.restaurant_id=r.id WHERE me.id=? AND me.client_id=? AND me.is_active=1',[$menuId,$clientId]);
 if(!$menu)Response::notFound('Menú no encontrado');
 
-$composicion=Database::all('SELECT mc.*,ft.portions FROM menu_composicion mc JOIN fichas_tecnicas ft ON mc.ficha_id=ft.id WHERE mc.menu_id=?',[$menuId]);
-$copa=Database::get('SELECT * FROM menu_copa_bienvenida WHERE menu_id=? LIMIT 1',[$menuId]);
-$ingredientesMap=[];
-
+require_once __DIR__.'/shopping-list-service.php';
+if($isSA)$clientId=(int)$menu['client_id'];
+if(in_array($user['role']??'',['chef','staff'],true)&&(int)($user['restaurantId']??0)!==(int)($menu['restaurant_id']??0))Response::forbidden('Solo puedes consultar menus de tu restaurante');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');header('Pragma: no-cache');
+$shopping=(new MenuShoppingListService($clientId))->build($menu);
+$porProveedor=$shopping['por_proveedor'];$totalItems=$shopping['total'];
 function xeip($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
-
-function extractIngsIP(int $fichaId, float $factor, array &$map): void {
-    $ings=Database::all("SELECT fi.*,p.name as product_name,p.unit as product_unit,p.family_id as product_family_id,p.is_semi_processed as product_semi,s.name as supplier_name,s.logo_url as supplier_logo,s.id as supplier_id FROM ficha_ingredients fi LEFT JOIN products p ON fi.product_id=p.id LEFT JOIN suppliers s ON p.supplier_id=s.id WHERE fi.ficha_id=?",[$fichaId]);
-    foreach($ings as $ing){
-        if($ing['product_id']&&!$ing['sub_recipe_id']){
-            if(($ing['product_semi']??0)||in_array($ing['product_family_id']??0,[38,39,40,41]))continue;
-            $pid=$ing['product_id'];$qty=round((float)($ing['quantity']??0)*$factor,4);
-            if(!isset($map[$pid]))$map[$pid]=['name'=>$ing['product_name']??'','unit'=>$ing['product_unit']??'','supplier_id'=>$ing['supplier_id']??null,'supplier_name'=>$ing['supplier_name']??'','supplier_logo'=>$ing['supplier_logo']??'','total_qty'=>0];
-            $map[$pid]['total_qty']+=$qty;
-        }elseif($ing['sub_recipe_id']){
-            $sr=Database::get('SELECT * FROM base_recipes WHERE id=? AND is_active=1',[$ing['sub_recipe_id']]);
-            if($sr){$sq=(float)($ing['quantity']??0)*$factor;$nq=(float)($sr['net_quantity']??1);$visited=[];extractBaseIngsIP((int)$ing['sub_recipe_id'],$nq>0?$sq/$nq:$sq,$map,$visited);}
-        }
-    }
-}
-
-function extractBaseIngsIP(int $recipeId, float $factor, array &$map, array &$visited): void {
-    if(in_array($recipeId,$visited))return;$visited[]=$recipeId;
-    $ings=Database::all("SELECT bri.*,p.name as product_name,p.unit as product_unit,p.family_id as product_family_id,p.is_semi_processed as product_semi,s.name as supplier_name,s.logo_url as supplier_logo,s.id as supplier_id FROM base_recipe_ingredients bri LEFT JOIN products p ON bri.product_id=p.id LEFT JOIN suppliers s ON p.supplier_id=s.id WHERE bri.base_recipe_id=?",[$recipeId]);
-    foreach($ings as $ing){
-        if($ing['product_id']&&!$ing['sub_recipe_id']){
-            if(($ing['product_semi']??0)||in_array($ing['product_family_id']??0,[38,39,40,41]))continue;
-            $pid=$ing['product_id'];$qty=round((float)($ing['quantity']??0)*$factor,4);
-            if(!isset($map[$pid]))$map[$pid]=['name'=>$ing['product_name']??'','unit'=>$ing['product_unit']??'','supplier_id'=>$ing['supplier_id']??null,'supplier_name'=>$ing['supplier_name']??'','supplier_logo'=>$ing['supplier_logo']??'','total_qty'=>0];
-            $map[$pid]['total_qty']+=$qty;
-        }elseif($ing['sub_recipe_id']){
-            $sr=Database::get('SELECT * FROM base_recipes WHERE id=? AND is_active=1',[$ing['sub_recipe_id']]);
-            if($sr){$sq=(float)($ing['quantity']??0)*$factor;$nq=(float)($sr['net_quantity']??1);extractBaseIngsIP((int)$ing['sub_recipe_id'],$nq>0?$sq/$nq:$sq,$map,$visited);}
-        }
-    }
-}
-
-foreach($composicion as $item){
-    $nPax=(int)($item['n_pax']??1);$portions=max(1,(int)($item['portions']??1));
-    extractIngsIP((int)$item['ficha_id'],$nPax/$portions,$ingredientesMap);
-}
-if($copa&&$copa['aperitivo_ficha_id']){
-    $fa=Database::get('SELECT portions FROM fichas_tecnicas WHERE id=?',[$copa['aperitivo_ficha_id']]);
-    extractIngsIP((int)$copa['aperitivo_ficha_id'],1/max(1,(int)($fa['portions']??1)),$ingredientesMap);
-}
-
-// Agrupar por proveedor
-$porProveedor=[];
-foreach($ingredientesMap as $ing){
-    $sup=$ing['supplier_name']?:'Sin proveedor';
-    if(!isset($porProveedor[$sup]))$porProveedor[$sup]=['supplier_name'=>$sup,'supplier_logo'=>$ing['supplier_logo']??'','items'=>[]];
-    $ing['total_qty']=round($ing['total_qty'],3);
-    $porProveedor[$sup]['items'][]=$ing;
-}
-ksort($porProveedor);
-foreach($porProveedor as &$prov){usort($prov['items'],fn($a,$b)=>strcmp($a['name'],$b['name']));}
 
 $logoSymbio='https://symbio.cookinup.es/logo-symbio.png';
 $restaurantLogo=$menu['restaurant_logo']??'';
 if($restaurantLogo&&!str_starts_with($restaurantLogo,'http'))$restaurantLogo='https://symbio.cookinup.es/uploads/'.$restaurantLogo;
 $fechaHoy=date('d/m/Y');
-$totalItems=count($ingredientesMap);
 
 // Generar filas por proveedor
 $provRows='';

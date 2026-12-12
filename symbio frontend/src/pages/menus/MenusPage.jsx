@@ -150,7 +150,7 @@ export default function MenusPage() {
 
   const loadIngredientesMenu = async () => {
     if (!modal?.id) return
-    try { const r = await api.get(`/menus/ingredientes/${modal.id}`); setIngredientes(r.data.ingredientes || []) } catch {}
+    try { const r = await api.get(`/menus/ingredientes/${modal.id}`, { params: { _: Date.now() }, headers: { 'Cache-Control': 'no-cache' } }); setIngredientes(r.data.ingredientes || []) } catch {}
   }
 
   const guardarSnapshot = async (nota = '') => {
@@ -172,32 +172,28 @@ export default function MenusPage() {
     } catch { toast.error('Error actualizando estado') }
   }
 
-  const productionStorageKey = (menuId) => `symbio-menu-production-${menuId}`
-
   const loadProduccionMenu = async () => {
     if (!modal?.id) return
     try {
-      const r = await api.get(`/menus/produccion/${modal.id}`)
+      const r = await api.get(`/menus/produccion/${modal.id}`, { params: { _: Date.now() } })
       const lista = r.data.produccion || []
       setProduccion(lista)
-      let guardadas = {}
-      try { guardadas = JSON.parse(localStorage.getItem(productionStorageKey(modal.id)) || '{}') } catch {}
-      const validas = {}
-      lista.forEach(plato => (plato.tareas || []).forEach(tarea => {
-        const key = tarea.key || `${plato.composicion_id}-${tarea.id}`
-        if (guardadas[key]) validas[key] = true
-      }))
-      setTareasCompletadas(validas)
+      const sincronizadas = {}
+      lista.forEach(plato => (plato.tareas || []).forEach(tarea => { if (tarea.completada) sincronizadas[tarea.key || `${plato.composicion_id}-${tarea.id}`] = true }))
+      setTareasCompletadas(sincronizadas)
     } catch { toast.error('Error cargando la producción') }
   }
 
-  const actualizarTareaProduccion = (key, completada) => {
-    setTareasCompletadas(prev => {
-      const siguiente = { ...prev, [key]: completada }
-      if (!completada) delete siguiente[key]
-      if (modal?.id) localStorage.setItem(productionStorageKey(modal.id), JSON.stringify(siguiente))
-      return siguiente
-    })
+  const actualizarTareaProduccion = async (key, completada) => {
+    if (!modal?.id) return
+    setTareasCompletadas(prev => ({ ...prev, [key]: completada }))
+    try {
+      await api.post(`/menus/produccion/${modal.id}`, { taskKey: key, completada })
+      await loadProduccionMenu()
+    } catch {
+      setTareasCompletadas(prev => ({ ...prev, [key]: !completada }))
+      toast.error('No se pudo sincronizar la tarea')
+    }
   }
 
   const openPresupuestoPdf = () => {
@@ -333,7 +329,7 @@ export default function MenusPage() {
 
   const openIngPdf = () => {
     const token = localStorage.getItem('accessToken')
-    window.open(`/api/menus/ingredientes-pdf/${modal.id}?token=${token}`, '_blank')
+    window.open(`/api/menus/ingredientes-pdf/${modal.id}?token=${token}&_=${Date.now()}`, '_blank')
   }
 
   // Cálculos valoración
