@@ -5,6 +5,13 @@ import api from '../../utils/api'
 import toast from 'react-hot-toast'
 import useAuthStore from '../../hooks/useAuthStore'
 
+const APPCC_V2_TYPE_MAP = {
+  camara_refrigerada: 'temperatura', camara_congelacion: 'temperatura', bano_maria: 'temperatura', horno: 'temperatura', plancha: 'temperatura', servicio: 'temperatura',
+  abatidor: 'abatimiento', aceite: 'aceite', freidora: 'aceite', agua: 'agua', agua_cloro: 'agua',
+  superficie: 'limpieza', utensilio: 'limpieza', lavavajillas: 'lavavajillas', plaga: 'plagas', personal: 'formacion',
+  trazabilidad: 'trazabilidad', recepcion: 'recepcion', anisakis: 'anisakis', desinfeccion_verduras: 'verduras', produccion: 'produccion',
+}
+
 const ESTADO_CONFIG = {
   correcto: { label: 'Correcto', color: 'badge-green', icon: '✓' },
   incidencia: { label: 'Incidencia', color: 'badge-red', icon: '⚠' },
@@ -41,12 +48,14 @@ export default function RegistrosPage() {
     try {
       const params = new URLSearchParams()
       if (filterEquipo) params.set('equipo_id', filterEquipo)
-      if (filterRestaurant) params.set('restaurant_id', filterRestaurant)
+      const effectiveRestaurant = filterRestaurant || ((isChef || isStaff) ? String(user?.restaurantId || '') : '')
+      if (effectiveRestaurant) params.set('restaurant_id', effectiveRestaurant)
       if (filterFecha) params.set('fecha', filterFecha)
       else if (filterMes) params.set('mes', filterMes)
       const equiposParams = filterRestaurant ? `?restaurant_id=${filterRestaurant}` : ''
+      const recordsEndpoint = effectiveRestaurant ? `/appcc-registros/v2/combined?${params}` : `/appcc-registros/registros?${params}`
       const [r1, r2] = await Promise.all([
-        api.get(`/appcc-registros/registros?${params}`),
+        api.get(recordsEndpoint),
         api.get(`/appcc-registros/equipos${equiposParams}`),
       ])
       setRegistros(r1.data.registros || [])
@@ -67,17 +76,18 @@ export default function RegistrosPage() {
     } catch { toast.error('Error verificando alertas') }
   }
 
-  const resolverIncidencia = (registroId) => {
+  const resolverIncidencia = (registroId, sourceVersion = 1) => {
     setResolverTexto('')
-    setResolverModal(registroId)
+    setResolverModal({ id: registroId, sourceVersion })
   }
 
   const confirmarResolver = async () => {
     if (!resolverTexto.trim()) { toast.error('Describe la acción correctora'); return }
     try {
-      await api.post('/appcc-registros/registros', { 
+      const endpoint = Number(resolverModal?.sourceVersion) === 2 ? '/appcc-registros/v2/registros' : '/appcc-registros/registros'
+      await api.post(endpoint, {
         action: 'resolver',
-        id: resolverModal,
+        id: resolverModal?.id,
         accionCorrectora: resolverTexto.trim(), 
         accionFecha: new Date().toISOString().split('T')[0] 
       })
@@ -109,19 +119,16 @@ export default function RegistrosPage() {
     if (!form.equipoId) { toast.error('Selecciona un equipo'); return }
     setSaving(true)
     try {
-      // Serializar filas dinámicas de producción
+      // En V2 las filas dinámicas se envían estructuradas; V1 conserva la serialización heredada.
       const eq = equipos.find(e => e.id == form.equipoId)
+      const isV2 = !!APPCC_V2_TYPE_MAP[eq?.tipo]
       let tempVal = form.temperatura
       let numVal = form.valorNumerico
-      if (eq?.tipo === 'produccion') {
+      if (eq?.tipo === 'produccion' && !isV2) {
         const mpFilled = mpRows.filter(r => r.materia || r.lote || r.cantidad)
         const pccFilled = pccRows.filter(r => r.etapa || r.valor)
-        if (mpFilled.length > 0) {
-          tempVal = mpFilled.map(r => [r.materia, r.proveedor, r.lote, r.cantidad].filter(Boolean).join(' | ')).join('\n')
-        }
-        if (pccFilled.length > 0) {
-          numVal = pccFilled.map(r => [r.hora, r.etapa, r.parametro, r.limite, r.valor, r.conforme].filter(Boolean).join(' | ')).join('\n')
-        }
+        if (mpFilled.length > 0) tempVal = mpFilled.map(r => [r.materia, r.proveedor, r.lote, r.cantidad].filter(Boolean).join(' | ')).join('\n')
+        if (pccFilled.length > 0) numVal = pccFilled.map(r => [r.hora, r.etapa, r.parametro, r.limite, r.valor, r.conforme].filter(Boolean).join(' | ')).join('\n')
       }
       // Serializar campos de aceite/freidora
       if (eq?.tipo === 'aceite' || eq?.tipo === 'freidora') {
@@ -143,7 +150,8 @@ export default function RegistrosPage() {
         form.metodoLimpieza = metodo === 'visual' ? 'Observación visual' : 'Medidor digital'
       }
 
-      await api.post('/appcc-registros/registros', { 
+      const saveEndpoint = APPCC_V2_TYPE_MAP[eq?.tipo] ? '/appcc-registros/v2/registros' : '/appcc-registros/registros'
+      await api.post(saveEndpoint, {
         ...form,
         temperatura: tempVal,
         valorNumerico: numVal,
@@ -151,18 +159,23 @@ export default function RegistrosPage() {
         metodoLimpieza: form.metodoLimpieza || null, 
         verificadoPor: form.verificadoPor || null,
         codigoEquipo: form.codigoEquipo || null,
-        nombreItem: form.nombreItem || null
+        nombreItem: form.nombreItem || null,
+        fotoUrl: form.fotoEtiqueta || null,
+        materiasPrimas: mpRows.filter(r => r.materia || r.lote || r.cantidad),
+        puntosCriticos: pccRows.filter(r => r.etapa || r.valor),
       })
       toast.success('Registro guardado')
       setModal(null)
-      load()
+      if (APPCC_V2_TYPE_MAP[eq?.tipo] && !filterRestaurant) setFilterRestaurant(String(eq.restaurant_id))
+      else load()
     } catch (e) { toast.error(e.response?.data?.error || 'Error') }
     finally { setSaving(false) }
   }
 
-  const validar = async (id) => {
+  const validar = async (id, sourceVersion = 1) => {
     try {
-      await api.post('/appcc-registros/registros', { action: 'validar', id })
+      const endpoint = Number(sourceVersion) === 2 ? '/appcc-registros/v2/registros' : '/appcc-registros/registros'
+      await api.post(endpoint, { action: 'validar', id })
       toast.success('Registro validado')
       load()
     } catch (e) { toast.error(e.response?.data?.error || 'Error') }
@@ -269,17 +282,17 @@ export default function RegistrosPage() {
                   </div>
                   <div className="flex flex-col gap-1 flex-shrink-0">
                     {r.estado === 'incidencia' && !r.accion_correctora && (isAdmin || isChef) && (
-                      <button type="button" onClick={() => resolverIncidencia(r.id)} className="btn-danger btn-sm text-xs">
+                      <button type="button" onClick={() => resolverIncidencia(r.id, r.source_version)} className="btn-danger btn-sm text-xs">
                         🔧 Resolver
                       </button>
                     )}
                     {!r.validado && (isAdmin || isChef) && (
-                      <button type="button" onClick={() => validar(r.id)} className="btn-secondary btn-sm flex-shrink-0 text-xs">&#10003; Validar</button>
+                      <button type="button" onClick={() => validar(r.id, r.source_version)} className="btn-secondary btn-sm flex-shrink-0 text-xs">&#10003; Validar</button>
                     )}
-                    {r.equipo_tipo === 'personal' && (
+                    {(r.equipo_tipo === 'personal' || r.tipo_registro === 'formacion_personal') && (
                       <button type="button" onClick={() => {
                         const token = encodeURIComponent(localStorage.getItem('accessToken') || '')
-                        window.open(`/api/appcc-registros/formacion-pdf/${r.id}?token=${token}`, '_blank')
+                        window.open(`/api/appcc-registros/formacion-pdf/${r.id}?version=${r.source_version || 1}&token=${token}`, '_blank')
                       }} className="btn-secondary btn-sm flex-shrink-0 text-xs">&#128196; Acta PDF</button>
                     )}
                   </div>
@@ -402,6 +415,14 @@ export default function RegistrosPage() {
                   <div className="space-y-2 p-3 bg-cyan-50 rounded-lg border border-cyan-200">
                     <p className="text-xs font-semibold text-cyan-800 uppercase tracking-wide">🌡️ Datos de abatimiento</p>
                     <div>
+                      <label className="label text-xs">Tipo de abatimiento *</label>
+                      <select value={form.tipoAbatimiento||''} onChange={e=>setForm(f=>({...f,tipoAbatimiento:e.target.value}))} className="input-field text-sm">
+                        <option value="">Seleccionar...</option>
+                        <option value="positivo">Positivo — hasta ≤ 10°C en ≤ 120 min</option>
+                        <option value="negativo">Negativo — hasta ≤ -18°C en ≤ 240 min</option>
+                      </select>
+                    </div>
+                    <div>
                       <label className="label text-xs">Producto abatido</label>
                       <input type="text" placeholder="Ej: Caldo de pollo, Crema de verduras..." value={form.nombreItem||''} onChange={e=>setForm(f=>({...f,nombreItem:e.target.value}))} className="input-field text-sm" />
                     </div>
@@ -423,20 +444,31 @@ export default function RegistrosPage() {
                       <div>
                         <label className="label text-xs">Temp. salida (°C)</label>
                         <input type="number" step="0.1" placeholder="Ej: 3" value={form.valorNumerico||''} onChange={e=>setForm(f=>({...f,valorNumerico:e.target.value}))} className="input-field text-sm" />
-                        {form.valorNumerico && (() => {
+                        {form.valorNumerico && form.tipoAbatimiento && (() => {
                           const tSalida = parseFloat(form.valorNumerico)
-                          const ok = tSalida <= 10
-                          return <p className={`text-xs mt-1 font-medium ${ok ? 'text-green-600' : 'text-red-600'}`}>{ok ? '✅ Temp. salida correcta (≤ 10°C)' : '❌ Temp. salida fuera de rango (debe ser ≤ 10°C)'}</p>
+                          const limite = form.tipoAbatimiento === 'negativo' ? -18 : 10
+                          const ok = tSalida <= limite
+                          return <p className={`text-xs mt-1 font-medium ${ok ? 'text-green-600' : 'text-red-600'}`}>{ok ? `✅ Temp. salida correcta (≤ ${limite}°C)` : `❌ Temp. salida fuera de rango (debe ser ≤ ${limite}°C)`}</p>
                         })()}
                       </div>
                     </div>
+                    {form.productoLimpieza && form.metodoLimpieza && form.tipoAbatimiento && (() => {
+                      const [eh, em] = form.productoLimpieza.split(':').map(Number)
+                      const [sh, sm] = form.metodoLimpieza.split(':').map(Number)
+                      let minutes = sh * 60 + sm - (eh * 60 + em); if (minutes < 0) minutes += 1440
+                      const maxMinutes = form.tipoAbatimiento === 'negativo' ? 240 : 120
+                      const tempLimit = form.tipoAbatimiento === 'negativo' ? -18 : 10
+                      const tempOk = form.valorNumerico !== '' && form.valorNumerico !== undefined && Number(form.valorNumerico) <= tempLimit
+                      const ok = minutes <= maxMinutes && tempOk
+                      return <div className={`text-xs rounded p-2 font-semibold ${ok ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{ok ? `✅ Conforme: ${minutes} min y ${form.valorNumerico}°C` : `❌ No conforme: límite ≤ ${tempLimit}°C en ≤ ${maxMinutes} min; resultado ${minutes} min y ${form.valorNumerico || 'sin temperatura'}°C`}</div>
+                    })()}
                     <div className="text-xs bg-cyan-100 rounded p-2 text-cyan-700">
-                      ⚠️ Límite crítico: De 65°C a ≤ 10°C en menos de 2h (abatimiento positivo) | De 65°C a ≤ -18°C en menos de 4h (abatimiento negativo)
+                      Límites críticos configurados por el plan APPCC: positivo ≤ 10°C/120 min; negativo ≤ -18°C/240 min. Validar con el responsable APPCC del establecimiento. Base general: Reglamento (CE) 852/2004 y procedimientos APPCC del establecimiento.
                     </div>
                   </div>
                 )}
               {/* Formulario genérico - oculto para tipos con formulario específico */}
-              {!['anisakis','desinfeccion_verduras','aceite','freidora'].includes(equipos.find(e => e.id == form.equipoId)?.tipo) && (<>
+              {!['anisakis','desinfeccion_verduras','aceite','freidora','abatidor','trazabilidad','produccion','lavavajillas','recepcion','personal','plaga','superficie','utensilio'].includes(equipos.find(e => e.id == form.equipoId)?.tipo) && (<>
               <div><label className="label">Estado *</label>
                 <div className="flex gap-2">
                   {Object.entries(ESTADO_CONFIG).map(([k,v]) => (
@@ -446,7 +478,7 @@ export default function RegistrosPage() {
                   ))}
                 </div>
               </div>
-              {equipos.find(e => e.id == form.equipoId)?.tipo?.includes('camara') || equipos.find(e => e.id == form.equipoId)?.tipo?.includes('freidora') || equipos.find(e => e.id == form.equipoId)?.tipo?.includes('bano') || equipos.find(e => e.id == form.equipoId)?.tipo === 'servicio' ? (
+              {['camara_refrigerada','camara_congelacion','bano_maria','horno','plancha','servicio'].includes(equipos.find(e => e.id == form.equipoId)?.tipo) ? (
                 <div>
                   <label className="label">Temperatura (°C)</label>
                   <input type="number" step="0.1" value={form.temperatura??''} onChange={e=>setForm(f=>({...f,temperatura:e.target.value}))} className="input-field text-lg font-bold" placeholder="Ej: 4.5" />
@@ -456,10 +488,11 @@ export default function RegistrosPage() {
                     const t = parseFloat(form.temperatura)
                     const tMin = eq.temperatura_min ?? -999
                     const tMax = eq.temperatura_max ?? 999
-                    const ok = t >= tMin && t <= tMax
+                    const ok = eq.tipo === 'camara_congelacion' ? t <= tMax : t >= tMin && t <= tMax
+                    const range = eq.tipo === 'camara_congelacion' ? `≤ ${tMax}°C` : tMax >= 999 ? `≥ ${tMin}°C` : `${tMin}°C - ${tMax}°C`
                     return ok
-                      ? <p className="text-green-600 text-xs mt-1 font-medium">✅ Temperatura dentro del rango correcto ({tMin}°C - {tMax}°C)</p>
-                      : <p className="text-red-600 text-xs mt-1 font-bold">❌ FUERA DE RANGO — Acción correctora obligatoria ({tMin}°C - {tMax}°C)</p>
+                      ? <div className="mt-2 rounded-lg bg-green-100 border border-green-300 p-2 text-green-700 text-sm font-bold text-center">✅ CORRECTO — {t}°C cumple {range}</div>
+                      : <div className="mt-2 rounded-lg bg-red-100 border border-red-300 p-2 text-red-700 text-sm font-bold text-center">❌ INCORRECTO — {t}°C no cumple {range}</div>
                   })()}
                 </div>
               ) : (
@@ -1126,10 +1159,10 @@ export default function RegistrosPage() {
                     ⚠️ Refrigerados: ≤ 5°C | Congelados: ≤ -18°C | Verificar etiquetado y fechas
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="label text-xs">Producto / Proveedor *</label>
-                      <input type="text" placeholder="Ej: Pescado fresco — Proveedor X" value={form.nombreItem||''} onChange={e=>setForm(f=>({...f,nombreItem:e.target.value}))} className="input-field text-sm" />
-                    </div>
+                    <div><label className="label text-xs">Producto *</label><input type="text" placeholder="Ej: Pescado fresco" value={form.nombreItem||''} onChange={e=>setForm(f=>({...f,nombreItem:e.target.value}))} className="input-field text-sm" /></div>
+                    <div><label className="label text-xs">Proveedor *</label><input type="text" placeholder="Nombre del proveedor" value={form.proveedor||''} onChange={e=>setForm(f=>({...f,proveedor:e.target.value}))} className="input-field text-sm" /></div>
+                    <div><label className="label text-xs">Tipo de producto *</label><select value={form.tipoProducto||''} onChange={e=>setForm(f=>({...f,tipoProducto:e.target.value,superficieZona:e.target.value}))} className="input-field text-sm"><option value="">Seleccionar...</option><option value="ambiente">Ambiente</option><option value="refrigerado">Refrigerado</option><option value="congelado">Congelado</option></select></div>
+                    <div><label className="label text-xs">Lote</label><input type="text" placeholder="Lote" value={form.puntoMedicion||''} onChange={e=>setForm(f=>({...f,puntoMedicion:e.target.value}))} className="input-field text-sm" /></div>
                     <div>
                       <label className="label text-xs">Temperatura recepción (°C)</label>
                       <input type="number" step="0.1" placeholder="Ej: 4" value={form.temperatura||''} onChange={e=>setForm(f=>({...f,temperatura:e.target.value}))} className={`input-field text-sm ${form.temperatura ? (tempOk ? 'border-green-400 bg-green-50' : 'border-red-400 bg-red-50') : ''}`} />
@@ -1260,7 +1293,7 @@ export default function RegistrosPage() {
                 )
               })()}
 
-              {['superficie','utensilio','lavavajillas','freidora','horno','plancha','otro'].includes(equipos.find(e => e.id == form.equipoId)?.tipo) && (
+              {['superficie','utensilio'].includes(equipos.find(e => e.id == form.equipoId)?.tipo) && (
                 <div className="bg-green-50 border border-green-200 rounded-xl p-3 space-y-3">
                   <p className="text-xs font-bold text-green-800">🧹 Datos de limpieza</p>
                   {/* Selector de superficie específica */}
@@ -1310,7 +1343,7 @@ export default function RegistrosPage() {
                     </div>
                   )}
                   {/* Selector de equipo específico */}
-                  {['utensilio','freidora','horno','plancha','otro'].includes(equipos.find(e => e.id == form.equipoId)?.tipo) && (
+                  {equipos.find(e => e.id == form.equipoId)?.tipo === 'utensilio' && (
                     <div>
                       <label className="label text-xs">Equipo / Utensilio limpiado *</label>
                       <select value={form.superficieZona||''} onChange={e=>setForm(f=>({...f,superficieZona:e.target.value}))} className="input-field text-sm">

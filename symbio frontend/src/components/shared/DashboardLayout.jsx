@@ -270,7 +270,15 @@ export default function DashboardLayout() {
       items: [
         { to: '/dashboard/operativas', icon: ClipboardList, label: 'Operativas' },
         { to: '/dashboard/semielaborados', icon: Package, label: 'Inventario Stock' },
-        { to: '/dashboard/appcc-registros', icon: ClipboardCheck, label: 'Registros APPCC' },
+      ]
+    }] : []),
+    ...(user?.mod_appcc_registros ? [{
+      label: 'APPCC', icon: ClipboardCheck,
+      items: [
+        { to: '/dashboard/appcc-registros', icon: ClipboardCheck, label: 'Panel APPCC' },
+        { to: '/dashboard/appcc-registros/equipos', icon: Settings, label: 'Equipos y plantillas' },
+        { to: '/dashboard/appcc-registros/registros', icon: FileText, label: 'Registros de control' },
+        { to: '/dashboard/appcc-registros/cierres', icon: ShieldCheck, label: 'Cierres e informes' },
       ]
     }] : []),
     // CHAT - disponible para Symbio One y Enterprise (no cocineros)

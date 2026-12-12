@@ -16,7 +16,12 @@ export default function APPCCRegistrosPage() {
     api.get('/licenses/my-license')
       .then(r => {
         const lic = r.data.license
-        setHasAccess(lic?.mod_appcc_registros || user?.role === 'superadmin')
+        const access = lic?.mod_appcc_registros || user?.role === 'superadmin'
+        setHasAccess(access)
+        if (access) {
+          const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+          api.get('/appcc-registros/v2/kpi', { params: { local_date: localDate } }).then(k => setStats(k.data)).catch(() => setStats(null))
+        }
       })
       .catch(() => setHasAccess(false))
   }, [])
@@ -54,6 +59,15 @@ export default function APPCCRegistrosPage() {
           <p className="text-sm text-gray-500 mt-1">Gestión de controles sanitarios y trazabilidad</p>
         </div>
       </div>
+
+      {stats && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className={`card text-center ${stats.appccDiasSin > 0 ? 'bg-orange-50 border border-orange-200' : 'bg-green-50 border border-green-200'}`}><p className={`text-2xl font-bold ${stats.appccDiasSin > 0 ? 'text-orange-600' : 'text-green-600'}`}>{stats.appccCumplimiento ?? 0}%</p><p className="text-xs text-gray-500">Cumplimiento APPCC</p></div>
+          <div className="card text-center"><p className="text-2xl font-bold text-green-600">{stats.appccDiasCon ?? 0}</p><p className="text-xs text-gray-500">Días con registros</p></div>
+          <div className={`card text-center ${stats.appccDiasSin > 0 ? 'bg-orange-50 border border-orange-200' : ''}`}><p className={`text-2xl font-bold ${stats.appccDiasSin > 0 ? 'text-orange-600' : 'text-green-600'}`}>{stats.appccDiasSin ?? 0}</p><p className="text-xs text-gray-500">Días sin registros</p></div>
+          <div className={`card text-center ${stats.incidenciasAppcc > 0 ? 'bg-red-50 border border-red-200' : ''}`}><p className={`text-2xl font-bold ${stats.incidenciasAppcc > 0 ? 'text-red-600' : 'text-green-600'}`}>{stats.incidenciasAppcc ?? 0}</p><p className="text-xs text-gray-500">Incidencias abiertas</p></div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <NavLink to="equipos" className="card-hover flex items-center gap-4 p-5">

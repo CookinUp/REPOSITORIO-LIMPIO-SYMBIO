@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/v2/report-data.php';
 $tokenFromGet=urldecode(getParam('token',''));
 if($tokenFromGet){$payload=JWT::decode($tokenFromGet,JWT_SECRET);if(!$payload||isset($payload['_expired']))Response::unauthorized('Token invalido');$user=$payload;}
 else{$user=Auth::authenticate();}
@@ -8,14 +9,14 @@ $restaurantId=(int)($_GET['restaurant_id']??0);
 $mes=getParam('mes',date('Y-m'));
 if(!$restaurantId)Response::error('Restaurante requerido',400);
 
-$rest=Database::get('SELECT * FROM restaurants WHERE id=? AND client_id=? AND is_active=1',[$restaurantId,$clientId]);
-if(!$rest)Response::notFound('Restaurante no encontrado');
+$rest=appccReportRestaurant($restaurantId,$clientId,$user);
 
 $cierre=Database::get('SELECT cm.*,r.name as restaurant_name FROM appcc_cierres_mes cm LEFT JOIN restaurants r ON cm.restaurant_id=r.id WHERE cm.restaurant_id=? AND cm.mes_anio=? AND cm.client_id=?',[$restaurantId,$mes,$clientId]);
 
-$equipos=Database::all("SELECT ae.*,(SELECT COUNT(*) FROM appcc_registros ar WHERE ar.equipo_id=ae.id AND ar.mes_anio=?) as total_registros,(SELECT COUNT(*) FROM appcc_registros ar WHERE ar.equipo_id=ae.id AND ar.mes_anio=? AND ar.estado='correcto') as correctos,(SELECT COUNT(*) FROM appcc_registros ar WHERE ar.equipo_id=ae.id AND ar.mes_anio=? AND ar.estado='incidencia') as incidencias FROM appcc_equipos ae WHERE ae.restaurant_id=? AND ae.activo=1 ORDER BY ae.tipo,ae.nombre",[$mes,$mes,$mes,$restaurantId]);
-
-$registros=Database::all("SELECT ar.*,ae.nombre as equipo_nombre,ae.tipo as equipo_tipo FROM appcc_registros ar JOIN appcc_equipos ae ON ar.equipo_id=ae.id WHERE ar.restaurant_id=? AND ar.mes_anio=? AND ar.client_id=? ORDER BY ae.tipo,ae.nombre,ar.fecha,ar.hora",[$restaurantId,$mes,$clientId]);
+$registros=appccReportRows($restaurantId,$mes,$clientId,$user);
+$equipos=Database::all('SELECT * FROM appcc_equipos WHERE restaurant_id=? AND client_id=? AND activo=1 ORDER BY tipo,nombre',[$restaurantId,$clientId]);
+$statsByEquipment=[];foreach($registros as $r){$key=(int)($r['equipo_id']??0);if(!$key)continue;if(!isset($statsByEquipment[$key]))$statsByEquipment[$key]=['total'=>0,'correctos'=>0,'incidencias'=>0];$statsByEquipment[$key]['total']++;if($r['estado']==='correcto')$statsByEquipment[$key]['correctos']++;if($r['estado']==='incidencia')$statsByEquipment[$key]['incidencias']++;}
+foreach($equipos as &$eq){$st=$statsByEquipment[(int)$eq['id']]??['total'=>0,'correctos'=>0,'incidencias'=>0];$eq['total_registros']=$st['total'];$eq['correctos']=$st['correctos'];$eq['incidencias']=$st['incidencias'];}
 
 try{$emp=Database::get('SELECT * FROM superadmin_empresa ORDER BY id LIMIT 1');}catch(Exception $e){$emp=null;}
 $emp=$emp??['company_name'=>'CookinUp Servicios Gastronomicos'];
@@ -55,13 +56,13 @@ foreach($equipos as $eq){
             <span class='equipo-stats' style='color:$color'>$pct% cumplimiento ({$eq['correctos']}/{$eq['total_registros']})</span>
         </div>";
     if(!empty($regs)){
-        $equiposHtml.="<table><thead><tr><th>Fecha</th><th>Hora</th><th>Temperatura</th><th>Estado</th><th>Firmado por</th><th>Observaciones</th><th>Validado</th></tr></thead><tbody>";
+        $equiposHtml.="<table><thead><tr><th>Fecha</th><th>Hora</th><th>Control / resultado</th><th>Estado</th><th>Firmado por</th><th>Observaciones</th><th>Validado</th></tr></thead><tbody>";
         foreach($regs as $r){
             $estColor=$r['estado']==='correcto'?'#27ae60':($r['estado']==='incidencia'?'#c0392b':'#888');
             $equiposHtml.="<tr class='".($r['estado']==='incidencia'?'incidencia':'')."'>
                 <td>".date('d/m/Y',strtotime($r['fecha']))."</td>
                 <td>".($r['hora']?substr($r['hora'],0,5):'-')."</td>
-                <td>".($r['temperatura']!==null?$r['temperatura'].'°C':($r['valor_numerico']!==null?$r['valor_numerico']:'—'))."</td>
+                <td>".xe($r['detalle'])." <small style='color:#999'>(V".(int)$r['source_version'].")</small></td>
                 <td><span style='color:$estColor;font-weight:700'>".xe($r['estado'])."</span></td>
                 <td>".xe($r['firmado_por_nombre'])."</td>
                 <td>".xe(substr($r['observaciones']??'',0,50))."</td>
@@ -78,10 +79,9 @@ foreach($equipos as $eq){
     $equiposHtml.="</div>";
 }
 
-$totalReg=count($registros);
-$totalCorrectos=count(array_filter($registros,fn($r)=>$r['estado']==='correcto'));
-$totalIncidencias=count(array_filter($registros,fn($r)=>$r['estado']==='incidencia'));
-$pctGlobal=$totalReg>0?round($totalCorrectos/$totalReg*100):0;
+$globalStats=appccReportStats($registros);
+$totalReg=$globalStats['total'];$totalCorrectos=$globalStats['correctos'];$totalIncidencias=$globalStats['incidencias'];$pctGlobal=round($globalStats['pct']);
+$isPartial=getParam('parcial','')==='1';
 
 header('Content-Type: text/html; charset=UTF-8');
 ?>
@@ -128,7 +128,7 @@ tr.accion td{background:#fff8e1;font-size:8px;color:#856404;}
     <?php if(!$logoRestaurante&&!$logoCliente):?><img src="<?=$logoSymbio?>" style="height:32px;object-fit:contain;" onerror="this.style.display='none'"><?php endif;?>
   </div>
   <div class="header-right">
-    <h1>REGISTROS DE CONTROL APPCC</h1>
+    <h1><?=$isPartial?'INFORME PARCIAL APPCC':'CIERRE MENSUAL APPCC'?></h1>
     <h2><?=xe($rest['name'])?> &nbsp;|&nbsp; <?=$mesLabel?></h2>
     <p style="font-size:8px;color:#666;"><?=xe($adminCompany)?> | Generado: <?=$fechaHoy?></p>
   </div>

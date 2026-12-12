@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/../appcc-registros/v2/kpi-data.php';
 if($_SERVER['REQUEST_METHOD']!=='GET')Response::error('Metodo no permitido',405);
 $user=Auth::authenticate();Auth::requireActiveLicense($user);
 $clientId=(int)($user['clientId']??$user['client_id']??0);
@@ -29,14 +30,11 @@ $mesActual=date('Y-m');
 $operativasStats=safeGet("SELECT COUNT(*) as total,SUM(CASE WHEN estado='cerrada' THEN 1 ELSE 0 END) as completadas FROM operativas_diarias WHERE client_id=? AND DATE_FORMAT(fecha,'%Y-%m')=?",[$clientId,$mesActual]);
 $stockBajo=safeCount("SELECT COUNT(*) as cnt FROM semielaborados_stock WHERE client_id=? AND is_active=1 AND cantidad_minima>0 AND cantidad_disponible<cantidad_minima",[$clientId]);
 $alertasPendientes=safeCount("SELECT COUNT(*) as cnt FROM stock_alertas WHERE client_id=? AND leida=0",[$clientId]);
-$incidenciasAppcc=safeCount("SELECT COUNT(*) as cnt FROM appcc_registros WHERE client_id=? AND estado='incidencia' AND (accion_correctora IS NULL OR accion_correctora='')",[$clientId]);
-
-// APPCC: cumplimiento mensual
-$diasMes=cal_days_in_month(CAL_GREGORIAN,date('m'),date('Y'));
-$diasConRegistros=safeGet("SELECT COUNT(DISTINCT DATE(fecha)) as dias FROM appcc_registros WHERE client_id=? AND mes_anio=?",[$clientId,$mesActual]);
-$diasConReg=(int)($diasConRegistros['dias']??0);
-$pctCumplimiento=$diasMes>0?round($diasConReg/$diasMes*100):0;
-$diasSinRegistros=max(0,min(date('d'),$diasMes)-$diasConReg);
+// APPCC: única modificación de KPIs. Lectura combinada V1/V2, aislada por cliente y restaurante.
+$kpiDate=getParam('local_date',date('Y-m-d'));if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$kpiDate))$kpiDate=date('Y-m-d');
+$appccKpi=appccKpiSnapshot($clientId,$kpiDate);
+$incidenciasAppcc=$appccKpi['incidenciasAppcc'];$mesActual=$appccKpi['mesActual'];
+$pctCumplimiento=$appccKpi['appccCumplimiento'];$diasSinRegistros=$appccKpi['appccDiasSin'];$diasConReg=$appccKpi['appccDiasCon'];
 
 // Cartas con métricas (en vigor)
 $cartasConMetricas=safeAll("SELECT c.id,c.name,AVG(ft.cost_per_portion) as avg_coste,AVG(ft.pvp) as avg_pvp,AVG(ft.ratio_cost_income) as avg_fc,COUNT(ft.id) as total_fichas FROM cartas c JOIN carta_fichas cf ON cf.carta_id=c.id JOIN fichas_tecnicas ft ON ft.id=cf.ficha_id WHERE c.client_id=? AND c.is_active=1 AND (c.en_vigor=1 OR c.en_vigor IS NULL) AND ft.cost_per_portion>0 GROUP BY c.id,c.name ORDER BY c.name",[$clientId]);
@@ -132,64 +130,8 @@ if($menuEventosStats['total_activos']>0){
     $menuEventosStats['fc_medio']=$fcCount>0?round($fcSum/$fcCount,1):0.0;
 }
 
-// Obtener todos los restaurantes activos del cliente
-$restaurantesActivos = safeAll("SELECT r.id, r.name, r.es_temporada, r.fecha_apertura_temporada, r.fecha_cierre_temporada FROM restaurants r WHERE r.client_id=? AND r.is_active=1 AND EXISTS (SELECT 1 FROM appcc_equipos ae WHERE ae.restaurant_id=r.id AND ae.activo=1) ORDER BY r.name", [$clientId]);
-
-$appccPorRestaurante = [];
-$hoyDate = date('Y-m-d');
-$diaActual = (int)date('d');
-
-foreach ($restaurantesActivos as $rest) {
-    $restId = (int)$rest['id'];
-    
-    // Verificar si está en temporada (si es restaurante de temporada)
-    $enTemporada = true;
-    if ($rest['es_temporada']) {
-        $apertura = $rest['fecha_apertura_temporada'];
-        $cierre   = $rest['fecha_cierre_temporada'];
-        if ($apertura && $cierre) {
-            // Comparar solo mes-día para temporada anual
-            $hoyMD = date('m-d');
-            $aperMD = substr($apertura, 5); // MM-DD
-            $cierMD = substr($cierre, 5);   // MM-DD
-            if ($aperMD <= $cierMD) {
-                $enTemporada = ($hoyMD >= $aperMD && $hoyMD <= $cierMD);
-            } else {
-                // Temporada cruza año (ej: oct-mar)
-                $enTemporada = ($hoyMD >= $aperMD || $hoyMD <= $cierMD);
-            }
-        }
-    }
-    
-    // Incidencias pendientes de este restaurante
-    $incidencias = safeCount("SELECT COUNT(*) as cnt FROM appcc_registros WHERE client_id=? AND restaurant_id=? AND estado='incidencia' AND (accion_correctora IS NULL OR accion_correctora='')", [$clientId, $restId]);
-    
-    // Cumplimiento mensual de este restaurante
-    $diasConReg_r = (int)(safeGet("SELECT COUNT(DISTINCT DATE(fecha)) as dias FROM appcc_registros WHERE client_id=? AND restaurant_id=? AND mes_anio=?", [$clientId, $restId, $mesActual])['dias'] ?? 0);
-    $pctCumpl_r = $diasMes > 0 ? round($diasConReg_r / $diasMes * 100) : 0;
-    $diasSin_r = max(0, min($diaActual, $diasMes) - $diasConReg_r);
-    
-    // Estado del cierre mensual
-    $cierreMes = safeGet("SELECT id, cerrado_por, created_at FROM appcc_cierres_mes WHERE client_id=? AND restaurant_id=? AND mes_anio=?", [$clientId, $restId, $mesActual]);
-    $cierreCerrado = !empty($cierreMes);
-    
-    // ¿Tiene registros este mes? (para saber si APPCC aplica)
-    $tieneRegistros = safeCount("SELECT COUNT(*) as cnt FROM appcc_registros WHERE client_id=? AND restaurant_id=? AND mes_anio=?", [$clientId, $restId, $mesActual]) > 0;
-    
-    $appccPorRestaurante[] = [
-        'restaurant_id'   => $restId,
-        'restaurant_name' => $rest['name'],
-        'en_temporada'    => $enTemporada,
-        'es_temporada'    => (bool)$rest['es_temporada'],
-        'incidencias'     => $incidencias,
-        'cumplimiento'    => $pctCumpl_r,
-        'dias_con_reg'    => $diasConReg_r,
-        'dias_sin_reg'    => $diasSin_r,
-        'cierre_cerrado'  => $cierreCerrado,
-        'cierre_fecha'    => $cierreMes['created_at'] ?? null,
-        'tiene_registros' => $tieneRegistros,
-    ];
-}
+// APPCC por restaurante comparte exactamente el mismo snapshot V1/V2 del KPI global.
+$appccPorRestaurante=$appccKpi['appccPorRestaurante'];
 
 Response::success([
     'stats'=>$stats,

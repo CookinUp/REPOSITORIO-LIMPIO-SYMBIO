@@ -19,7 +19,7 @@ const TIPOS = {
   aceite: { label: 'Aceite fritura', color: 'bg-yellow-100 text-yellow-700', icon: '🫙' },
   plaga: { label: 'Control plagas', color: 'bg-purple-100 text-purple-700', icon: '🐛' },
   personal: { label: 'Personal', color: 'bg-pink-100 text-pink-700', icon: '👤' },
-  trazabilidad: { label: 'Trazabilidad', color: 'bg-gray-100 text-gray-700', icon: '📋' },
+
   agua_cloro: { label: 'Control cloro agua', color: 'bg-blue-100 text-blue-700', icon: '🧪' },
   lavavajillas: { label: 'Lavavajillas', color: 'bg-teal-100 text-teal-700', icon: '🍽️' },
   recepcion: { label: 'Recepción mercancías', color: 'bg-amber-100 text-amber-700', icon: '📦' },
@@ -165,6 +165,7 @@ export default function EquiposPage() {
                   )}
                   <span className="capitalize">📅 {eq.periodicidad}</span>
                 </div>
+                {eq.descripcion && <p className="text-xs text-gray-500 line-clamp-2">{eq.descripcion}</p>}
                 {eq.qr_code && (
                   <div className="flex items-center gap-1 text-xs text-gray-400">
                     <QrCode size={11} />{eq.qr_code}
@@ -192,6 +193,11 @@ export default function EquiposPage() {
                     <option value="">Seleccionar plantilla...</option>
                     {plantillas.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                   </select>
+                  {form.tipo && (() => {
+                    const p = plantillas.find(x => x.tipo === form.tipo)
+                    if (!p) return null
+                    return <div className="mt-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800 space-y-1"><p className="font-bold">Información legal y operativa</p><p>{p.descripcion}</p><p><strong>Base normativa:</strong> {p.referencia_legal}</p><p className="text-amber-700"><strong>Aviso:</strong> {p.aviso_limites}</p></div>
+                  })()}
                 </div>
               )}
               <div><label className="label">Nombre *</label><input value={form.nombre||''} onChange={e=>setForm(f=>({...f,nombre:e.target.value}))} className="input-field" /></div>
