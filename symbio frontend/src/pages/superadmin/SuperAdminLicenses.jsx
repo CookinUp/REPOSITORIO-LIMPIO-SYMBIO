@@ -14,6 +14,16 @@ const PLANS = [
 const PREMIUM_PLANS = ['empresa_premium']
 const STATUS_MAP = { demo: 'badge-yellow', active: 'badge-green', grace_period: 'badge-orange', suspended: 'badge-red', pending_verification: 'badge-gray', cancelled: 'badge-gray', expired: 'badge-gray' }
 const STATUS_LABELS = { demo: 'Demo', active: 'Activa', grace_period: 'Gracia', suspended: 'Suspendida', pending_verification: 'Pendiente', cancelled: 'Cancelada', expired: 'Expirada' }
+const formatMoney = value => value === null || value === undefined || value === '' ? '—' : `${Number(value).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+const formatDate = value => value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('es-ES') : '—'
+const formatComparisonValue = (field, value) => {
+  if (value === null || value === undefined || value === '') return '—'
+  if (['price_monthly', 'price_yearly'].includes(field)) return formatMoney(value)
+  if (['start_date', 'end_date'].includes(field)) return formatDate(value)
+  if (['appcc', 'consultoria'].includes(field)) return Number(value) === 1 ? 'Incluido' : 'No incluido'
+  if (field === 'max_restaurants') return Number(value) === -1 ? 'Ilimitado' : String(value)
+  return String(value)
+}
 
 export default function SuperAdminLicenses() {
   const [licenses, setLicenses] = useState([]); const [total, setTotal] = useState(0); const [stats, setStats] = useState({})
@@ -199,6 +209,39 @@ export default function SuperAdminLicenses() {
                     </div>
                     {detailModal.notes && <p className="text-xs text-gray-400 mt-3 border-t border-gray-700 pt-3">{detailModal.notes}</p>}
                   </div>
+
+                  {/* Contrato del cliente */}
+                  {detailData.contract && (() => {
+                    const contract = detailData.contract
+                    const discrepancies = detailData.contractDiscrepancies || []
+                    return <div className="bg-white border border-gray-200 rounded-xl p-4">
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div><p className="font-semibold text-sm flex items-center gap-2"><FileText size={14} className="text-symbio-red" />Contrato del cliente</p><p className="text-xs text-gray-500 mt-1">{contract.numero || 'Sin número'} · {contract.firmado ? 'Firmado' : 'Pendiente de firma'}</p></div>
+                        <button type="button" onClick={() => { const token = localStorage.getItem('accessToken'); window.open(`/api/superadmin/contrato-pdf/${contract.id}?token=${encodeURIComponent(token || '')}`, '_blank', 'noopener,noreferrer') }} className="btn-secondary btn-sm"><FileText size={13}/>Ver contrato</button>
+                      </div>
+                      {discrepancies.length > 0 && <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 mb-4">
+                        <p className="font-bold text-sm text-amber-800 flex items-center gap-2"><AlertTriangle size={15}/>Discordancia entre licencia y contrato</p>
+                        <p className="text-xs text-amber-700 mt-1 mb-2">Revisa estos datos antes de facturar, renovar o modificar la licencia.</p>
+                        <div className="space-y-1.5">{discrepancies.map(item => <div key={item.field} className="text-xs text-amber-900 bg-white/70 rounded-lg px-2.5 py-2"><span className="font-semibold">{item.label}:</span> licencia <strong>{formatComparisonValue(item.field, item.licenseValue)}</strong> · contrato <strong>{formatComparisonValue(item.field, item.contractValue)}</strong></div>)}</div>
+                      </div>}
+                      {discrepancies.length === 0 && <div className="bg-green-50 border border-green-200 rounded-lg px-3 py-2 mb-4 text-xs text-green-700 flex items-center gap-2"><CheckCircle size={14}/>Los datos comparables coinciden con la licencia.</div>}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                        <div><p className="text-xs text-gray-500">Plan contractual</p><p className="font-medium">{contract.plan_nombre || '—'}</p></div>
+                        <div><p className="text-xs text-gray-500">Precio mensual</p><p className="font-medium">{formatMoney(contract.precio_mensual)}</p></div>
+                        <div><p className="text-xs text-gray-500">Precio anual</p><p className="font-medium">{formatMoney(contract.precio_anual)}</p></div>
+                        <div><p className="text-xs text-gray-500">IVA</p><p className="font-medium">{contract.iva_porcentaje == null ? '—' : `${Number(contract.iva_porcentaje).toFixed(2)} %`}</p></div>
+                        <div><p className="text-xs text-gray-500">Restaurantes</p><p className="font-medium">{Number(contract.max_restaurantes) === -1 ? 'Ilimitados' : (contract.max_restaurantes ?? '—')}</p></div>
+                        <div><p className="text-xs text-gray-500">Permanencia</p><p className="font-medium">{contract.permanencia_meses == null ? '—' : `${contract.permanencia_meses} meses`}</p></div>
+                        <div><p className="text-xs text-gray-500">Inicio</p><p className="font-medium">{formatDate(contract.fecha_inicio)}</p></div>
+                        <div><p className="text-xs text-gray-500">Fin</p><p className="font-medium">{formatDate(contract.fecha_fin)}</p></div>
+                        <div><p className="text-xs text-gray-500">Forma de pago</p><p className="font-medium">{contract.forma_pago || '—'}</p></div>
+                        <div><p className="text-xs text-gray-500">APPCC</p><p className="font-medium">{Number(contract.incluye_appcc) === 1 ? `Incluido · ${formatMoney(contract.precio_appcc)}` : 'No incluido'}</p></div>
+                        <div><p className="text-xs text-gray-500">Consultoría</p><p className="font-medium">{Number(contract.incluye_consultoria) === 1 ? `Incluida · ${formatMoney(contract.precio_consultoria_mod)}` : 'No incluida'}</p></div>
+                        {contract.firmado ? <div><p className="text-xs text-gray-500">Firma</p><p className="font-medium">{contract.firmado_por || '—'} · {formatDate(contract.fecha_firma)}</p></div> : <div><p className="text-xs text-gray-500">Estado de firma</p><p className="font-medium text-amber-700">Pendiente</p></div>}
+                      </div>
+                      {contract.notas && <p className="text-xs text-gray-600 mt-3 pt-3 border-t"><span className="font-semibold">Notas:</span> {contract.notas}</p>}
+                    </div>
+                  })()}
 
                   {/* Datos del propietario */}
                   {detailData.client && (

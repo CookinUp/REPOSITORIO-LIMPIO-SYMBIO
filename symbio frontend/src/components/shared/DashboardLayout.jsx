@@ -126,6 +126,11 @@ function SidebarContent({ user, isSA, navItems, groups, onClose, onLogout, chatN
           return (
             <SidebarGroup key={gi} label={group.label} icon={group.icon} defaultOpen={isGroupActive || group.defaultOpen}>
               {group.items.map((item, ii) => <SidebarItem key={ii} item={item} onClose={onClose} />)}
+              {group.appccUpsell && <div className="mx-1 mt-2 rounded-xl border border-green-200 bg-green-50 p-3">
+                <p className="text-xs font-bold text-green-800">Control APPCC digital</p>
+                <p className="text-[11px] leading-4 text-green-700 mt-1">Digitaliza temperaturas, limpiezas, trazabilidad, incidencias y cierres por restaurante.</p>
+                <a href="mailto:admin@cookinup.es?subject=Contrataci%C3%B3n%20m%C3%B3dulo%20APPCC%20SYMBIO" className="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-green-700 px-2.5 py-2 text-[11px] font-bold text-white hover:bg-green-800 transition-colors">Solicitar contratación</a>
+              </div>}
             </SidebarGroup>
           )
         }) : navItems.map((item, i) => <SidebarItem key={i} item={item} onClose={onClose} />)}
@@ -272,15 +277,18 @@ export default function DashboardLayout() {
         { to: '/dashboard/semielaborados', icon: Package, label: 'Inventario Stock' },
       ]
     }] : []),
-    ...(user?.mod_appcc_registros ? [{
-      label: 'APPCC', icon: ClipboardCheck,
-      items: [
+    {
+      label: 'APPCC', icon: ClipboardCheck, defaultOpen: !user?.mod_appcc_registros,
+      appccUpsell: !user?.mod_appcc_registros && user?.role === 'admin',
+      items: user?.mod_appcc_registros ? [
         { to: '/dashboard/appcc-registros', icon: ClipboardCheck, label: 'Panel APPCC' },
         { to: '/dashboard/appcc-registros/equipos', icon: Settings, label: 'Equipos y plantillas' },
         { to: '/dashboard/appcc-registros/registros', icon: FileText, label: 'Registros de control' },
         { to: '/dashboard/appcc-registros/cierres', icon: ShieldCheck, label: 'Cierres e informes' },
+      ] : [
+        { to: '#', icon: ClipboardCheck, label: 'Módulo APPCC', dimmed: true },
       ]
-    }] : []),
+    },
     // CHAT - disponible para Symbio One y Enterprise (no cocineros)
     ...(['empresa_basic','empresa_premium'].includes(user?.plan_code) ? [{
       label: 'Comunicación', icon: MessageCircle,
