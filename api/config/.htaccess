@@ -1,0 +1,9 @@
+# Bloquear acceso directo a archivos sensibles
+<FilesMatch "\.(sql|env|log|bak|backup|sh|py)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
+<FilesMatch "^(config|bootstrap|database|helpers|auth|jwt|response|cors|rateLimit)\.php$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
