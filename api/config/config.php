@@ -14,6 +14,7 @@ define('JWT_REFRESH_EXPIRY', 2592000);
 define('FRONTEND_URL', 'https://symbio.cookinup.es');
 define('UPLOAD_DIR', '/home/g302224/symbio.cookinup.es/uploads/');
 define('MINDEE_API_KEY', 'md_IgyRIj6Ih4ndtkuJYQXT0eystbet7tgeVsmju4Xlzf8');
+define('GOOGLE_VISION_KEY', 'AIzaSyBm4RpFc5LASYDSVtEEw-G-Oyn4E6AgnO8');
 define('UPLOAD_URL', 'https://symbio.cookinup.es/uploads/');
 define('MAX_FILE_SIZE', 5 * 1024 * 1024);
 define('ALLOWED_IMAGE_TYPES', ['image/jpeg','image/png','image/webp','image/gif']);
