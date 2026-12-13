@@ -7,7 +7,7 @@ if(!$user)Response::error('Token invalido o expirado',400);
 try{
     Database::beginTransaction();
     Database::run("UPDATE users SET email_verified=1,email_verify_token=NULL,email_verify_expires_at=NULL,updated_at=NOW() WHERE id=?",[$user['id']]);
-    Database::run("UPDATE licenses SET status='demo',verified_at=NOW(),updated_at=NOW() WHERE client_id=? AND status='pending_verification'",[$user['client_id']]);
+    Database::run("UPDATE licenses SET status='demo',verified_at=NOW(),demo_ends_at=GREATEST(COALESCE(demo_ends_at,DATE_ADD(NOW(),INTERVAL 7 DAY)),DATE_ADD(NOW(),INTERVAL 7 DAY)),updated_at=NOW() WHERE client_id=? AND status='pending_verification'",[$user['client_id']]);
     Database::commit();
     // Enviar email de inicio de demo tras verificar email
     try{

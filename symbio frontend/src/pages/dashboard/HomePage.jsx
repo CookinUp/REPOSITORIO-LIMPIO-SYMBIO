@@ -7,6 +7,7 @@ import api from '../../utils/api'
 export default function HomePage() {
   const { user } = useAuthStore()
   const [license, setLicense] = useState(null)
+  const [demoDaysLeft, setDemoDaysLeft] = useState(null)
   const [stats, setStats] = useState({})
   const [loadingStats, setLoadingStats] = useState(true)
   const [analytics, setAnalytics] = useState(null)
@@ -21,7 +22,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!isSA) {
-      api.get('/licenses/my-license').then(r => setLicense(r.data.license)).catch(() => {})
+      api.get('/licenses/my-license').then(r => { setLicense(r.data.license); setDemoDaysLeft(r.data.daysLeft ?? null) }).catch(() => {})
       if (isAdmin) {
         const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
         api.get('/dashboard/analytics', { params: { local_date: localDate } }).then(r => setAnalytics(r.data)).catch(() => {})
@@ -127,7 +128,7 @@ export default function HomePage() {
               <span className={`badge ${st.cls}`}>{st.label}</span>
               <div>
                 <p className="font-semibold text-sm text-symbio-black">{license.plan_name}</p>
-                {license.status === 'demo' && <p className="text-xs text-gray-500">{Math.max(0, Math.ceil((new Date(license.demo_ends_at) - new Date()) * 0.000011574))} días restantes de demo</p>}
+                {license.status === 'demo' && <p className="text-xs text-gray-500">{demoDaysLeft > 0 ? `${demoDaysLeft} día${demoDaysLeft === 1 ? '' : 's'} restantes de demo` : 'Demo expirada'}</p>}
                 {license.status === 'grace_period' && <p className="text-xs text-orange-600">Modo solo lectura — renueva tu licencia</p>}
               </div>
             </div>

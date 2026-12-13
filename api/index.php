@@ -21,6 +21,7 @@ match(true){
     $resource==='licenses'&&$action==='plans'       =>require __DIR__.'/licenses/plans.php',
     $resource==='licenses'&&$action==='client-detail'=>require __DIR__.'/licenses/client-detail.php',
     $resource==='licenses'&&$action==='my-license'  =>require __DIR__.'/licenses/my-license.php',
+    $resource==='licenses'&&$action==='request-activation'=>require __DIR__.'/licenses/request-activation.php',
     $resource==='licenses'&&$action==='activate'    =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/licenses/activate.php';})(),
     $resource==='licenses'&&$action==='suspend'     =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/licenses/suspend.php';})(),
     $resource==='licenses'&&$action==='delete'      =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/licenses/delete.php';})(),

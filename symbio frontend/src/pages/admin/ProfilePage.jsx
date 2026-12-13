@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { Lock, Save, User, Building2, Camera, CreditCard, Download, Trash2, X, AlertTriangle } from 'lucide-react'
+import { Lock, Save, User, Building2, Camera, CreditCard, Download, Trash2, X, AlertTriangle, Rocket, CheckCircle2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
 import useAuthStore from '../../hooks/useAuthStore'
@@ -16,6 +16,13 @@ export default function ProfilePage() {
   const [exportLoading, setExportLoading] = useState(false)
   const [preflight, setPreflight] = useState(null)
   const [deleteForm, setDeleteForm] = useState({ confirmation: '', currentPassword: '', reason: '', comment: '' })
+  const [licenseInfo, setLicenseInfo] = useState(null)
+  const [demoDaysLeft, setDemoDaysLeft] = useState(null)
+  const [plans, setPlans] = useState([])
+  const [activationOpen, setActivationOpen] = useState(false)
+  const [selectedPlanId, setSelectedPlanId] = useState('')
+  const [billingCycle, setBillingCycle] = useState('monthly')
+  const [activationLoading, setActivationLoading] = useState(false)
 
   const { register: regPwd, handleSubmit: handlePwd, reset: resetPwd, formState: { errors: errPwd } } = useForm()
   const { register: regProfile, handleSubmit: handleProfile, reset: resetProfile, watch: watchProfile } = useForm()
@@ -52,6 +59,38 @@ export default function ProfilePage() {
       })
     })
   }, [])
+
+  useEffect(() => {
+    api.get('/licenses/my-license').then(r => {
+      setLicenseInfo(r.data.license || null)
+      setDemoDaysLeft(r.data.daysLeft ?? null)
+    }).catch(() => {})
+  }, [])
+
+  const openActivation = async () => {
+    try {
+      const response = await api.get('/licenses/plans')
+      const availablePlans = (response.data.plans || []).filter(plan => plan.code !== 'demo')
+      setPlans(availablePlans)
+      setSelectedPlanId(availablePlans[0]?.id ? String(availablePlans[0].id) : '')
+      setBillingCycle('monthly')
+      setActivationOpen(true)
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'No se pudieron cargar los planes')
+    }
+  }
+
+  const requestActivation = async () => {
+    if (!selectedPlanId) { toast.error('Selecciona un plan'); return }
+    setActivationLoading(true)
+    try {
+      await api.post('/licenses/request-activation', { planId: Number(selectedPlanId), billingCycle })
+      toast.success('Solicitud de activación enviada a administración')
+      setActivationOpen(false)
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'No se pudo enviar la solicitud')
+    } finally { setActivationLoading(false) }
+  }
 
   const handleAvatarChange = (e) => {
     const file = e.target.files[0]
@@ -127,9 +166,11 @@ export default function ProfilePage() {
 
   const avatarUrl = avatarPreview || user?.avatarUrl || null
   const initials = ((user?.firstName || user?.first_name || 'U')[0] + (user?.lastName || user?.last_name || '')[0]).toUpperCase()
+  const isDemo = licenseInfo?.status === 'demo'
+  const formatPrice = value => value === null || value === undefined || value === '' ? 'Consultar' : `${Number(value).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
 
   return (
-    <div className="space-y-6 animate-fade-in max-w-3xl">
+    <div className="space-y-6 animate-fade-in w-full max-w-[1600px] mx-auto">
       <h1 className="text-2xl font-bold text-symbio-black">Mi Perfil</h1>
 
       {/* Datos personales + empresa */}
@@ -157,7 +198,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Datos personales */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             <div><label className="label">Nombre</label><input {...regProfile('firstName')} className="input-field" /></div>
             <div><label className="label">Apellido</label><input {...regProfile('lastName')} className="input-field" /></div>
             <div><label className="label">Teléfono personal</label><input {...regProfile('phone')} type="tel" placeholder="+34 600 000 000" className="input-field" /></div>
@@ -166,12 +207,12 @@ export default function ProfilePage() {
           {/* Datos empresa */}
           <div className="border-t pt-5 mt-2">
             <h4 className="font-semibold text-gray-700 mb-4 flex items-center gap-2"><Building2 size={16} className="text-symbio-red" />Datos de empresa</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="md:col-span-2 xl:col-span-3">
                 <label className="label">Nombre comercial <span className="text-xs text-gray-400">(aparece en PDFs y documentos)</span></label>
                 <input {...regProfile('nombreComercial')} className="input-field" placeholder="Nombre con el que aparece en documentos..." />
               </div>
-              <div className="sm:col-span-2">
+              <div className="md:col-span-2 xl:col-span-3">
                 <label className="label">Razón social</label>
                 <input {...regProfile('companyName')} className="input-field" />
               </div>
@@ -191,7 +232,7 @@ export default function ProfilePage() {
                 <label className="label">Web</label>
                 <input {...regProfile('companyWeb')} type="url" placeholder="https://..." className="input-field" />
               </div>
-              <div className="sm:col-span-2">
+              <div className="md:col-span-2 xl:col-span-3">
                 <label className="label">Dirección</label>
                 <input {...regProfile('companyAddress')} className="input-field" />
               </div>
@@ -211,7 +252,7 @@ export default function ProfilePage() {
                 <label className="label">País</label>
                 <input {...regProfile('companyCountry')} className="input-field" />
               </div>
-              <div className="sm:col-span-2">
+              <div className="md:col-span-2 xl:col-span-3">
                 <label className="label">Notas</label>
                 <textarea {...regProfile('companyNotes')} rows={2} className="input-field resize-none" />
               </div>
@@ -221,7 +262,7 @@ export default function ProfilePage() {
           {/* Métodos de pago */}
           <div className="border border-gray-200 rounded-xl p-4">
             <h4 className="font-semibold text-sm mb-3 flex items-center gap-2"><CreditCard size={14} className="text-symbio-red" />Método de pago preferido</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               <div>
                 <label className="label">Método de pago</label>
                 <select {...regProfile('paymentMethod')} className="input-field">
@@ -238,15 +279,15 @@ export default function ProfilePage() {
                 <div><label className="label">Titular de la cuenta</label><input {...regProfile('titularCuenta')} placeholder="Nombre del titular..." className="input-field" /></div>
               </>)}
               {watchedPaymentMethod === 'paypal' && (
-                <div className="sm:col-span-2"><label className="label">Email de PayPal</label><input {...regProfile('iban')} placeholder="email@paypal.com" className="input-field" /></div>
+                <div className="md:col-span-2 xl:col-span-3"><label className="label">Email de PayPal</label><input {...regProfile('iban')} placeholder="email@paypal.com" className="input-field" /></div>
               )}
               {watchedPaymentMethod === 'tarjeta' && (
-                <div className="sm:col-span-2 bg-blue-50 rounded-xl p-3 text-sm text-blue-700">
+                <div className="md:col-span-2 xl:col-span-3 bg-blue-50 rounded-xl p-3 text-sm text-blue-700">
                   <p className="font-semibold">💳 Pago con tarjeta</p>
                   <p className="text-xs mt-1">El cobro se realizará a la tarjeta registrada. Contacta con admin@cookinup.es para actualizar los datos de tarjeta.</p>
                 </div>
               )}
-              <div className="sm:col-span-2"><label className="label">Notas de pago</label><textarea {...regProfile('notasPago')} rows={2} className="input-field resize-none" placeholder="Instrucciones especiales de pago..." /></div>
+              <div className="md:col-span-2 xl:col-span-3"><label className="label">Notas de pago</label><textarea {...regProfile('notasPago')} rows={2} className="input-field resize-none" placeholder="Instrucciones especiales de pago..." /></div>
             </div>
           </div>
 
@@ -256,13 +297,28 @@ export default function ProfilePage() {
         </form>
       </div>
 
+      {isDemo && user?.role === 'admin' && <div className="card border-2 border-amber-200 bg-amber-50/40">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0"><Rocket size={21} className="text-amber-700" /></div>
+            <div>
+              <h3 className="font-bold text-lg text-symbio-black">Activa tu cuenta SYMBIO</h3>
+              <p className="text-sm text-gray-600 mt-1">{demoDaysLeft > 0 ? `Te quedan ${demoDaysLeft} día${demoDaysLeft === 1 ? '' : 's'} de demo gratuita.` : 'Tu periodo de demo ha finalizado.'} Selecciona el plan que mejor se adapte a tu negocio.</p>
+            </div>
+          </div>
+          <button type="button" onClick={openActivation} className="btn-primary lg:flex-shrink-0"><Rocket size={16}/>Solicitar activación</button>
+        </div>
+      </div>}
+
       {/* Cambiar contraseña */}
       <div className="card">
         <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><Lock size={18} className="text-symbio-red" />Cambiar contraseña</h3>
         <form onSubmit={handlePwd(onChangePwd)} className="space-y-4">
-          <div><label className="label">Contraseña actual</label><input {...regPwd('currentPassword', { required: 'Requerida' })} type="password" autoComplete="current-password" className={`input-field ${errPwd.currentPassword ? 'input-error' : ''}`} /></div>
-          <div><label className="label">Nueva contraseña</label><input {...regPwd('newPassword', { required: 'Requerida', minLength: { value: 8, message: 'Mínimo 8 caracteres' }, pattern: { value: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, message: 'Mayúsculas, minúsculas y números' } })} type="password" autoComplete="new-password" className={`input-field ${errPwd.newPassword ? 'input-error' : ''}`} />{errPwd.newPassword && <p className="error-msg">{errPwd.newPassword.message}</p>}</div>
-          <div><label className="label">Confirmar contraseña</label><input {...regPwd('confirmPassword', { required: 'Requerida' })} type="password" autoComplete="new-password" className="input-field" /></div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div><label className="label">Contraseña actual</label><input {...regPwd('currentPassword', { required: 'Requerida' })} type="password" autoComplete="current-password" className={`input-field ${errPwd.currentPassword ? 'input-error' : ''}`} /></div>
+            <div><label className="label">Nueva contraseña</label><input {...regPwd('newPassword', { required: 'Requerida', minLength: { value: 8, message: 'Mínimo 8 caracteres' }, pattern: { value: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, message: 'Mayúsculas, minúsculas y números' } })} type="password" autoComplete="new-password" className={`input-field ${errPwd.newPassword ? 'input-error' : ''}`} />{errPwd.newPassword && <p className="error-msg">{errPwd.newPassword.message}</p>}</div>
+            <div><label className="label">Confirmar contraseña</label><input {...regPwd('confirmPassword', { required: 'Requerida' })} type="password" autoComplete="new-password" className="input-field" /></div>
+          </div>
           <button type="submit" disabled={loading} className="btn-primary">{loading ? <div className="spinner w-5 h-5" /> : <><Save size={16} />Guardar contraseña</>}</button>
         </form>
       </div>
@@ -275,6 +331,33 @@ export default function ProfilePage() {
           <button type="button" onClick={startDeletion} className="btn-danger"><Trash2 size={16}/>Eliminar mi cuenta</button>
         </div>
         {preflight?.blockedByLegalRetention && <p className="text-xs text-amber-700 mt-3">La eliminación automática se bloqueará mientras existan documentos sujetos a revisión de conservación legal.</p>}
+      </div>}
+
+      {activationOpen && <div className="fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-3 sm:p-5">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 lg:p-8">
+          <div className="flex items-start justify-between gap-4 mb-5">
+            <div><h2 className="text-xl sm:text-2xl font-bold text-symbio-black">Solicitar activación</h2><p className="text-sm text-gray-500 mt-1">Elige un plan y enviaremos la solicitud directamente a administración.</p></div>
+            <button type="button" onClick={() => setActivationOpen(false)} className="p-2 rounded-lg hover:bg-gray-100"><X size={20}/></button>
+          </div>
+          <div className="inline-flex rounded-xl bg-symbio-beige p-1 mb-5">
+            <button type="button" onClick={() => setBillingCycle('monthly')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${billingCycle === 'monthly' ? 'bg-white shadow text-symbio-red' : 'text-gray-500'}`}>Mensual</button>
+            <button type="button" onClick={() => setBillingCycle('yearly')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${billingCycle === 'yearly' ? 'bg-white shadow text-symbio-red' : 'text-gray-500'}`}>Anual</button>
+          </div>
+          {plans.length > 0 ? <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {plans.map(plan => {
+              const selected = String(plan.id) === selectedPlanId
+              const price = billingCycle === 'yearly' ? plan.price_yearly : plan.price_monthly
+              const isEnterprise = plan.code === 'empresa_premium'
+              return <button key={plan.id} type="button" onClick={() => setSelectedPlanId(String(plan.id))} className={`text-left rounded-2xl border-2 p-5 transition-all ${selected ? 'border-symbio-red bg-red-50 shadow-md' : 'border-gray-200 bg-white hover:border-red-200'}`}>
+                <div className="flex items-start justify-between gap-3"><div><p className="text-lg font-bold text-symbio-black">{plan.name}</p><p className="text-xs text-gray-500 mt-1">{plan.description || 'Plan profesional SYMBIO'}</p></div>{selected && <CheckCircle2 size={21} className="text-symbio-red flex-shrink-0"/>}</div>
+                <p className="text-2xl font-bold text-symbio-red mt-5">{formatPrice(price)}<span className="text-xs font-normal text-gray-500">/{isEnterprise ? 'restaurante/' : ''}{billingCycle === 'yearly' ? 'año' : 'mes'}</span></p>
+                <p className="text-xs text-gray-500 mt-2">{isEnterprise ? 'Precio unitario por cada restaurante contratado. El importe final dependerá del número de restaurantes.' : 'Precio total del plan para un único restaurante.'}</p>
+                <div className="mt-4 text-xs text-gray-600 space-y-1"><p>{isEnterprise ? (plan.max_restaurants === -1 ? 'Restaurantes ilimitados' : `Hasta ${plan.max_restaurants || 1} restaurantes`) : '1 restaurante'}</p><p>{plan.max_users === -1 ? 'Usuarios ilimitados' : `${plan.max_users || 1} usuarios`}</p><p>{plan.max_devices === -1 ? 'Dispositivos ilimitados' : `${plan.max_devices || 1} dispositivos por usuario`}</p></div>
+              </button>
+            })}
+          </div> : <div className="rounded-xl bg-gray-50 p-6 text-center text-gray-500">No hay planes disponibles.</div>}
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-6 pt-5 border-t"><button type="button" onClick={() => setActivationOpen(false)} className="btn-secondary">Cancelar</button><button type="button" onClick={requestActivation} disabled={!selectedPlanId || activationLoading} className="btn-primary">{activationLoading ? 'Enviando...' : 'Enviar solicitud'}</button></div>
+        </div>
       </div>}
 
       {deleteStep > 0 && <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4">
@@ -308,8 +391,9 @@ export default function ProfilePage() {
       </div>}
 
       {/* Info licencia */}
-      <div className="card bg-symbio-beige border-0">
-        <p className="text-sm text-gray-600">Para cambiar de plan o contratar contacta con <a href="mailto:admin@cookinup.es" className="text-symbio-red font-semibold">admin@cookinup.es</a></p>
+      <div className="card bg-symbio-beige border-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-sm text-gray-600">{isDemo ? 'Cuando estés listo, solicita la activación desde SYMBIO y administración recibirá tus datos y el plan elegido.' : 'Para cambiar de plan o revisar tu contratación contacta con administración.'}</p>
+        {isDemo && user?.role === 'admin' && <button type="button" onClick={openActivation} className="btn-primary sm:flex-shrink-0"><Rocket size={16}/>Solicitar activación</button>}
       </div>
     </div>
   )

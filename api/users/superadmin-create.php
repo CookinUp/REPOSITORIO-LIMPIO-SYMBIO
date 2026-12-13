@@ -15,7 +15,7 @@ if($role==='admin'&&!$clientId){
     $plan=Database::get("SELECT id FROM plans WHERE code=?",[$zeroCost?'empresa_premium':'demo']);
     $licenseUuid=generateUuid();
     $status=$zeroCost?'active':'demo';
-    $demoEndsAt=$zeroCost?null:futureDate(days:DEMO_DAYS);
+    $demoEndsAt=$zeroCost?null:futureDate(days:max(7,(int)DEMO_DAYS));
     $periodEnd=$zeroCost?date('Y-m-d H:i:s',strtotime('+10 years')):null;
     $notes=$zeroCost?'Cuenta gratuita creada por SuperAdmin':'';
     Database::run("INSERT INTO licenses (uuid,client_id,plan_id,status,demo_ends_at,activated_at,current_period_start,current_period_end,notes) VALUES (?,?,?,?,?,?,?,?,?)",[$licenseUuid,$clientId,$plan['id'],$status,$demoEndsAt,$zeroCost?now():null,$zeroCost?now():null,$periodEnd,$notes]);

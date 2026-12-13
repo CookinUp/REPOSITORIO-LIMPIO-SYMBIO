@@ -54,7 +54,7 @@ export default function RegisterPage() {
                 <p className="font-bold text-amber-800 mb-1">⚠️ Verifica tu email antes de continuar</p>
                 <p className="text-amber-700 text-sm">{registered.emailSent ? 'Hemos enviado un email de verificación a:' : 'No se pudo enviar automáticamente el email a:'}</p>
                 <p className="font-semibold text-amber-900 text-sm mt-1">{registered.email}</p>
-                <p className="text-amber-700 text-sm mt-2">{registered.emailSent ? <>Debes hacer clic en el enlace del email para activar tu cuenta y comenzar tu <strong>demo gratuita de 5 días</strong>.</> : <>Tu cuenta está creada. Ve al inicio de sesión y utiliza <strong>Reenviar email de verificación</strong>.</>}</p>
+                <p className="text-amber-700 text-sm mt-2">{registered.emailSent ? <>Debes hacer clic en el enlace del email para activar tu cuenta y comenzar tu <strong>demo gratuita de 7 días</strong>.</> : <>Tu cuenta está creada. Ve al inicio de sesión y utiliza <strong>Reenviar email de verificación</strong>.</>}</p>
               </div>
             </div>
           </div>
@@ -81,7 +81,7 @@ export default function RegisterPage() {
         <div className="text-center mb-8"><img src="/logo-symbio.png" alt="SYMBIO" className="h-14 object-contain mx-auto" onError={e => e.target.style.display="none"} /></div>
         <div className="card">
           <h1 className="text-2xl font-bold mb-1">Crear cuenta gratuita</h1>
-          <p className="text-gray-500 text-sm mb-6">Empieza con 5 días de demo · Sin tarjeta de crédito</p>
+          <p className="text-gray-500 text-sm mb-6">Empieza con 7 días de demo · Sin tarjeta de crédito</p>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div><label className="label">Nombre *</label><input {...register('firstName', { required: 'Requerido' })} placeholder="Juan" className={`input-field ${errors.firstName ? 'input-error' : ''}`} />{errors.firstName && <p className="error-msg">{errors.firstName.message}</p>}</div>

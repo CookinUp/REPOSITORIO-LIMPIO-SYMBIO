@@ -107,7 +107,7 @@ export default function LoginPage() {
             <Link to="/register" className="btn-outline w-full btn-lg flex items-center justify-center gap-2">
               <UserPlus size={18} />Crear cuenta gratuita
             </Link>
-            <p className="text-center text-xs text-gray-400 mt-3">5 días de demo · Sin tarjeta de crédito</p>
+            <p className="text-center text-xs text-gray-400 mt-3">7 días de demo · Sin tarjeta de crédito</p>
           </div>
           {/* Redes sociales CookinUp */}
           <div className="flex items-center justify-center gap-4 mt-4 mb-2">

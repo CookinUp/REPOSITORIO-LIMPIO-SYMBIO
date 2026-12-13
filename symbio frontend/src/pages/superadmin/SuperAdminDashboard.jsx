@@ -206,7 +206,7 @@ export default function SuperAdminDashboard() {
         <p className="text-sm font-semibold text-gray-700 mb-3">Planes SYMBIO</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           {[
-            ['demo', 'Demo', 'Gratis', '5 días · 1 restaurante'],
+            ['demo', 'Demo', 'Gratis', '7 días · 1 restaurante'],
             ['basic', 'Symbio Cocineros', '20€/mes', '1 restaurante · 1 usuario'],
             ['empresa_basic', 'Symbio One', '50€/mes', '1 restaurante · 6 usuarios'],
             ['empresa_premium', 'Symbio Enterprise', 'Escalonado', 'Restaurantes ilimitados'],

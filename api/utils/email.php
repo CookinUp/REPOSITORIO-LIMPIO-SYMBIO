@@ -88,7 +88,7 @@ class Email {
         $url = rtrim(FRONTEND_URL,'/') . '/verify-email?token=' . rawurlencode($token);
         return self::send($to, '¡Bienvenido a SYMBIO! Verifica tu email', "
             <h2>¡Bienvenido a SYMBIO, $name! 🎉</h2>
-            <p>Gracias por registrarte. Para activar tu cuenta y comenzar tu <strong>demo gratuita de 5 días</strong>, necesitas verificar tu dirección de email.</p>
+            <p>Gracias por registrarte. Para activar tu cuenta y comenzar tu <strong>demo gratuita de 7 días</strong>, necesitas verificar tu dirección de email.</p>
             <div class='btn-wrap'><a href='$url' class='btn'>✓ Verificar mi email</a></div>
             <div class='info-box'>
                 <strong>Tu demo incluye acceso completo a:</strong><br>
@@ -202,11 +202,59 @@ class Email {
         return self::send($to,'Solicitud de baja de cliente Symbio',$content);
     }
 
+    public static function sendActivationRequest(string $to, array $client, array $requester, array $plan, string $billingCycle, $price): bool {
+        $escape=fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES|ENT_HTML5,'UTF-8');
+        $company=$escape($client['nombre_comercial']?:$client['company_name']?:'Sin nombre comercial');
+        $legalName=$escape($client['company_name']??'');
+        $taxId=$escape($client['tax_id']??'');
+        $clientEmail=$escape($client['email']??'');
+        $clientPhone=$escape($client['phone']??'');
+        $requesterName=$escape(trim(($requester['first_name']??'').' '.($requester['last_name']??'')));
+        $requesterEmail=$escape($requester['email']??'');
+        $requesterPhone=$escape($requester['phone']??'');
+        $planName=$escape($plan['name']??'');
+        $rawPlanCode=(string)($plan['code']??'');
+        $planCode=$escape($rawPlanCode);
+        $isEnterprise=$rawPlanCode==='empresa_premium';
+        $cycleLabel=$billingCycle==='yearly'?'Anual':'Mensual';
+        $cycleUnit=$billingCycle==='yearly'?'año':'mes';
+        $priceLabel=$price===null||$price===''?'No especificado':number_format((float)$price,2,',','.').' EUR';
+        $priceDescription=$isEnterprise
+            ?$priceLabel.' por restaurante / '.$cycleUnit
+            :$priceLabel.' / '.$cycleUnit.' (precio total para un restaurante)';
+        $priceNote=$isEnterprise
+            ?'El importe final dependerá del número de restaurantes contratados.'
+            :'Este plan no es multirrestaurante.';
+        $subject='Solicitud de activación SYMBIO — '.$company.' — '.$planName;
+        $content="<h2>Solicitud de activación de cuenta</h2>
+            <p>Un cliente con licencia demo ha solicitado activar su cuenta desde SYMBIO.</p>
+            <div class='info-box'>
+                <strong>Empresa:</strong> {$company}<br>
+                <strong>Razón social:</strong> {$legalName}<br>
+                <strong>NIF/CIF:</strong> {$taxId}<br>
+                <strong>Email de empresa:</strong> {$clientEmail}<br>
+                <strong>Teléfono de empresa:</strong> {$clientPhone}
+            </div>
+            <div class='info-box'>
+                <strong>Solicitante:</strong> {$requesterName}<br>
+                <strong>Email:</strong> {$requesterEmail}<br>
+                <strong>Teléfono:</strong> {$requesterPhone}
+            </div>
+            <div class='info-box'>
+                <strong>Plan seleccionado:</strong> {$planName} ({$planCode})<br>
+                <strong>Ciclo:</strong> {$cycleLabel}<br>
+                <strong>Precio mostrado:</strong> {$priceDescription}<br>
+                <strong>Nota:</strong> {$priceNote}
+            </div>
+            <p style='font-size:12px;color:#888'>Solicitud generada desde una sesión autenticada. El cliente y la licencia se han obtenido en el servidor.</p>";
+        return self::send($to,$subject,$content);
+    }
+
     public static function sendDemoStarted(string $to, string $name): bool {
         $url = FRONTEND_URL . '/dashboard';
         return self::send($to, 'Tu demo de SYMBIO ha comenzado!', "
             <h2>Tu demo ha comenzado, $name!</h2>
-            <p>Tienes <strong>5 dias</strong> para explorar todas las funcionalidades de SYMBIO.</p>
+            <p>Tienes <strong>7 días</strong> para explorar todas las funcionalidades de SYMBIO.</p>
             <div class='info-box'>
                 <strong>Que puedes hacer durante la demo?</strong><br>
                 Fichas tecnicas, escandallos, cartas, operativas y mucho mas.

@@ -9,7 +9,7 @@ function notifySuperAdminNewLicense(array $client, string $planName, string $sta
     $subject = "🆕 Nueva licencia SYMBIO — {$client['company_name']}";
 
     $statusLabel = match($status) {
-        'demo'   => '🟡 Demo (5 días)',
+        'demo'   => '🟡 Demo (7 días)',
         'active' => '🟢 Activa',
         default  => ucfirst($status),
     };
