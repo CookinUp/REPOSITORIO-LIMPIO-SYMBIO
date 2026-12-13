@@ -21,7 +21,7 @@ final class AccountDataMap {
 
     public static function directTables(): array {
         return [
-            'activity_log','appcc_cierres_mes','appcc_equipos','appcc_registros','base_recipes','budgets','business_clients',
+            'activity_log','appcc_cierres_mes','appcc_equipos','appcc_registros','appcc_registros_v2','base_recipes','budgets','business_clients',
             'carta_secciones','carta_staff_revisiones','cartas','chat_canales','chat_mensajes','consultoria_albaranes',
             'consultoria_facturas','consultoria_gastos','consultoria_presupuestos','consultoria_servicios','consultoria_trabajos',
             'consultoria_visitas','etiquetas_generadas','ficha_cost_history','fichas_tecnicas','licenses','menus_eventos',
@@ -37,7 +37,7 @@ final class AccountDataMap {
             'restaurantes.json'=>['restaurants','client_id'], 'productos.json'=>['products','client_id'], 'proveedores.json'=>['suppliers','client_id'],
             'recetas_base.json'=>['base_recipes','client_id'], 'fichas_tecnicas.json'=>['fichas_tecnicas','client_id'], 'cartas.json'=>['cartas','client_id'],
             'secciones_cartas.json'=>['carta_secciones','client_id'], 'eventos.json'=>['menus_eventos','client_id'], 'operativas.json'=>['operativas_diarias','client_id'],
-            'appcc_equipos.json'=>['appcc_equipos','client_id'], 'appcc_registros.json'=>['appcc_registros','client_id'],
+            'appcc_equipos.json'=>['appcc_equipos','client_id'], 'appcc_registros.json'=>['appcc_registros','client_id'], 'appcc_registros_v2.json'=>['appcc_registros_v2','client_id'],
             'clientes_negocio.json'=>['business_clients','client_id'], 'configuracion.json'=>['onboarding_progress','client_id'],
             'inventario.json'=>['semielaborados_stock','client_id'], 'consultoria.json'=>['consultoria_trabajos','client_id']
         ];

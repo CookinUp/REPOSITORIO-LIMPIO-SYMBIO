@@ -58,6 +58,7 @@ try{
  ]);
 
  delChild('appcc_formacion_asistentes','registro_id','appcc_registros','client_id',$clientId);
+ foreach(['appcc_v2_formacion_asistentes','appcc_v2_produccion_materias','appcc_v2_produccion_pcc','appcc_v2_temperaturas','appcc_v2_abatimientos','appcc_v2_aceites','appcc_v2_agua','appcc_v2_limpiezas','appcc_v2_lavavajillas','appcc_v2_plagas','appcc_v2_formacion','appcc_v2_trazabilidad','appcc_v2_recepcion','appcc_v2_anisakis','appcc_v2_verduras','appcc_v2_produccion'] as $table)delChild($table,'registro_id','appcc_registros_v2','client_id',$clientId);
  delChild('budget_items','budget_id','budgets','client_id',$clientId);
  delChild('consultoria_albaran_lineas','albaran_id','consultoria_albaranes','client_id',$clientId);
  delChild('consultoria_presupuesto_detalle','presupuesto_id','consultoria_presupuestos','client_id',$clientId);
@@ -72,7 +73,7 @@ try{
  delWhere('user_permissions','user_id IN (SELECT id FROM users WHERE client_id=?)',[$clientId]);delWhere('sessions','user_id IN (SELECT id FROM users WHERE client_id=?)',[$clientId]);delWhere('devices','user_id IN (SELECT id FROM users WHERE client_id=?)',[$clientId]);
 
  delWhere('activity_log','client_id=? OR user_id IN (SELECT id FROM users WHERE client_id=?)',[$clientId,$clientId]);
- $deleteOrder=['notifications','push_subscriptions','chat_mensajes','chat_canales','appcc_cierres_mes','appcc_registros','appcc_equipos','stock_alertas','semielaborados_cierres','semielaborados_stock','operativas_diarias','operativa_limpiezas_cat','menus_eventos','carta_staff_revisiones','carta_secciones','cartas','ficha_cost_history','fichas_tecnicas','base_recipes','products','suppliers','services','payments','payment_advances','budgets','consultoria_visitas','consultoria_gastos','consultoria_trabajos','consultoria_presupuestos','consultoria_albaranes','consultoria_servicios','business_clients','etiquetas_generadas','onboarding_progress','restaurants','licenses','users'];
+ $deleteOrder=['notifications','push_subscriptions','chat_mensajes','chat_canales','appcc_cierres_mes','appcc_registros','appcc_registros_v2','appcc_equipos','stock_alertas','semielaborados_cierres','semielaborados_stock','operativas_diarias','operativa_limpiezas_cat','menus_eventos','carta_staff_revisiones','carta_secciones','cartas','ficha_cost_history','fichas_tecnicas','base_recipes','products','suppliers','services','payments','payment_advances','budgets','consultoria_visitas','consultoria_gastos','consultoria_trabajos','consultoria_presupuestos','consultoria_albaranes','consultoria_servicios','business_clients','etiquetas_generadas','onboarding_progress','restaurants','licenses','users'];
  foreach($deleteOrder as $table)if(AccountDataMap::tableExists($table)&&AccountDataMap::hasColumn($table,'client_id'))delWhere($table,'client_id=?',[$clientId]);
  $deleted=Database::run('DELETE FROM clients WHERE id=?',[$clientId]);if($deleted->rowCount()!==1)throw new RuntimeException('No se elimino el cliente');
  Database::commit();
