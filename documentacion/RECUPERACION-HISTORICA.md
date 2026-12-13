@@ -6,200 +6,213 @@ Autor: Rafa da Silva
 
 ---
 
-# Objetivo
+# OBJETIVO
 
-Este documento registra las funcionalidades recuperadas durante la reconstrucción del repositorio principal de SYMBIO a partir de backups históricos y desarrollos almacenados en archivos ZIP.
+Este documento registra el proceso de reconstrucción del repositorio principal de SYMBIO a partir de múltiples copias históricas almacenadas en archivos ZIP, desarrollos parciales y módulos recuperados.
 
-La finalidad es:
+Su finalidad es:
 
 - Mantener trazabilidad histórica.
-- Evitar pérdidas funcionales.
-- Documentar la procedencia de módulos recuperados.
+- Documentar la procedencia de funcionalidades recuperadas.
 - Facilitar futuras auditorías técnicas.
-- Reducir la dependencia de copias ZIP dispersas.
+- Identificar módulos pendientes de validación.
+- Crear una línea temporal de evolución del producto.
 
 ---
 
-# Situación inicial
+# SITUACIÓN DE PARTIDA
 
 Antes de esta reconstrucción existían:
 
 - Múltiples copias ZIP.
-- Versiones parciales.
-- Versiones especializadas.
+- Backups parciales.
+- Backups completos.
+- Módulos desarrollados fuera del repositorio principal.
 - Funcionalidades sin trazabilidad.
-- Riesgo de pérdida de código.
+- Ausencia de una fuente única de verdad.
 
-Se decide crear un repositorio maestro:
+Como parte del proceso se crea:
 
 ```text
 REPOSITORIO-LIMPIO-SYMBIO
 ```
 
-como fuente única de verdad.
+que pasa a convertirse en la fuente oficial del proyecto.
 
 ---
 
-# FASE 1 - RECUPERACIÓN DE FUNCIONALIDADES PRINCIPALES
+# METODOLOGÍA DE RECUPERACIÓN
 
-## Guía de Sala
+Para cada ZIP se siguió el siguiente proceso:
 
-Recuperado:
+```mermaid
+flowchart LR
 
-```text
-cartas/sala-pdf.php
+ZIP[ZIP Historico]
+A[Analisis]
+B[Comparacion]
+C[Integracion]
+D[Commit]
+E[GitHub]
+
+ZIP --> A
+A --> B
+B --> C
+C --> D
+D --> E
 ```
 
-Funcionalidad:
-
-- PDF de sala.
-- Soporte para guía operativa de servicio.
-
-Estado:
-
-✅ Integrado.
-
 ---
+
+# FASE 1 - CONTRATOS
 
 ## Contratos
 
+Estado:
+
+✅ Verificado
+
 Recuperado:
 
 ```text
-superadmin/contratos.php
-superadmin/contrato-pdf.php
-src/pages/superadmin/SuperAdminContratos.jsx
+contratos.php
+contrato-pdf.php
+SuperAdminContratos.jsx
 ```
 
-Funcionalidad:
+Funciones:
 
 - Gestión de contratos.
-- Generación PDF.
-- Administración de clientes.
-
-Estado:
-
-✅ Integrado.
+- PDF contractual.
+- Vinculación de clientes.
 
 ---
 
 ## Contratos + IVA
 
-Evolución posterior del módulo de contratos.
+Estado:
+
+✅ Verificado
 
 Recuperado:
 
 - IVA configurable.
-- Costes mensuales.
-- Costes anuales.
-- Firmas.
-- Cláusulas.
-
-Estado:
-
-✅ Integrado.
+- Cálculo mensual.
+- Cálculo anual.
+- Firma.
+- Clausulado ampliado.
 
 ---
 
 # FASE 2 - IMPORTADOR OCR
 
-## Importador completo
+## Motor OCR
+
+Estado:
+
+✅ Verificado
 
 Recuperado:
 
 ```text
-recipes-v2.php
 recipe-parser.php
-BaseRecipesPage.jsx
-FichasTecnicasPage.jsx
+recipes-v2.php
 ```
 
-Funcionalidad:
+Funciones:
 
-- Importación PDF.
-- Importación DOCX.
-- Importación XLSX.
-- OCR de imágenes.
-- OCR de recetas.
+- PDF
+- DOCX
+- XLSX
+- OCR Imagen
+- OCR PDF
+
+---
+
+## Integración con recetas base
 
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+```text
+BaseRecipesPage.jsx
+```
+
+---
+
+## Integración con fichas técnicas
+
+Estado:
+
+✅ Verificado
+
+Recuperado:
+
+```text
+FichasTecnicasPage.jsx
+```
 
 ---
 
 ## OCR Multi Receta
 
-Evolución posterior.
+Estado:
+
+🟡 Pendiente de auditoría funcional avanzada
 
 Recuperado:
 
-- Detección de múltiples recetas.
-- Separación automática.
-- OCR avanzado.
-
-Estado:
-
-✅ Integrado.
+- OCR múltiple.
+- Segmentación automática.
+- Procesado de varias recetas.
 
 ---
 
-# FASE 3 - COSTES Y PRODUCTOS
+# FASE 3 - PRODUCTOS
 
 ## Auditoría de productos
 
-Recuperado:
-
-- Auditoría de catálogo.
-- Protección de borrado.
-- Relación con recetas y fichas.
-
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+- Auditoría.
+- Validaciones.
+- Protección de borrado.
 
 ---
 
 ## Calculadora de mermas
 
+Estado:
+
+✅ Verificado
+
 Recuperado:
 
 - Coste real.
-- Porcentaje de merma.
+- Merma.
 - Rendimiento.
 - Coste neto.
 
-Estado:
-
-✅ Integrado.
-
 ---
 
-## Historial de costes
+## Historial de Food Cost
+
+Estado:
+
+🟡 Pendiente de auditoría económica profunda
 
 Recuperado:
 
+- Historial.
 - Evolución de costes.
-- Históricos.
-- Comparativas.
-
-Estado:
-
-✅ Integrado.
-
----
-
-## Food Cost Real
-
-Recuperado:
-
-- FC real.
 - KPIs económicos.
-- Seguimiento histórico.
-
-Estado:
-
-✅ Integrado.
 
 ---
 
@@ -207,106 +220,129 @@ Estado:
 
 ## Cartas por secciones
 
-Recuperado:
-
-- Estructuración avanzada de cartas.
-
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+```text
+cartas/secciones.php
+```
 
 ---
 
-## PVP de cartas
+## KPI Cartas
 
-Recuperado:
+Estado:
+
+✅ Verificado
+
+Funciones:
 
 - Rentabilidad.
+- Indicadores comerciales.
+- Métricas.
+
+---
+
+## Dashboard Cartas
+
+Estado:
+
+✅ Verificado
+
+---
+
+## Guía de Sala
+
+Estado:
+
+✅ Verificado
+
+Recuperado:
+
+```text
+sala-pdf.php
+```
+
+---
+
+## Etiquetas QR
+
+Estado:
+
+✅ Verificado
+
+Recuperado:
+
+- Etiquetado QR.
+- Etiquetas públicas.
+
+---
+
+## PVP Cartas
+
+Estado:
+
+🟡 Pendiente de auditoría económica detallada
+
+Recuperado:
+
 - PVP.
-- KPIs.
-
-Estado:
-
-✅ Integrado.
+- Rentabilidad.
+- Costes.
 
 ---
 
-## KPI de cartas
+# FASE 5 - MENÚS
 
-Recuperado:
-
-- Métricas comerciales.
-- Indicadores de rentabilidad.
+## Menús Eventos
 
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+- Menús para eventos.
+- Producción asociada.
 
 ---
 
-## Dashboard de cartas
-
-Recuperado:
-
-- Dashboard específico.
-- Analítica comercial.
+## Compras desde Menús
 
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+```text
+shopping-list-service.php
+```
 
 ---
 
-## QR y documentación de sala
-
-Recuperado:
-
-- Etiquetas QR.
-- PDFs de sala.
+## Producción de Menús
 
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+```text
+produccion.php
+```
 
 ---
 
-# FASE 5 - MENÚS Y EVENTOS
-
-## Menús de eventos
-
-Recuperado:
-
-- Gestión de eventos.
-- Composición de menús.
+## Listas de producción
 
 Estado:
 
-✅ Integrado.
-
----
-
-## Compras desde menús
-
-Recuperado:
-
-- Generación automática de compras.
-
-Estado:
-
-✅ Integrado.
-
----
-
-## Producción de menús
-
-Recuperado:
-
-- Listas de producción.
-- Planificación.
-
-Estado:
-
-✅ Integrado.
+✅ Verificado
 
 ---
 
@@ -314,213 +350,304 @@ Estado:
 
 ## APPCC
 
+Estado:
+
+✅ Verificado
+
 Recuperado:
 
-- Registros.
-- Control APPCC.
+- Módulos APPCC.
+- Generador.
+- PDFs.
+
+---
+
+## APPCC Registros
 
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+- Equipos.
+- Plantillas.
+- Registros.
+
+---
+
+## APPCC V2
+
+Estado:
+
+✅ Verificado
+
+Recuperado:
+
+```text
+combined.php
+kpi-data.php
+kpi.php
+registry.php
+report-data.php
+```
 
 ---
 
 ## KPI APPCC
 
-Recuperado:
-
-- Indicadores de cumplimiento.
-- Dashboard sanitario.
-
 Estado:
 
-✅ Integrado.
+✅ Verificado
 
 ---
 
 ## Dashboard APPCC
 
-Recuperado:
-
-- Seguimiento APPCC.
-- Analítica.
-
 Estado:
 
-✅ Integrado.
+✅ Verificado
 
 ---
 
-# FASE 7 - DASHBOARD Y OPERATIVAS
+# FASE 7 - DASHBOARDS
 
-## Dashboard principal
-
-Recuperado:
-
-- KPIs globales.
-- Indicadores generales.
+## Dashboard Principal
 
 Estado:
 
-✅ Integrado.
-
----
-
-## Dashboard operativas
-
-Recuperado:
-
-- Producción.
-- Operaciones.
-
-Estado:
-
-✅ Integrado.
-
----
-
-## Sidebar
-
-Recuperado:
-
-- Navegación unificada.
-
-Estado:
-
-✅ Integrado.
-
----
-
-# FASE 8 - INFRAESTRUCTURA
-
-## API Suppliers
+✅ Verificado
 
 Recuperado:
 
 ```text
-suppliers/
+HomePage.jsx
+analytics.php
 ```
+
+---
+
+## Dashboard Operativas
 
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+---
+
+## Dashboard Cartas
+
+Estado:
+
+✅ Verificado
+
+---
+
+# FASE 8 - OPERATIVAS
+
+Estado:
+
+✅ Verificado
+
+Recuperado:
+
+- Producción.
+- Limpiezas.
+- Procedimientos.
+- Etiquetas.
+- Tareas.
+
+---
+
+# FASE 9 - SEMIELABORADOS
+
+Estado:
+
+✅ Verificado
+
+Recuperado:
+
+- Agenda.
+- Consumos.
+- Producciones.
+- Mise en place.
+
+---
+
+# FASE 10 - INFRAESTRUCTURA
+
+## Suppliers API
+
+Estado:
+
+✅ Verificado
 
 Importancia:
 
-Crítica.
+⭐⭐⭐⭐⭐ Crítica
 
-Es una de las APIs recuperadas que no existían en otras copias disponibles.
+Módulo recuperado que no existía en otras copias disponibles.
 
 ---
 
 ## Chat
 
-Recuperado.
-
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+```text
+api/chat/
+ChatPage.jsx
+```
 
 ---
 
 ## Onboarding
 
-Recuperado.
-
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+```text
+api/onboarding/
+OnboardingWizard.jsx
+```
 
 ---
 
-## Sistema de licencias
-
-Recuperado y corregido.
+## Push Notifications
 
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+```text
+api/push/
+```
+
+---
+
+## Sidebar
+
+Estado:
+
+✅ Verificado
+
+Recuperado.
 
 ---
 
 ## RGPD
 
-Recuperado:
-
-- Eliminación de cuentas.
-- Exportación de datos.
-- Mapeado de datos personales.
-
 Estado:
 
-✅ Integrado.
+✅ Verificado
+
+Recuperado:
+
+```text
+api/account/
+```
+
+Funciones:
+
+- Exportar datos.
+- Eliminar cuenta.
+- Mapeado datos personales.
 
 ---
 
-# FASE 9 - REORGANIZACIÓN DEL PROYECTO
+## Licencias
 
-Se establece:
+Estado:
+
+✅ Verificado
+
+Recuperado y corregido.
+
+---
+
+# FASE 11 - REORGANIZACIÓN
+
+Estado:
+
+✅ Verificado
+
+Acciones realizadas:
+
+- Separación de ZIP históricos.
+- Creación de repositorio limpio.
+- GitHub como fuente oficial.
+- Historial Git consolidado.
+
+---
+
+# RESUMEN DE ESTADO
+
+## Módulos Verificados
 
 ```text
-REPOSITORIO-LIMPIO-SYMBIO
+Contratos
+Importador OCR
+Productos
+Proveedores
+Albaranes
+Semielaborados
+Cartas
+Menús
+APPCC
+APPCC V2
+Dashboard
+Operativas
+Chat
+Onboarding
+RGPD
+Licencias
+Push Notifications
+Suppliers API
 ```
 
-como repositorio principal.
+---
 
-Se separan:
+## Pendientes de Auditoría Funcional Profunda
 
 ```text
-Repositorio
-Backups ZIP
-Documentación
+OCR Multi Receta
+Food Cost Real
+Historial de Costes
+PVP Cartas
 ```
-
-Se elimina la dependencia operativa de archivos ZIP como fuente de verdad.
 
 ---
 
 # RESULTADO
 
-Se consolida una primera versión estable del repositorio maestro de SYMBIO.
+```mermaid
+flowchart TD
 
-Objetivos logrados:
+ZIPS[Backups Historicos]
+REC[Recuperacion]
+GIT[Repositorio Limpio]
+GH[GitHub]
 
-✅ Recuperación funcional.
+ZIPS --> REC
+REC --> GIT
+GIT --> GH
+```
 
-✅ Recuperación de backend.
+La reconstrucción permitió consolidar una versión estable de SYMBIO basada en una única fuente de verdad controlada mediante Git y GitHub.
 
-✅ Recuperación de frontend.
-
-✅ Recuperación de APPCC.
-
-✅ Recuperación de dashboards.
-
-✅ Recuperación de menús.
-
-✅ Recuperación de importación OCR.
-
-✅ Recuperación de sistemas económicos.
-
-✅ Recuperación de SaaS y licencias.
-
-✅ Historial Git consolidado.
-
----
-
-# Estado actual
-
-Fuente oficial:
+El repositorio principal pasa a ser:
 
 ```text
 REPOSITORIO-LIMPIO-SYMBIO
 ```
 
-Sistema de control de versiones:
-
-```text
-Git + GitHub
-```
-
-Objetivo futuro:
-
-Continuar la evolución de SYMBIO sobre una única base de código documentada y controlada.
+y sustituye definitivamente a los backups ZIP como mecanismo principal de evolución del proyecto.

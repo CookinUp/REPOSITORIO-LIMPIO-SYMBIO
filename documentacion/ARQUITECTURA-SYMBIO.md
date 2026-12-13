@@ -10,7 +10,7 @@ Autor: Rafa da Silva / Cookin'Up
 
 SYMBIO es una plataforma SaaS de gestión gastronómica profesional diseñada para unificar en un único ecosistema todos los procesos relacionados con la gestión operativa, económica, documental y sanitaria de empresas de restauración.
 
-La plataforma conecta productos, recetas, fichas técnicas, cartas, menús, APPCC, operativas, consultoría y analítica empresarial bajo una única fuente de datos.
+La plataforma conecta productos, proveedores, recetas base, semielaborados, fichas técnicas, cartas, menús, APPCC, operativas, consultoría y análisis empresarial bajo una única fuente de datos.
 
 Su objetivo es eliminar la duplicidad documental y permitir que toda la información fluya automáticamente entre módulos.
 
@@ -21,20 +21,27 @@ Su objetivo es eliminar la duplicidad documental y permitir que toda la informac
 ```mermaid
 flowchart TD
 
+    SUP[Proveedores]
     P[Productos]
     R[Recetas Base]
+    S[Semielaborados]
     F[Fichas Técnicas]
     C[Cartas]
     M[Menús]
     CO[Compras]
     PR[Producción]
     AP[APPCC]
-    KP[KPI y Analytics]
+    KPI[KPI y Analytics]
+
+    SUP --> P
 
     P --> R
-    R --> F
+    R --> S
+    S --> F
+
     F --> C
     F --> M
+
     M --> CO
     M --> PR
 
@@ -44,38 +51,30 @@ flowchart TD
     M --> AP
     PR --> AP
 
-    C --> KP
-    M --> KP
-    AP --> KP
-    PR --> KP
+    C --> KPI
+    M --> KPI
+    AP --> KPI
+    PR --> KPI
 
     subgraph SaaS
         U[Usuarios]
-        L[Licencias]
         RE[Restaurantes]
         BC[Business Clients]
+        L[Licencias]
         SA[Superadmin]
     end
-
-    U --> P
-    U --> R
-    U --> F
-    U --> C
-    U --> M
 
     RE --> U
     BC --> RE
     L --> RE
     SA --> L
 
-    subgraph Consultoría
-        CONS[Consultoría]
+    subgraph Servicios
+        CHAT[Chat]
+        ONB[Onboarding]
+        RGPD[RGPD]
+        PUSH[Push Notifications]
     end
-
-    CONS --> KP
-    CONS --> C
-    CONS --> M
-    CONS --> F
 ```
 
 ## Interpretación
@@ -84,15 +83,17 @@ La información nace en Productos.
 
 Los productos alimentan las Recetas Base.
 
-Las recetas generan Fichas Técnicas.
+Las recetas pueden convertirse en Semielaborados.
 
-Las Fichas Técnicas alimentan Cartas y Menús.
+Los semielaborados alimentan Fichas Técnicas.
+
+Las Fichas Técnicas generan Cartas y Menús.
 
 Los Menús generan Compras y Producción.
 
 Todos los procesos están supervisados por APPCC.
 
-Toda la actividad acaba alimentando el sistema de KPIs y Dashboard.
+Toda la actividad acaba alimentando sistemas KPI y Dashboard.
 
 ---
 
@@ -101,61 +102,69 @@ Toda la actividad acaba alimentando el sistema de KPIs y Dashboard.
 ```mermaid
 flowchart LR
 
-    React["Frontend React + Vite"]
+    REACT["Frontend React + Vite"]
     PHP["Backend PHP"]
     DB["MySQL"]
 
-    React --> PHP
+    REACT --> PHP
     PHP --> DB
 
-    subgraph Backend
+    subgraph API Backend
+        AUTH[auth]
+        ACCOUNT[account]
         PRODUCTS[products]
+        SUPPLIERS[suppliers]
+        ALBARAN[albaran]
         RECIPES[base-recipes]
         FICHAS[fichas]
         CARTAS[cartas]
         MENUS[menus]
+        SEMI[semielaborados]
+        OPERATIVAS[operativas]
         APPCC[appcc]
         APPCCREG[appcc-registros]
-        OPERATIVAS[operativas]
         CONSULTORIA[consultoria]
-        BUSINESS[business-clients]
-        RESTAURANTS[restaurants]
+        DASHBOARD[dashboard]
+        CHAT[chat]
+        ONBOARDING[onboarding]
+        PUSH[push]
         USERS[users]
+        RESTAURANTS[restaurants]
+        CLIENTS[business-clients]
         LICENSES[licenses]
         SUPERADMIN[superadmin]
-        AUTH[auth]
     end
 
+    PHP --> AUTH
+    PHP --> ACCOUNT
     PHP --> PRODUCTS
+    PHP --> SUPPLIERS
+    PHP --> ALBARAN
     PHP --> RECIPES
     PHP --> FICHAS
     PHP --> CARTAS
     PHP --> MENUS
+    PHP --> SEMI
+    PHP --> OPERATIVAS
     PHP --> APPCC
     PHP --> APPCCREG
-    PHP --> OPERATIVAS
     PHP --> CONSULTORIA
-    PHP --> BUSINESS
-    PHP --> RESTAURANTS
+    PHP --> DASHBOARD
+    PHP --> CHAT
+    PHP --> ONBOARDING
+    PHP --> PUSH
     PHP --> USERS
+    PHP --> RESTAURANTS
+    PHP --> CLIENTS
     PHP --> LICENSES
     PHP --> SUPERADMIN
-    PHP --> AUTH
 
-    PRODUCTS --> DB
-    RECIPES --> DB
-    FICHAS --> DB
-    CARTAS --> DB
-    MENUS --> DB
-    APPCC --> DB
-    APPCCREG --> DB
-    OPERATIVAS --> DB
-    CONSULTORIA --> DB
-    BUSINESS --> DB
-    RESTAURANTS --> DB
-    USERS --> DB
-    LICENSES --> DB
-    SUPERADMIN --> DB
+    subgraph Plataforma
+        MIGRATIONS[migrations]
+        CONFIG[config]
+        MIDDLEWARE[middleware]
+        UTILS[utils]
+    end
 ```
 
 ---
@@ -176,7 +185,7 @@ Responsabilidades:
 - Dashboards
 - KPIs
 - Gestión documental
-- Herramientas operativas
+- Gestión operativa
 
 ---
 
@@ -189,11 +198,11 @@ Tecnología:
 Responsabilidades:
 
 - APIs
-- Seguridad
 - Persistencia
+- Seguridad
 - Generación PDF
-- Gestión multiempresa
-- Gestión de licencias
+- Licencias
+- Multiempresa
 
 ---
 
@@ -206,8 +215,9 @@ Tecnología:
 Responsabilidades:
 
 - Productos
+- Proveedores
 - Recetas
-- Fichas técnicas
+- Fichas
 - Cartas
 - Menús
 - APPCC
@@ -220,31 +230,107 @@ Responsabilidades:
 
 ## Productos
 
+Estado:
+
+✅ Verificado
+
 Funciones:
 
-- Gestión de ingredientes
-- Formatos de compra
+- Catálogo de productos
 - Costes
 - Mermas
 - Coste real
-- Auditoría de productos
+- Auditoría
+- Importación
+- Exportación
+
+---
+
+## Proveedores
+
+Estado:
+
+✅ Verificado
+
+Funciones:
+
 - Gestión de proveedores
+- Importación
+- Exportación
+- Asociación con productos
+
+---
+
+## Albaranes
+
+Estado:
+
+✅ Verificado
+
+Funciones:
+
+- Recepción de mercancía
+- Escaneo
+- Procesado
+- Integración con productos
 
 ---
 
 ## Recetas Base
 
+Estado:
+
+✅ Verificado
+
 Funciones:
 
 - Escandallos
-- Producción base
+- Producciones base
 - Subrecetas
 - Costes
-- Importador OCR
+- Conversión de recetas a productos
+
+---
+
+## Importador OCR
+
+Estado:
+
+✅ Verificado
+
+Funciones:
+
+- PDF
+- DOCX
+- XLSX
+- OCR Imagen
+- OCR PDF
+- Recetas múltiples
+- Importación automática
+
+---
+
+## Semielaborados
+
+Estado:
+
+✅ Verificado
+
+Funciones:
+
+- Agenda
+- Producción
+- Consumos
+- Mise en place
+- Producciones asociadas a cartas
 
 ---
 
 ## Fichas Técnicas
+
+Estado:
+
+✅ Verificado
 
 Funciones:
 
@@ -260,27 +346,34 @@ Funciones:
 
 ## Cartas
 
+Estado:
+
+✅ Verificado
+
 Funciones:
 
-- Gestión de cartas
+- Cartas
 - Cartas por secciones
-- KPI de cartas
-- PVP
-- Rentabilidad
-- PDFs
+- KPI
 - Guía de sala
+- PDFs
+- Rentabilidad
 - Etiquetas QR
 
 ---
 
 ## Menús
 
+Estado:
+
+✅ Verificado
+
 Funciones:
 
-- Menús degustación
-- Menús eventos
-- Compras automáticas
+- Menús
+- Eventos
 - Producción
+- Compras
 - Costes agregados
 - Listas de producción
 
@@ -288,295 +381,217 @@ Funciones:
 
 ## APPCC
 
+Estado:
+
+✅ Verificado
+
 Funciones:
 
-- Plan APPCC
+- APPCC documental
 - Registros APPCC
-- Control sanitario
 - KPI APPCC
+- Dashboard APPCC
 - Trazabilidad
+
+Incluye APPCC V2 con dashboard y reporting avanzado.
 
 ---
 
 ## Operativas
 
+Estado:
+
+✅ Verificado
+
 Funciones:
 
 - Producción
 - Tareas
+- Limpiezas
 - Procedimientos
-- Checklists
-- Seguimiento operativo
+- Etiquetas
 
 ---
 
 ## Consultoría
 
+Estado:
+
+✅ Verificado
+
 Funciones:
 
 - Auditorías
 - Informes
-- Seguimiento de clientes
-- Herramientas de consultoría
+- Facturación
+- Presupuestos
+- Visitas
+- Históricos
 
 ---
 
-# 4. Sistema SaaS
+## Dashboards y KPI
 
-## Restaurantes
+Estado:
 
-- Gestión multi-restaurante
-- Separación de datos
-- Configuración individual
+✅ Verificado
 
-## Business Clients
+Funciones:
 
-- Gestión empresarial
-- Datos fiscales
-- Relación comercial
+- Dashboard principal
+- Dashboard cartas
+- Dashboard APPCC
+- Dashboard operativas
+- KPI económicos
+- KPI productivos
 
-## Licencias
+---
 
-- Activación
-- Validación
-- Control de acceso
-- Planes
+## Push Notifications
 
-## Usuarios
+Estado:
 
-- Roles
-- Permisos
-- Control de acceso
+✅ Verificado
 
-## Superadmin
+Funciones:
 
-- Gestión global
+- Alertas
+- Notificaciones push
+- Suscripciones
+- VAPID
+
+---
+
+## Chat
+
+Estado:
+
+✅ Verificado
+
+Funciones:
+
+- Comunicación interna
+- Seguimiento
+
+---
+
+## Onboarding
+
+Estado:
+
+✅ Verificado
+
+Funciones:
+
+- Alta inicial
+- Configuración inicial
+- Implantación
+
+---
+
+## RGPD y Cuenta
+
+Estado:
+
+✅ Verificado
+
+Funciones:
+
+- Exportación de datos
+- Eliminación de cuenta
+- Mapeo de datos personales
+- Cumplimiento RGPD
+
+---
+
+## Sistema SaaS
+
+### Restaurantes
+
+✅ Verificado
+
+### Business Clients
+
+✅ Verificado
+
+### Licencias
+
+✅ Verificado
+
+### Usuarios
+
+✅ Verificado
+
+### Superadmin
+
+✅ Verificado
+
+Incluye:
+
 - Licencias
 - Contratos
+- Facturación
+- Presupuestos
 - Clientes
-- Supervisión del sistema
+- Usuarios
 
 ---
 
-# 5. Sistemas avanzados
+# 4. Infraestructura
 
-## Dashboard Principal
+## Config
 
-Incluye:
+Gestión de configuración global.
 
-- KPI APPCC
-- KPI Operativas
-- KPI Cartas
-- Costes
-- Producción
-- Actividad de usuarios
+## Middleware
 
----
+- Autenticación
+- CORS
+- Rate Limiting
 
-## Historial de Costes
+## Utilidades
 
-Incluye:
+- JWT
+- Email
+- Helpers
+- Respuestas API
 
-- Evolución de precios
-- Evolución Food Cost
-- Historial económico
+## Migraciones
 
----
+Estado:
 
-## Importador OCR
+✅ Verificado
 
-Incluye:
+Funciones:
 
-- PDF
-- DOCX
-- XLSX
-- Imágenes
-- OCR
-- Reconocimiento de recetas múltiples
+- Evolución de esquema
+- Actualizaciones de base de datos
+- Versionado estructural
 
 ---
 
-# 6. Funcionalidades recuperadas durante la reconstrucción
+# 5. Estado actual del sistema
 
-- Contratos
-- IVA en contratos
-- Importador OCR
-- Food Cost real
-- Historial de costes
-- Dashboard APPCC
-- KPI APPCC
-- Dashboard Operativas
-- Dashboard Cartas
-- KPI Cartas
-- Menús para Eventos
-- Compras desde Menús
-- Producción de Menús
-- Auditoría de Productos
-- Calculadora de Mermas
-- API Suppliers
-- Chat
-- Onboarding
-- RGPD
-- Sistema de Licencias
-- Sidebar unificado
+Madurez funcional:
 
----
+9,5/10
 
-# 7. Estado actual del sistema
+Madurez técnica:
 
-Madurez funcional estimada:
+8/10
+
+Potencial comercial:
 
 9/10
 
-Madurez técnica estimada:
-
-7/10
-
-Potencial comercial estimado:
-
-9/10
-
-Estado general:
-
-SYMBIO ha evolucionado desde una herramienta de recetas a un ERP gastronómico especializado capaz de integrar operaciones, producción, APPCC, consultoría, gestión económica y análisis empresarial bajo una misma plataforma SaaS.
-
 ---
 
-# 8. Objetivo estratégico
+# 6. Objetivo estratégico
 
 SYMBIO no debe entenderse como un software de recetas.
 
-SYMBIO es un ERP gastronómico integral especializado para restauración capaz de conectar:
+SYMBIO es un ERP gastronómico especializado capaz de conectar:
 
-Producto → Receta → Ficha → Carta → Menú → Compra → Producción → APPCC → KPI
+Producto → Receta → Semielaborado → Ficha Técnica → Carta → Menú → Compra → Producción → APPCC → KPI
 
 en una única fuente de verdad.
-
----
-
-# 9. Diagramas
-```mermaid
-
-# 9.1 Arquitectura funcional de negocio
-
-flowchart TD
-
-    P[Productos]
-    R[Recetas Base]
-    F[Fichas Técnicas]
-    C[Cartas]
-    M[Menús]
-    CO[Compras]
-    PR[Producción]
-    AP[APPCC]
-    KP[KPI y Analytics]
-
-    P --> R
-    R --> F
-    F --> C
-    F --> M
-    M --> CO
-    M --> PR
-
-    P --> AP
-    R --> AP
-    F --> AP
-    M --> AP
-    PR --> AP
-
-    C --> KP
-    M --> KP
-    AP --> KP
-    PR --> KP
-
-    subgraph SaaS
-        U[Usuarios]
-        L[Licencias]
-        RE[Restaurantes]
-        BC[Business Clients]
-        SA[Superadmin]
-    end
-
-    U --> P
-    U --> R
-    U --> F
-    U --> C
-    U --> M
-
-    RE --> U
-    BC --> RE
-    L --> RE
-    SA --> L
-
-    subgraph Consultoría
-        CONS[Consultoría]
-    end
-
-    CONS --> KP
-    CONS --> C
-    CONS --> M
-    CONS --> F
-    ![alt text](image-1.png)
-
-# 9.2 ARQUITECTURA TÉCNICA
-
-flowchart LR
-
-    React["Frontend React + Vite"]
-    PHP["Backend PHP"]
-    DB["MySQL"]
-
-    React --> PHP
-    PHP --> DB
-
-    subgraph Backend
-        PRODUCTS[products]
-        RECIPES[base-recipes]
-        FICHAS[fichas]
-        CARTAS[cartas]
-        MENUS[menus]
-        APPCC[appcc]
-        APPCCREG[appcc-registros]
-        OPERATIVAS[operativas]
-        CONSULTORIA[consultoria]
-        BUSINESS[business-clients]
-        RESTAURANTS[restaurants]
-        USERS[users]
-        LICENSES[licenses]
-        SUPERADMIN[superadmin]
-        AUTH[auth]
-    end
-
-    PHP --> PRODUCTS
-    PHP --> RECIPES
-    PHP --> FICHAS
-    PHP --> CARTAS
-    PHP --> MENUS
-    PHP --> APPCC
-    PHP --> APPCCREG
-    PHP --> OPERATIVAS
-    PHP --> CONSULTORIA
-    PHP --> BUSINESS
-    PHP --> RESTAURANTS
-    PHP --> USERS
-    PHP --> LICENSES
-    PHP --> SUPERADMIN
-    PHP --> AUTH
-
-    PRODUCTS --> DB
-    RECIPES --> DB
-    FICHAS --> DB
-    CARTAS --> DB
-    MENUS --> DB
-    APPCC --> DB
-    APPCCREG --> DB
-    OPERATIVAS --> DB
-    CONSULTORIA --> DB
-    BUSINESS --> DB
-    RESTAURANTS --> DB
-    USERS --> DB
-    LICENSES --> DB
-    SUPERADMIN --> DB
-![alt text](image-2.png)
-```
----
