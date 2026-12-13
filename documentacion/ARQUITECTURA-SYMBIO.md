@@ -455,10 +455,10 @@ en una única fuente de verdad.
 ---
 
 # 9. Diagramas
+```mermaid
 
 # 9.1 Arquitectura funcional de negocio
 
-```mermaid
 flowchart TD
 
     P[Productos]
@@ -488,4 +488,95 @@ flowchart TD
     M --> KP
     AP --> KP
     PR --> KP
+
+    subgraph SaaS
+        U[Usuarios]
+        L[Licencias]
+        RE[Restaurantes]
+        BC[Business Clients]
+        SA[Superadmin]
+    end
+
+    U --> P
+    U --> R
+    U --> F
+    U --> C
+    U --> M
+
+    RE --> U
+    BC --> RE
+    L --> RE
+    SA --> L
+
+    subgraph Consultoría
+        CONS[Consultoría]
+    end
+
+    CONS --> KP
+    CONS --> C
+    CONS --> M
+    CONS --> F
+    ![alt text](image-1.png)
+
+# 9.2 ARQUITECTURA TÉCNICA
+
+flowchart LR
+
+    React["Frontend React + Vite"]
+    PHP["Backend PHP"]
+    DB["MySQL"]
+
+    React --> PHP
+    PHP --> DB
+
+    subgraph Backend
+        PRODUCTS[products]
+        RECIPES[base-recipes]
+        FICHAS[fichas]
+        CARTAS[cartas]
+        MENUS[menus]
+        APPCC[appcc]
+        APPCCREG[appcc-registros]
+        OPERATIVAS[operativas]
+        CONSULTORIA[consultoria]
+        BUSINESS[business-clients]
+        RESTAURANTS[restaurants]
+        USERS[users]
+        LICENSES[licenses]
+        SUPERADMIN[superadmin]
+        AUTH[auth]
+    end
+
+    PHP --> PRODUCTS
+    PHP --> RECIPES
+    PHP --> FICHAS
+    PHP --> CARTAS
+    PHP --> MENUS
+    PHP --> APPCC
+    PHP --> APPCCREG
+    PHP --> OPERATIVAS
+    PHP --> CONSULTORIA
+    PHP --> BUSINESS
+    PHP --> RESTAURANTS
+    PHP --> USERS
+    PHP --> LICENSES
+    PHP --> SUPERADMIN
+    PHP --> AUTH
+
+    PRODUCTS --> DB
+    RECIPES --> DB
+    FICHAS --> DB
+    CARTAS --> DB
+    MENUS --> DB
+    APPCC --> DB
+    APPCCREG --> DB
+    OPERATIVAS --> DB
+    CONSULTORIA --> DB
+    BUSINESS --> DB
+    RESTAURANTS --> DB
+    USERS --> DB
+    LICENSES --> DB
+    SUPERADMIN --> DB
+![alt text](image-2.png)
 ```
+---

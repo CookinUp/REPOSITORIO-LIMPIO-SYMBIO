@@ -19,6 +19,7 @@ export default function OnboardingWizard({ onComplete }) {
   const [saving, setSaving] = useState(false)
   const [productOption, setProductOption] = useState(null)
   const [copying, setCopying] = useState(false)
+  const [copyProgress, setCopyProgress] = useState({ processed: 0, total: 0 })
 
   // Formulario empresa
   const [empresa, setEmpresa] = useState({ company_name: '', tax_id: '', address: '', city: '', postal_code: '', phone: '', email: '', website: '' })
@@ -111,12 +112,38 @@ export default function OnboardingWizard({ onComplete }) {
 
   const handleCopyGlobalProducts = async () => {
     setCopying(true)
+    setCopyProgress({ processed: 0, total: 0 })
     try {
-      const r = await api.post('/products/copy-global')
-      toast.success(`${r.data.copied || 0} productos del catálogo global añadidos ✅`)
+      const pageSize = 200
+      let page = 1
+      let allIds = []
+      while (true) {
+        const response = await api.get('/products/', { params: { type: 'global', limit: pageSize, page, is_semi: '0' } })
+        const products = response.data.products || []
+        allIds = allIds.concat(products.map(product => product.id))
+        if (products.length < pageSize) break
+        page += 1
+      }
+      if (allIds.length === 0) {
+        toast.error('El catálogo global no contiene productos disponibles')
+        return
+      }
+      setCopyProgress({ processed: 0, total: allIds.length })
+      let copied = 0
+      let skipped = 0
+      const batchSize = 100
+      for (let index = 0; index < allIds.length; index += batchSize) {
+        const ids = allIds.slice(index, index + batchSize)
+        const response = await api.post('/products/clone-batch', { ids })
+        copied += Number(response.data.copied || 0)
+        skipped += Number(response.data.skipped || 0)
+        setCopyProgress({ processed: Math.min(index + ids.length, allIds.length), total: allIds.length })
+      }
+      toast.success(`${copied} productos añadidos${skipped > 0 ? ` · ${skipped} ya existían` : ''} ✅`)
       setProductOption('global_done')
+      await saveStep('step_productos')
     } catch (e) {
-      toast.error('Error al copiar productos')
+      toast.error(e.response?.data?.error || 'Error al copiar productos del catálogo global')
     } finally { setCopying(false) }
   }
 
@@ -356,9 +383,16 @@ export default function OnboardingWizard({ onComplete }) {
                           {productOption==='global_done' ? (
                             <span className="text-green-600 text-xs font-semibold">✅ Productos copiados correctamente</span>
                           ) : (
-                            <button onClick={e=>{e.stopPropagation();handleCopyGlobalProducts()}} disabled={copying} className="btn-primary btn-sm text-xs mt-1">
-                              {copying ? 'Copiando...' : 'Copiar catálogo global'}
-                            </button>
+                            <>
+                              <button onClick={e=>{e.stopPropagation();handleCopyGlobalProducts()}} disabled={copying} className="btn-primary btn-sm text-xs mt-1">
+                                {copying ? `Copiando ${copyProgress.processed}/${copyProgress.total || '…'}` : 'Copiar catálogo global'}
+                              </button>
+                              {copying && copyProgress.total > 0 && (
+                                <div className="mt-2 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                  <div className="h-full bg-symbio-red transition-all" style={{ width: `${Math.round(copyProgress.processed / copyProgress.total * 100)}%` }} />
+                                </div>
+                              )}
+                            </>
                           )}
                         </div>
                       )}
