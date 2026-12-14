@@ -8,65 +8,94 @@ Autor: Rafa da Silva
 
 # OBJETIVO
 
-Este documento registra el proceso de reconstrucción del repositorio principal de SYMBIO a partir de múltiples copias históricas almacenadas en archivos ZIP, desarrollos parciales y módulos recuperados.
+Este documento registra el proceso de reconstrucción y consolidación del repositorio principal de SYMBIO a partir de backups históricos, módulos recuperados y desarrollos dispersos en múltiples archivos ZIP.
 
 Su finalidad es:
 
 - Mantener trazabilidad histórica.
 - Documentar la procedencia de funcionalidades recuperadas.
-- Facilitar futuras auditorías técnicas.
-- Identificar módulos pendientes de validación.
-- Crear una línea temporal de evolución del producto.
+- Facilitar futuras auditorías.
+- Consolidar una única fuente de verdad.
+- Reducir dependencia de backups ZIP.
 
 ---
 
 # SITUACIÓN DE PARTIDA
 
-Antes de esta reconstrucción existían:
+Antes de iniciar la reconstrucción existían:
 
-- Múltiples copias ZIP.
-- Backups parciales.
-- Backups completos.
+- Múltiples ZIP históricos.
+- Copias completas.
+- Copias parciales.
 - Módulos desarrollados fuera del repositorio principal.
 - Funcionalidades sin trazabilidad.
-- Ausencia de una fuente única de verdad.
+- Ausencia de control de versiones consolidado.
 
-Como parte del proceso se crea:
+Problemas identificados:
 
 ```text
-REPOSITORIO-LIMPIO-SYMBIO
+Duplicidad de código
+Versiones inconsistentes
+Módulos perdidos
+Falta de trazabilidad
+Dependencia de backups ZIP
 ```
-
-que pasa a convertirse en la fuente oficial del proyecto.
 
 ---
 
-# METODOLOGÍA DE RECUPERACIÓN
-
-Para cada ZIP se siguió el siguiente proceso:
+# PROCESO DE RECUPERACIÓN
 
 ```mermaid
 flowchart LR
 
 ZIP[ZIP Historico]
-A[Analisis]
-B[Comparacion]
-C[Integracion]
-D[Commit]
-E[GitHub]
 
-ZIP --> A
-A --> B
-B --> C
-C --> D
-D --> E
+AN[Analisis]
+
+COMP[Comparacion]
+
+INT[Integracion]
+
+GIT[Git]
+
+GH[GitHub]
+
+ZIP --> AN
+
+AN --> COMP
+
+COMP --> INT
+
+INT --> GIT
+
+GIT --> GH
 ```
+
+---
+
+# CREACIÓN DEL REPOSITORIO MAESTRO
+
+Resultado:
+
+```text
+REPOSITORIO-LIMPIO-SYMBIO
+```
+
+Se establece como:
+
+✅ Fuente oficial de código.
+
+✅ Repositorio principal.
+
+✅ Base de futuras versiones.
+
+✅ Sustitución de ZIPs como fuente de verdad.
 
 ---
 
 # FASE 1 - CONTRATOS
 
-## Contratos
+## Módulo contratos
 
 Estado:
 
@@ -82,13 +111,13 @@ SuperAdminContratos.jsx
 
 Funciones:
 
-- Gestión de contratos.
-- PDF contractual.
-- Vinculación de clientes.
+- Gestión contractual.
+- PDFs de contratos.
+- Relación cliente-licencia.
 
 ---
 
-## Contratos + IVA
+## IVA en contratos
 
 Estado:
 
@@ -97,16 +126,16 @@ Estado:
 Recuperado:
 
 - IVA configurable.
-- Cálculo mensual.
-- Cálculo anual.
-- Firma.
-- Clausulado ampliado.
+- Precio mensual.
+- Precio anual.
+- Firmas.
+- Cláusulas adicionales.
 
 ---
 
 # FASE 2 - IMPORTADOR OCR
 
-## Motor OCR
+## Importador OCR
 
 Estado:
 
@@ -117,6 +146,8 @@ Recuperado:
 ```text
 recipe-parser.php
 recipes-v2.php
+BaseRecipesPage.jsx
+FichasTecnicasPage.jsx
 ```
 
 Funciones:
@@ -129,34 +160,6 @@ Funciones:
 
 ---
 
-## Integración con recetas base
-
-Estado:
-
-✅ Verificado
-
-Recuperado:
-
-```text
-BaseRecipesPage.jsx
-```
-
----
-
-## Integración con fichas técnicas
-
-Estado:
-
-✅ Verificado
-
-Recuperado:
-
-```text
-FichasTecnicasPage.jsx
-```
-
----
-
 ## OCR Multi Receta
 
 Estado:
@@ -165,9 +168,9 @@ Estado:
 
 Recuperado:
 
-- OCR múltiple.
+- Reconocimiento de múltiples recetas.
 - Segmentación automática.
-- Procesado de varias recetas.
+- Procesado OCR avanzado.
 
 ---
 
@@ -181,7 +184,7 @@ Estado:
 
 Recuperado:
 
-- Auditoría.
+- Auditoría de catálogo.
 - Validaciones.
 - Protección de borrado.
 
@@ -202,7 +205,7 @@ Recuperado:
 
 ---
 
-## Historial de Food Cost
+## Historial Food Cost
 
 Estado:
 
@@ -210,8 +213,8 @@ Estado:
 
 Recuperado:
 
-- Historial.
 - Evolución de costes.
+- Historiales.
 - KPIs económicos.
 
 ---
@@ -226,9 +229,8 @@ Estado:
 
 Recuperado:
 
-```text
-cartas/secciones.php
-```
+- Secciones.
+- Organización avanzada.
 
 ---
 
@@ -238,11 +240,10 @@ Estado:
 
 ✅ Verificado
 
-Funciones:
+Recuperado:
 
-- Rentabilidad.
 - Indicadores comerciales.
-- Métricas.
+- Rentabilidad.
 
 ---
 
@@ -251,6 +252,11 @@ Funciones:
 Estado:
 
 ✅ Verificado
+
+Recuperado:
+
+- Dashboard específico.
+- Analítica comercial.
 
 ---
 
@@ -276,28 +282,29 @@ Estado:
 
 Recuperado:
 
-- Etiquetado QR.
-- Etiquetas públicas.
+- Etiquetas QR.
+- URLs públicas.
+- Trazabilidad documental.
 
 ---
 
-## PVP Cartas
+## PVP de Cartas
 
 Estado:
 
-🟡 Pendiente de auditoría económica detallada
+🟡 Pendiente de revisión económica profunda
 
 Recuperado:
 
 - PVP.
 - Rentabilidad.
-- Costes.
+- KPIs.
 
 ---
 
 # FASE 5 - MENÚS
 
-## Menús Eventos
+## Menús para Eventos
 
 Estado:
 
@@ -305,8 +312,8 @@ Estado:
 
 Recuperado:
 
-- Menús para eventos.
-- Producción asociada.
+- Eventos.
+- Menús especiales.
 
 ---
 
@@ -338,11 +345,16 @@ produccion.php
 
 ---
 
-## Listas de producción
+## Listas de Producción
 
 Estado:
 
 ✅ Verificado
+
+Recuperado:
+
+- Producción automatizada.
+- Preparación operativa.
 
 ---
 
@@ -356,9 +368,9 @@ Estado:
 
 Recuperado:
 
-- Módulos APPCC.
-- Generador.
-- PDFs.
+- APPCC documental.
+- Generador APPCC.
+- PDFs APPCC.
 
 ---
 
@@ -371,8 +383,8 @@ Estado:
 Recuperado:
 
 - Equipos.
-- Plantillas.
 - Registros.
+- Plantillas.
 
 ---
 
@@ -385,12 +397,18 @@ Estado:
 Recuperado:
 
 ```text
-combined.php
-kpi-data.php
 kpi.php
+kpi-data.php
+combined.php
 registry.php
 report-data.php
 ```
+
+Incluye:
+
+- KPI APPCC.
+- Reporting.
+- Analítica.
 
 ---
 
@@ -410,7 +428,7 @@ Estado:
 
 ---
 
-# FASE 7 - DASHBOARDS
+# FASE 7 - DASHBOARD
 
 ## Dashboard Principal
 
@@ -443,6 +461,19 @@ Estado:
 
 ---
 
+## Historial Food Cost Real
+
+Estado:
+
+✅ Verificado
+
+Recuperado:
+
+- Historiales avanzados.
+- KPIs económicos.
+
+---
+
 # FASE 8 - OPERATIVAS
 
 Estado:
@@ -452,202 +483,4 @@ Estado:
 Recuperado:
 
 - Producción.
-- Limpiezas.
-- Procedimientos.
-- Etiquetas.
-- Tareas.
-
----
-
-# FASE 9 - SEMIELABORADOS
-
-Estado:
-
-✅ Verificado
-
-Recuperado:
-
-- Agenda.
-- Consumos.
-- Producciones.
-- Mise en place.
-
----
-
-# FASE 10 - INFRAESTRUCTURA
-
-## Suppliers API
-
-Estado:
-
-✅ Verificado
-
-Importancia:
-
-⭐⭐⭐⭐⭐ Crítica
-
-Módulo recuperado que no existía en otras copias disponibles.
-
----
-
-## Chat
-
-Estado:
-
-✅ Verificado
-
-Recuperado:
-
-```text
-api/chat/
-ChatPage.jsx
-```
-
----
-
-## Onboarding
-
-Estado:
-
-✅ Verificado
-
-Recuperado:
-
-```text
-api/onboarding/
-OnboardingWizard.jsx
-```
-
----
-
-## Push Notifications
-
-Estado:
-
-✅ Verificado
-
-Recuperado:
-
-```text
-api/push/
-```
-
----
-
-## Sidebar
-
-Estado:
-
-✅ Verificado
-
-Recuperado.
-
----
-
-## RGPD
-
-Estado:
-
-✅ Verificado
-
-Recuperado:
-
-```text
-api/account/
-```
-
-Funciones:
-
-- Exportar datos.
-- Eliminar cuenta.
-- Mapeado datos personales.
-
----
-
-## Licencias
-
-Estado:
-
-✅ Verificado
-
-Recuperado y corregido.
-
----
-
-# FASE 11 - REORGANIZACIÓN
-
-Estado:
-
-✅ Verificado
-
-Acciones realizadas:
-
-- Separación de ZIP históricos.
-- Creación de repositorio limpio.
-- GitHub como fuente oficial.
-- Historial Git consolidado.
-
----
-
-# RESUMEN DE ESTADO
-
-## Módulos Verificados
-
-```text
-Contratos
-Importador OCR
-Productos
-Proveedores
-Albaranes
-Semielaborados
-Cartas
-Menús
-APPCC
-APPCC V2
-Dashboard
-Operativas
-Chat
-Onboarding
-RGPD
-Licencias
-Push Notifications
-Suppliers API
-```
-
----
-
-## Pendientes de Auditoría Funcional Profunda
-
-```text
-OCR Multi Receta
-Food Cost Real
-Historial de Costes
-PVP Cartas
-```
-
----
-
-# RESULTADO
-
-```mermaid
-flowchart TD
-
-ZIPS[Backups Historicos]
-REC[Recuperacion]
-GIT[Repositorio Limpio]
-GH[GitHub]
-
-ZIPS --> REC
-REC --> GIT
-GIT --> GH
-```
-
-La reconstrucción permitió consolidar una versión estable de SYMBIO basada en una única fuente de verdad controlada mediante Git y GitHub.
-
-El repositorio principal pasa a ser:
-
-```text
-REPOSITORIO-LIMPIO-SYMBIO
-```
-
-y sustituye definitivamente a los backups ZIP como mecanismo principal de evolución del proyecto.
+- 

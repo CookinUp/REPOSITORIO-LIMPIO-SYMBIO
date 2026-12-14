@@ -6,65 +6,105 @@ Autor: Rafa da Silva / Cookin'Up
 
 ---
 
-# VISIÓN GLOBAL DE SYMBIO
+# INTRODUCCIÓN
 
-```mermaid
-flowchart TD
+SYMBIO es una plataforma SaaS de gestión gastronómica diseñada para centralizar operaciones, costes, producción, APPCC, consultoría y análisis empresarial dentro de un único ecosistema.
 
-    P[Productos]
-    R[Recetas Base]
-    S[Semielaborados]
-    F[Fichas Técnicas]
-    C[Cartas]
-    M[Menús]
-    AP[APPCC]
-    O[Operativas]
-    KPI[Dashboard y KPI]
-
-    P --> R
-    R --> S
-    S --> F
-
-    F --> C
-    F --> M
-
-    P --> AP
-    F --> AP
-    M --> AP
-
-    C --> KPI
-    M --> KPI
-    AP --> KPI
-    O --> KPI
-```
-
-SYMBIO está diseñado para conectar todas las áreas operativas de una empresa gastronómica en una única fuente de datos.
+Este documento describe los módulos funcionales actualmente presentes en el repositorio principal.
 
 ---
 
-# FLUJO GASTRONÓMICO PRINCIPAL
+# MAPA FUNCIONAL GENERAL
 
 ```mermaid
 flowchart LR
 
-    P[Producto]
-    R[Receta]
-    S[Semielaborado]
-    F[Ficha Técnica]
-    C[Carta]
-    M[Menú]
-    CO[Compras]
-    PR[Producción]
+SUP[Proveedores]
+P[Productos]
+R[Recetas Base]
+S[Semielaborados]
+F[Fichas Técnicas]
+C[Cartas]
+M[Menus]
+CO[Compras]
+PR[Produccion]
+A[APPCC]
+D[Dashboard]
 
-    P --> R
-    R --> S
-    S --> F
+SUP --> P
 
-    F --> C
-    F --> M
+P --> R
+R --> S
+S --> F
 
-    M --> CO
-    M --> PR
+F --> C
+F --> M
+
+M --> CO
+M --> PR
+
+P --> A
+R --> A
+F --> A
+M --> A
+
+A --> D
+C --> D
+M --> D
+PR --> D
+```
+
+---
+
+# CICLO OPERATIVO COMPLETO
+
+```mermaid
+flowchart TD
+
+PROVEEDOR[Proveedor]
+
+ALBARAN[Albarán]
+
+PRODUCTO[Producto]
+
+RECETA[Receta Base]
+
+SEMI[Semielaborado]
+
+FICHA[Ficha Técnica]
+
+CARTA[Carta]
+
+MENU[Menú]
+
+PRODUCCION[Producción]
+
+APPCC[APPCC]
+
+KPI[KPI y Dashboard]
+
+PROVEEDOR --> ALBARAN
+ALBARAN --> PRODUCTO
+
+PRODUCTO --> RECETA
+
+RECETA --> SEMI
+
+SEMI --> FICHA
+
+FICHA --> CARTA
+FICHA --> MENU
+
+MENU --> PRODUCCION
+
+PRODUCTO --> APPCC
+FICHA --> APPCC
+MENU --> APPCC
+
+CARTA --> KPI
+MENU --> KPI
+APPCC --> KPI
+PRODUCCION --> KPI
 ```
 
 ---
@@ -77,17 +117,24 @@ Estado:
 
 Objetivo:
 
-Gestionar ingredientes, artículos y materias primas.
+Gestionar ingredientes, materias primas y artículos.
 
 Funciones:
 
-- Catálogo de productos
-- Costes
-- Coste real
-- Mermas
-- Auditoría
-- Importación
-- Exportación
+- Catálogo de productos.
+- Costes.
+- Mermas.
+- Coste real.
+- Auditoría.
+- Importación.
+- Exportación.
+
+Módulos relacionados:
+
+- Proveedores
+- Recetas Base
+- APPCC
+- Compras
 
 ---
 
@@ -99,14 +146,21 @@ Estado:
 
 Objetivo:
 
-Gestionar proveedores asociados al catálogo.
+Gestionar proveedores y suministradores.
 
 Funciones:
 
-- Alta de proveedores
-- Asociación producto-proveedor
-- Importación
-- Exportación
+- Alta de proveedores.
+- Relación producto-proveedor.
+- Importación.
+- Exportación.
+- Clonado.
+
+Dependencias:
+
+```text
+Proveedores → Productos
+```
 
 ---
 
@@ -118,14 +172,20 @@ Estado:
 
 Objetivo:
 
-Gestionar entradas de mercancía.
+Gestionar recepción de mercancías.
 
 Funciones:
 
-- Escaneo
-- Recepción
-- Procesado
-- Integración con productos
+- Escaneo.
+- Procesado.
+- Vinculación con productos.
+- Recepción de compras.
+
+Dependencias:
+
+```text
+Proveedor → Albarán → Producto
+```
 
 ---
 
@@ -141,11 +201,15 @@ Gestionar elaboraciones reutilizables.
 
 Funciones:
 
-- Escandallos
-- Costes
-- Producciones base
-- Subrecetas
-- Conversión de producto
+- Escandallos.
+- Producciones base.
+- Costes.
+- Subrecetas.
+- Conversión a producto.
+
+Resultado:
+
+Base estructural para fichas técnicas.
 
 ---
 
@@ -157,16 +221,20 @@ Estado:
 
 Objetivo:
 
-Automatizar la creación documental.
+Reducir el tiempo de creación documental.
 
 Funciones:
 
-- OCR PDF
-- OCR Imagen
+- PDF
 - DOCX
 - XLSX
-- Importación múltiple
-- Creación automática de recetas
+- OCR Imagen
+- OCR PDF
+- Recetas múltiples
+
+Resultado:
+
+Creación automática de recetas y fichas técnicas.
 
 ---
 
@@ -178,15 +246,21 @@ Estado:
 
 Objetivo:
 
-Gestionar producciones intermedias.
+Gestionar producciones intermedias reutilizables.
 
 Funciones:
 
-- Agenda
-- Producción
-- Consumos
-- Mise en place
-- Producciones para cartas
+- Agenda.
+- Producción.
+- Consumos.
+- Mise en place.
+- Producciones para cartas.
+
+Relación:
+
+```text
+Receta Base → Semielaborado → Ficha Técnica
+```
 
 ---
 
@@ -202,12 +276,13 @@ Gestionar platos finales.
 
 Funciones:
 
-- Coste teórico
-- Coste real
-- Food Cost real
-- Historial de costes
-- PVP objetivo
-- APPCC integrado
+- Coste teórico.
+- Coste real.
+- Historial de costes.
+- Food Cost.
+- PVP objetivo.
+- APPCC integrado.
+- Complejidad operativa.
 
 ---
 
@@ -223,12 +298,12 @@ Gestionar la oferta comercial.
 
 Funciones:
 
-- Cartas
-- Cartas por secciones
-- Rentabilidad
-- KPI Cartas
-- Guía de sala
-- Etiquetas QR
+- Cartas.
+- Cartas por secciones.
+- KPI Cartas.
+- Rentabilidad.
+- Guía de sala.
+- Etiquetas QR.
 
 ---
 
@@ -244,11 +319,20 @@ Gestionar menús y eventos.
 
 Funciones:
 
-- Eventos
-- Compras automáticas
-- Producción
-- Coste agregado
-- Listas de producción
+- Menús.
+- Eventos.
+- Compras automáticas.
+- Producción.
+- Operativas derivadas del menú.
+- Listas de producción.
+
+Relación:
+
+```text
+Menú → Compras
+Menú → Producción
+Menú → Operativas
+```
 
 ---
 
@@ -260,16 +344,24 @@ Estado:
 
 Objetivo:
 
-Seguridad alimentaria y trazabilidad.
+Garantizar seguridad alimentaria y trazabilidad.
 
 Funciones:
 
-- APPCC documental
-- Registros
-- KPI APPCC
-- Dashboard APPCC
-- Reporting APPCC
-- Trazabilidad
+- APPCC documental.
+- APPCC registros.
+- APPCC V2.
+- KPI APPCC.
+- Dashboard APPCC.
+- Reporting.
+
+Submódulos:
+
+```text
+APPCC
+APPCC Registros
+APPCC V2
+```
 
 ---
 
@@ -281,15 +373,16 @@ Estado:
 
 Objetivo:
 
-Gestión operativa de cocina.
+Normalizar procedimientos internos.
 
 Funciones:
 
-- Producción
-- Tareas
-- Limpiezas
-- Procedimientos
-- Etiquetas
+- Producción.
+- Tareas.
+- Limpiezas.
+- Procedimientos.
+- Etiquetas.
+- Operativas automáticas desde menús.
 
 ---
 
@@ -301,15 +394,17 @@ Estado:
 
 Objetivo:
 
-Herramientas para consultoría gastronómica.
+Gestionar la actividad de consultoría gastronómica.
 
 Funciones:
 
-- Auditorías
-- Informes
-- Presupuestos
-- Facturación
-- Seguimiento
+- Auditorías.
+- Informes.
+- Presupuestos.
+- Facturas.
+- Gastos.
+- Historiales.
+- Visitas.
 
 ---
 
@@ -321,16 +416,21 @@ Estado:
 
 Objetivo:
 
-Centralizar indicadores de gestión.
+Centralizar indicadores de negocio.
 
 Funciones:
 
-- Dashboard principal
-- Dashboard APPCC
-- Dashboard Cartas
-- Dashboard Operativas
-- KPI Económicos
-- KPI Productivos
+- Dashboard principal.
+- Dashboard APPCC.
+- Dashboard Cartas.
+- Dashboard Operativas.
+
+Indicadores:
+
+- Económicos.
+- Productivos.
+- Sanitarios.
+- Comerciales.
 
 ---
 
@@ -342,13 +442,14 @@ Estado:
 
 Objetivo:
 
-Sistema de alertas y notificaciones.
+Notificaciones en tiempo real.
 
 Funciones:
 
-- Alertas
-- Suscripciones
-- Notificaciones push
+- Alertas.
+- Suscripciones.
+- Push Notifications.
+- VAPID.
 
 ---
 
@@ -364,8 +465,8 @@ Comunicación interna.
 
 Funciones:
 
-- Mensajería
-- Seguimiento
+- Mensajería.
+- Seguimiento.
 
 ---
 
@@ -377,13 +478,13 @@ Estado:
 
 Objetivo:
 
-Implantación inicial.
+Implantación inicial de clientes.
 
 Funciones:
 
-- Configuración inicial
-- Alta de restaurante
-- Asistente de implantación
+- Configuración inicial.
+- Alta de restaurante.
+- Asistente de implantación.
 
 ---
 
@@ -395,13 +496,14 @@ Estado:
 
 Objetivo:
 
-Cumplimiento RGPD.
+Garantizar el cumplimiento legal.
 
 Funciones:
 
-- Exportación de datos
-- Eliminación de cuenta
-- Gestión de privacidad
+- Exportar datos.
+- Eliminar cuenta.
+- Gestión de privacidad.
+- RGPD.
 
 ---
 
@@ -413,14 +515,15 @@ Estado:
 
 Objetivo:
 
-Control comercial SaaS.
+Gestionar el modelo SaaS.
 
 Funciones:
 
-- Activación
-- Suspensión
-- Planes
-- Validación
+- Activación.
+- Suspensión.
+- Planes.
+- Validación.
+- Licenciamiento.
 
 ---
 
@@ -432,13 +535,13 @@ Estado:
 
 Objetivo:
 
-Gestión multiempresa.
+Gestionar estructura multiempresa.
 
 Funciones:
 
-- Restaurantes
-- Empresas
-- Configuración empresarial
+- Restaurantes.
+- Business Clients.
+- Configuración empresarial.
 
 ---
 
@@ -450,14 +553,14 @@ Estado:
 
 Objetivo:
 
-Gestión de accesos.
+Gestionar accesos.
 
 Funciones:
 
-- Roles
-- Permisos
-- Dispositivos
-- Perfiles
+- Roles.
+- Permisos.
+- Dispositivos.
+- Perfiles.
 
 ---
 
@@ -469,16 +572,16 @@ Estado:
 
 Objetivo:
 
-Administración global.
+Administración global del sistema.
 
 Funciones:
 
-- Contratos
-- Clientes
-- Licencias
-- Facturación
-- Presupuestos
-- Usuarios
+- Contratos.
+- Clientes.
+- Facturación.
+- Presupuestos.
+- Licencias.
+- Usuarios.
 
 ---
 
@@ -487,26 +590,69 @@ Funciones:
 ```mermaid
 flowchart TD
 
-    BC[Business Client]
-    RE[Restaurante]
-    LIC[Licencia]
-    US[Usuarios]
-    SA[Superadmin]
+BC[Business Client]
 
-    SA --> LIC
-    LIC --> RE
-    BC --> RE
-    RE --> US
+RE[Restaurante]
+
+LIC[Licencia]
+
+US[Usuarios]
+
+CHAT[Chat]
+
+ONB[Onboarding]
+
+BC --> RE
+
+LIC --> RE
+
+RE --> US
+
+US --> CHAT
+
+ONB --> RE
+ONB --> US
 ```
 
 ---
 
-# RESUMEN
+# RESUMEN DE ESTADO
+
+| Módulo | Estado |
+|----------|----------|
+| Productos | ✅ Verificado |
+| Proveedores | ✅ Verificado |
+| Albaranes | ✅ Verificado |
+| Recetas Base | ✅ Verificado |
+| Importador OCR | ✅ Verificado |
+| Semielaborados | ✅ Verificado |
+| Fichas Técnicas | ✅ Verificado |
+| Cartas | ✅ Verificado |
+| Menús | ✅ Verificado |
+| APPCC | ✅ Verificado |
+| Operativas | ✅ Verificado |
+| Consultoría | ✅ Verificado |
+| Dashboard y KPI | ✅ Verificado |
+| Push Notifications | ✅ Verificado |
+| Chat | ✅ Verificado |
+| Onboarding | ✅ Verificado |
+| Cuenta y RGPD | ✅ Verificado |
+| Licencias | ✅ Verificado |
+| Restaurantes y Clientes | ✅ Verificado |
+| Usuarios | ✅ Verificado |
+| Superadmin | ✅ Verificado |
+
+---
+
+# CONCLUSIÓN
+
+SYMBIO no es una aplicación de recetas.
 
 SYMBIO es un ERP gastronómico especializado que integra:
 
 - Productos
 - Proveedores
+- Albaranes
 - Recetas
 - Semielaborados
 - Fichas Técnicas
@@ -517,6 +663,6 @@ SYMBIO es un ERP gastronómico especializado que integra:
 - APPCC
 - Dashboard
 - Consultoría
-- SaaS Multiempresa
+- SaaS multiempresa
 
-en una única plataforma.
+en una única plataforma conectada mediante una fuente común de datos.

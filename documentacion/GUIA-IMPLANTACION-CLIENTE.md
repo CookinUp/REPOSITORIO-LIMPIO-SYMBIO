@@ -4,13 +4,21 @@ Versión: Diciembre 2026
 
 Autor: Rafa da Silva / Cookin'Up
 
+Estado:
+
+✅ Basada en la arquitectura actual del repositorio.  
+✅ Basada en los módulos funcionales documentados.  
+✅ Basada en el modelo de datos y estructura SaaS verificada.
+
 ---
 
 # OBJETIVO
 
-Esta guía describe el proceso recomendado para implantar SYMBIO en un nuevo cliente.
+Esta guía describe el procedimiento recomendado para implantar SYMBIO en un restaurante, grupo de restauración, catering o empresa gastronómica.
 
-El objetivo es conseguir que el restaurante disponga de una base de datos operativa, fiable y útil desde el primer día.
+La implantación correcta no consiste en introducir datos.
+
+La implantación correcta consiste en construir una fuente única de verdad para toda la operación gastronómica.
 
 ---
 
@@ -20,365 +28,520 @@ SYMBIO no debe implantarse como un software.
 
 Debe implantarse como un sistema operativo gastronómico.
 
-La prioridad no es introducir datos.
+Cada módulo depende del anterior.
 
-La prioridad es construir una fuente única de verdad para toda la operación.
+Por ese motivo existe un orden recomendado de implantación.
 
 ---
 
-# RESUMEN DEL PROCESO
+# NIVELES DE MADUREZ
 
 ```mermaid
 flowchart LR
 
-A[Alta Cliente]
-B[Configurar Empresa]
-C[Productos]
-D[Recetas Base]
-E[Fichas Técnicas]
-F[Cartas]
-G[Menús]
-H[APPCC]
-I[Operativas]
-J[Dashboard]
+A[Instalado]
+
+B[Catalogado]
+
+C[Costes Controlados]
+
+D[Producción Controlada]
+
+E[APPCC Activo]
+
+F[Gestión por KPI]
 
 A --> B
+
 B --> C
+
 C --> D
+
 D --> E
+
 E --> F
-F --> G
-G --> H
-H --> I
-I --> J
+```
+
+---
+
+# VISIÓN GENERAL DEL PROCESO
+
+```mermaid
+flowchart TD
+
+CLIENTE[Alta Cliente]
+
+USUARIOS[Usuarios]
+
+CATALOGO[Catálogo]
+
+PRODUCCION[Producción]
+
+VENTA[Cartas y Menús]
+
+APPCC[APPCC]
+
+OPERATIVAS[Operativas]
+
+ANALYTICS[KPIs y Dashboard]
+
+CLIENTE --> USUARIOS
+
+USUARIOS --> CATALOGO
+
+CATALOGO --> PRODUCCION
+
+PRODUCCION --> VENTA
+
+VENTA --> APPCC
+
+APPCC --> OPERATIVAS
+
+OPERATIVAS --> ANALYTICS
+```
+
+---
+
+# DEPENDENCIAS ENTRE MÓDULOS
+
+```mermaid
+flowchart TD
+
+PROVEEDORES
+
+PRODUCTOS
+
+ALBARANES
+
+RECETAS
+
+SEMIELABORADOS
+
+FICHAS
+
+CARTAS
+
+MENUS
+
+APPCC
+
+OPERATIVAS
+
+KPI
+
+PROVEEDORES --> PRODUCTOS
+
+ALBARANES --> PRODUCTOS
+
+PRODUCTOS --> RECETAS
+
+RECETAS --> SEMIELABORADOS
+
+SEMIELABORADOS --> FICHAS
+
+FICHAS --> CARTAS
+
+FICHAS --> MENUS
+
+MENUS --> APPCC
+
+APPCC --> OPERATIVAS
+
+OPERATIVAS --> KPI
 ```
 
 ---
 
 # FASE 1 - ALTA DEL CLIENTE
 
-Objetivo:
+## Objetivo
 
-Crear la empresa dentro de SYMBIO.
+Crear la empresa dentro del ecosistema SaaS.
 
-Módulos utilizados:
+## Módulos implicados
 
-- Business Clients
-- Restaurants
-- Licenses
+```text
+Clients
+Licenses
+Business Clients
+Restaurants
+```
 
-Información necesaria:
+## Información mínima requerida
 
-- Razón social
-- CIF
-- Dirección
-- Teléfono
-- Email
-- Tipo de licencia
+- Razón social.
+- CIF/NIF.
+- Dirección fiscal.
+- Email principal.
+- Teléfono.
+- Tipo de licencia.
 
-Resultado:
+## Resultado esperado
 
 ✅ Cliente operativo.
+
+✅ Licencia activa.
+
+✅ Restaurante creado.
 
 ---
 
 # FASE 2 - CREACIÓN DE USUARIOS
 
-Objetivo:
+## Objetivo
 
-Configurar accesos.
+Configurar accesos y personal responsable.
 
-Módulos utilizados:
+## Módulos implicados
 
-- Users
-- Licenses
+```text
+Users
+Permissions
+Devices
+```
 
-Definir:
+## Usuarios recomendados
 
-- Administrador
-- Dirección
-- Cocina
-- Consultoría
+- Administrador.
+- Dirección.
+- Chef ejecutivo.
+- Jefe de cocina.
+- Consultoría.
 
-Resultado:
+## Resultado esperado
 
-✅ Usuarios activos.
+✅ Usuarios creados.
+
+✅ Roles definidos.
+
+✅ Accesos operativos.
 
 ---
 
-# FASE 3 - IMPORTACIÓN DE PRODUCTOS
+# FASE 3 - PROVEEDORES
 
-Objetivo:
+## Objetivo
+
+Crear la red de suministro.
+
+## Módulo
+
+```text
+Suppliers
+```
+
+## Datos mínimos
+
+- Nombre.
+- CIF.
+- Contacto.
+- Email.
+
+## Resultado esperado
+
+✅ Base de proveedores operativa.
+
+---
+
+# FASE 4 - PRODUCTOS
+
+## Objetivo
 
 Construir el catálogo gastronómico.
 
-Métodos:
+## Módulo
 
-- Manual
-- Importador
-- Plantillas
+```text
+Products
+```
 
-Información mínima:
+## Información mínima
 
-- Nombre
-- Unidad
-- Coste
-- Familia
+- Nombre.
+- Unidad.
+- Coste.
+- Familia.
+- Proveedor.
 
-Recomendación:
+## Recomendación
 
-No comenzar con productos secundarios.
+No cargar inicialmente la totalidad del catálogo.
 
 Priorizar:
 
-- Materias primas principales.
+- Productos críticos.
 - Productos de mayor consumo.
+- Productos de mayor impacto económico.
 
-Resultado:
+## Resultado esperado
 
-✅ Catálogo operativo.
-
----
-
-# FASE 4 - PROVEEDORES
-
-Objetivo:
-
-Relacionar productos con proveedores.
-
-Información mínima:
-
-- Nombre proveedor
-- Contacto
-- Condiciones
-
-Resultado:
-
-✅ Sistema preparado para compras.
+✅ Catálogo funcional.
 
 ---
 
-# FASE 5 - RECETAS BASE
+# FASE 5 - ALBARANES
 
-Objetivo:
+## Objetivo
 
-Crear elaboraciones reutilizables.
+Controlar la recepción de mercancías.
 
-Ejemplos:
+## Módulo
 
-- Fondos
-- Salsas
-- Bases
-- Mise en place
+```text
+Albaranes
+```
 
-Resultado:
+## Funciones principales
+
+- Escaneo.
+- Recepción.
+- Trazabilidad.
+
+## Resultado esperado
+
+✅ Flujo de recepción operativo.
+
+---
+
+# FASE 6 - RECETAS BASE
+
+## Objetivo
+
+Construir la base productiva del sistema.
+
+## Módulo
+
+```text
+Base Recipes
+```
+
+## Ejemplos
+
+- Fondos.
+- Caldos.
+- Salsas.
+- Bases.
+- Mise en place.
+
+## Resultado esperado
 
 ✅ Producción estructurada.
 
 ---
 
-# FASE 6 - SEMIELABORADOS
+# FASE 7 - SEMIELABORADOS
 
-Objetivo:
+## Objetivo
 
 Reducir duplicidad y mejorar trazabilidad.
 
-Resultado:
+## Módulo
+
+```text
+Semielaborados
+```
+
+## Funciones
+
+- Agenda.
+- Producción.
+- Consumos.
+- Mise en place.
+
+## Resultado esperado
 
 ✅ Producción escalable.
 
 ---
 
-# FASE 7 - FICHAS TÉCNICAS
+# FASE 8 - FICHAS TÉCNICAS
 
-Objetivo:
+## Objetivo
 
-Construir platos finales.
+Crear platos finales listos para comercialización.
 
-Información mínima:
+## Módulo
 
-- Receta
-- Escandallo
-- Coste
-- APPCC
+```text
+Fichas Técnicas
+```
 
-Resultado:
+## Información mínima
 
-✅ Platos listos para comercialización.
+- Coste.
+- Elaboración.
+- Presentación.
+- APPCC.
 
----
+## Resultado esperado
 
-# FASE 8 - CARTAS
-
-Objetivo:
-
-Crear oferta comercial.
-
-Funciones:
-
-- Cartas
-- Cartas por secciones
-- KPI Cartas
-
-Resultado:
-
-✅ Carta publicada.
+✅ Platos comercializables.
 
 ---
 
-# FASE 9 - MENÚS
+# FASE 9 - CARTAS
 
-Objetivo:
+## Objetivo
 
-Construir menús y eventos.
+Crear la oferta gastronómica.
 
-Funciones:
+## Módulo
 
-- Menús
-- Producción
-- Compras automáticas
+```text
+Cartas
+```
 
-Resultado:
+## Funciones
+
+- Cartas por secciones.
+- KPIs.
+- Rentabilidad.
+- Guía de sala.
+- Etiquetas QR.
+
+## Resultado esperado
+
+✅ Carta operativa.
+
+---
+
+# FASE 10 - MENÚS
+
+## Objetivo
+
+Gestionar eventos y producción.
+
+## Módulo
+
+```text
+Menús
+```
+
+## Funciones
+
+- Eventos.
+- Costes.
+- Compras.
+- Producción.
+
+## Resultado esperado
 
 ✅ Menús operativos.
 
 ---
 
-# FASE 10 - APPCC
+# FASE 11 - APPCC
 
-Objetivo:
+## Objetivo
 
-Puesta en marcha de seguridad alimentaria.
+Implantar el sistema de seguridad alimentaria.
 
-Configurar:
+## Módulos
 
-- Equipos
-- Registros
-- Plantillas
-- Controles
+```text
+APPCC
+APPCC Registros
+APPCC V2
+```
 
-Resultado:
+## Configuración
 
-✅ Sistema APPCC operativo.
+- Equipos.
+- Plantillas.
+- Registros.
+- Controles.
+
+## Resultado esperado
+
+✅ APPCC operativo.
 
 ---
 
-# FASE 11 - OPERATIVAS
+# FASE 12 - OPERATIVAS
 
-Objetivo:
+## Objetivo
 
-Estandarizar tareas.
+Normalizar la ejecución diaria.
 
-Configurar:
+## Módulo
 
-- Tareas
-- Procedimientos
-- Producción
+```text
+Operativas
+```
 
-Resultado:
+## Funciones
+
+- Procedimientos.
+- Tareas.
+- Producción.
+- Limpiezas.
+- Operativas derivadas de menús.
+
+## Resultado esperado
 
 ✅ Operación normalizada.
 
 ---
 
-# FASE 12 - DASHBOARD Y KPI
+# FASE 13 - DASHBOARD Y KPI
 
-Objetivo:
+## Objetivo
 
 Comenzar la medición.
 
-Indicadores activados:
+## Módulo
 
-- Costes
-- APPCC
-- Cartas
-- Menús
-- Producción
+```text
+Dashboard
+```
 
-Resultado:
+## Indicadores
+
+- KPI APPCC.
+- KPI Cartas.
+- KPI Operativas.
+- KPI Económicos.
+
+## Resultado esperado
 
 ✅ Sistema medible.
 
 ---
 
-# ORDEN RECOMENDADO
+# FASE 14 - COMUNICACIÓN
 
-```mermaid
-flowchart TD
+## Objetivo
 
-Productos
-Recetas
-Semielaborados
-Fichas
-Cartas
-Menus
-APPCC
-Operativas
-Dashboard
+Coordinar equipos.
 
-Productos --> Recetas
-Recetas --> Semielaborados
-Semielaborados --> Fichas
-Fichas --> Cartas
-Cartas --> Menus
-Menus --> APPCC
-APPCC --> Operativas
-Operativas --> Dashboard
-```
-
----
-
-# ERRORES FRECUENTES
-
-## Error 1
-
-Intentar cargar todo el catálogo.
-
-Solución:
-
-Comenzar por el 20% de productos que generan el 80% de la actividad.
-
----
-
-## Error 2
-
-Crear fichas antes de tener recetas base.
-
-Solución:
-
-Construir primero la base gastronómica.
-
----
-
-## Error 3
-
-Configurar APPCC antes de terminar la operativa.
-
-Solución:
-
-APPCC debe apoyarse en procesos ya definidos.
-
----
-
-# TIEMPOS DE IMPLANTACIÓN
-
-## Restaurante pequeño
+## Módulos
 
 ```text
-1-2 semanas
+Chat
+Push Notifications
 ```
 
-## Restaurante medio
+## Resultado esperado
+
+✅ Comunicación integrada.
+
+---
+
+# FASE 15 - ONBOARDING
+
+## Objetivo
+
+Automatizar futuras implantaciones.
+
+## Módulo
 
 ```text
-2-4 semanas
+Onboarding
 ```
 
-## Grupo multi-restaurante
+## Resultado esperado
 
-```text
-4-12 semanas
-```
+✅ Proceso repetible.
 
 ---
 
@@ -392,43 +555,209 @@ La implantación se considera finalizada cuando:
 
 ✅ Recetas base creadas.
 
-✅ Fichas operativas.
+✅ Semielaborados configurados.
+
+✅ Fichas técnicas completas.
 
 ✅ Carta activa.
 
-✅ Menús activos.
+✅ Menús operativos.
 
 ✅ APPCC funcionando.
 
-✅ Dashboard mostrando datos.
+✅ Operativas funcionando.
+
+✅ Dashboard mostrando KPIs.
 
 ---
 
-# VISIÓN FINAL
+# ERRORES HABITUALES
+
+## Error 1
+
+Intentar cargar todo el catálogo histórico.
+
+### Solución
+
+Empezar por el 20% de productos que generan el 80% de la actividad.
+
+---
+
+## Error 2
+
+Crear fichas antes que recetas.
+
+### Solución
+
+Seguir siempre:
+
+```text
+Producto
+↓
+Receta
+↓
+Semielaborado
+↓
+Ficha
+```
+
+---
+
+## Error 3
+
+Configurar APPCC antes de cerrar los procesos operativos.
+
+### Solución
+
+APPCC debe apoyarse en procedimientos ya definidos.
+
+---
+
+## Error 4
+
+Crear menús sin controlar costes.
+
+### Solución
+
+Validar primero:
+
+- Productos.
+- Recetas.
+- Fichas.
+
+---
+
+# TIEMPO DE IMPLANTACIÓN ORIENTATIVO
+
+## Restaurante pequeño
+
+```text
+1-2 semanas
+```
+
+---
+
+## Restaurante medio
+
+```text
+2-4 semanas
+```
+
+---
+
+## Grupo multi-restaurante
+
+```text
+4-12 semanas
+```
+
+---
+
+# ECOSISTEMA SYMBIO IMPLANTADO
 
 ```mermaid
 flowchart LR
 
-P[Productos]
-R[Recetas]
-S[Semielaborados]
-F[Fichas]
-C[Cartas]
-M[Menus]
-A[APPCC]
-O[Operativas]
-D[Dashboard]
+CLIENTE[Cliente]
 
-P --> R
-R --> S
-S --> F
-F --> C
-F --> M
-M --> A
-A --> O
-O --> D
+SAAS[Licencia]
+
+REST[Restaurante]
+
+PROD[Productos]
+
+FIC[Fichas]
+
+CAR[Cartas]
+
+MEN[Menús]
+
+APPCC[APPCC]
+
+KPI[Dashboard]
+
+CLIENTE --> SAAS
+
+SAAS --> REST
+
+REST --> PROD
+
+PROD --> FIC
+
+FIC --> CAR
+
+FIC --> MEN
+
+MEN --> APPCC
+
+APPCC --> KPI
 ```
+
+---
+
+# MODELO OPERATIVO FINAL
+
+```mermaid
+flowchart LR
+
+PROV[Proveedor]
+
+PROD[Producto]
+
+REC[Receta]
+
+SEMI[Semielaborado]
+
+FIC[Ficha]
+
+CAR[Carta]
+
+MEN[Menú]
+
+COMP[Compra]
+
+PRODUC[Producción]
+
+APPCC[APPCC]
+
+OPER[Operativas]
+
+KPI[Dashboard]
+
+PROV --> PROD
+
+PROD --> REC
+
+REC --> SEMI
+
+SEMI --> FIC
+
+FIC --> CAR
+
+FIC --> MEN
+
+MEN --> COMP
+
+MEN --> PRODUC
+
+PRODUC --> APPCC
+
+APPCC --> OPER
+
+OPER --> KPI
+```
+
+---
+
+# CONCLUSIÓN
 
 La implantación no termina cuando los datos están cargados.
 
-La implantación termina cuando la operación diaria depende de SYMBIO para gestionar compras, producción, costes, APPCC y toma de decisiones.
+La implantación termina cuando:
+
+- Las compras dependen de SYMBIO.
+- La producción depende de SYMBIO.
+- APPCC depende de SYMBIO.
+- Las decisiones dependen de los KPIs.
+
+En ese momento SYMBIO deja de ser un software y se convierte en el sistema operativo gastronómico de la empresa.

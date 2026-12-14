@@ -6,7 +6,7 @@ Autor: Rafa da Silva / Cookin'Up
 
 ---
 
-# 1. Visión general
+# 1. VISIÓN GENERAL
 
 SYMBIO es una plataforma SaaS de gestión gastronómica profesional diseñada para unificar en un único ecosistema todos los procesos relacionados con la gestión operativa, económica, documental y sanitaria de empresas de restauración.
 
@@ -16,7 +16,7 @@ Su objetivo es eliminar la duplicidad documental y permitir que toda la informac
 
 ---
 
-# 1.1 Arquitectura funcional de negocio
+# 1.1 ARQUITECTURA FUNCIONAL DE NEGOCIO
 
 ```mermaid
 flowchart TD
@@ -85,19 +85,103 @@ Los productos alimentan las Recetas Base.
 
 Las recetas pueden convertirse en Semielaborados.
 
-Los semielaborados alimentan Fichas Técnicas.
+Los semielaborados generan Fichas Técnicas.
 
-Las Fichas Técnicas generan Cartas y Menús.
+Las Fichas Técnicas se utilizan en Cartas y Menús.
 
 Los Menús generan Compras y Producción.
 
-Todos los procesos están supervisados por APPCC.
+APPCC supervisa toda la trazabilidad operativa y sanitaria.
 
-Toda la actividad acaba alimentando sistemas KPI y Dashboard.
+Toda la actividad alimenta los sistemas KPI y Dashboard.
 
 ---
 
-# 1.2 Arquitectura técnica
+# 1.2 FLUJO OPERATIVO COMPLETO
+
+```mermaid
+flowchart LR
+
+SUP[Proveedores]
+ALB[Albaranes]
+PROD[Productos]
+
+REC[Recetas Base]
+SEMI[Semielaborados]
+
+FIC[Fichas Técnicas]
+
+CAR[Cartas]
+MEN[Menús]
+
+COMP[Compras]
+PRD[Producción]
+
+APPCC[APPCC]
+
+OPE[Operativas]
+
+KPI[Dashboard y KPI]
+
+SUP --> ALB
+ALB --> PROD
+
+PROD --> REC
+REC --> SEMI
+SEMI --> FIC
+
+FIC --> CAR
+FIC --> MEN
+
+MEN --> COMP
+MEN --> PRD
+
+PRD --> OPE
+
+PROD --> APPCC
+FIC --> APPCC
+MEN --> APPCC
+
+APPCC --> KPI
+CAR --> KPI
+MEN --> KPI
+OPE --> KPI
+```
+
+---
+
+# 1.3 ARQUITECTURA SaaS
+
+```mermaid
+flowchart TD
+
+CLIENTE[Business Client]
+
+REST[Restaurant]
+
+LIC[Licencia]
+
+USR[Usuarios]
+
+CHAT[Chat]
+ONB[Onboarding]
+
+CLIENTE --> REST
+
+LIC --> REST
+
+REST --> USR
+
+USR --> CHAT
+
+ONB --> REST
+
+ONB --> USR
+```
+
+---
+
+# 1.4 ARQUITECTURA TÉCNICA
 
 ```mermaid
 flowchart LR
@@ -169,7 +253,7 @@ flowchart LR
 
 ---
 
-# 2. Arquitectura tecnológica
+# 2. ARQUITECTURA TECNOLÓGICA
 
 ## Frontend
 
@@ -181,11 +265,11 @@ Tecnologías:
 
 Responsabilidades:
 
-- Interfaz de usuario
-- Dashboards
-- KPIs
-- Gestión documental
-- Gestión operativa
+- Interfaz de usuario.
+- Dashboards.
+- KPIs.
+- Gestión documental.
+- Operaciones.
 
 ---
 
@@ -197,12 +281,12 @@ Tecnología:
 
 Responsabilidades:
 
-- APIs
-- Persistencia
-- Seguridad
-- Generación PDF
-- Licencias
-- Multiempresa
+- APIs.
+- Persistencia.
+- Seguridad.
+- Generación PDF.
+- Licencias.
+- Multitenancy.
 
 ---
 
@@ -214,19 +298,59 @@ Tecnología:
 
 Responsabilidades:
 
-- Productos
-- Proveedores
-- Recetas
-- Fichas
-- Cartas
-- Menús
-- APPCC
-- Usuarios
-- Licencias
+- Productos.
+- Proveedores.
+- Recetas.
+- Semielaborados.
+- Fichas.
+- Cartas.
+- Menús.
+- APPCC.
+- Operativas.
+- Usuarios.
+- Licencias.
 
 ---
 
-# 3. Módulos funcionales
+# 3. CAPAS DEL SISTEMA
+
+```mermaid
+flowchart TD
+
+A[Clientes y Licencias]
+
+B[Usuarios y Restaurantes]
+
+C[Productos y Proveedores]
+
+D[Recetas Base]
+
+E[Semielaborados]
+
+F[Fichas Técnicas]
+
+G[Cartas y Menús]
+
+H[Producción y Operativas]
+
+I[APPCC]
+
+J[KPI y Dashboard]
+
+A --> B
+B --> C
+C --> D
+D --> E
+E --> F
+F --> G
+G --> H
+H --> I
+I --> J
+```
+
+---
+
+# 4. MÓDULOS PRINCIPALES
 
 ## Productos
 
@@ -236,13 +360,12 @@ Estado:
 
 Funciones:
 
-- Catálogo de productos
-- Costes
-- Mermas
-- Coste real
-- Auditoría
-- Importación
-- Exportación
+- Catálogo de productos.
+- Costes.
+- Coste real.
+- Mermas.
+- Auditoría.
+- Importación y exportación.
 
 ---
 
@@ -254,10 +377,9 @@ Estado:
 
 Funciones:
 
-- Gestión de proveedores
-- Importación
-- Exportación
-- Asociación con productos
+- Gestión de proveedores.
+- Relación producto-proveedor.
+- Importación y exportación.
 
 ---
 
@@ -269,10 +391,9 @@ Estado:
 
 Funciones:
 
-- Recepción de mercancía
-- Escaneo
-- Procesado
-- Integración con productos
+- Escaneo.
+- Procesado.
+- Recepción de mercancías.
 
 ---
 
@@ -284,11 +405,10 @@ Estado:
 
 Funciones:
 
-- Escandallos
-- Producciones base
-- Subrecetas
-- Costes
-- Conversión de recetas a productos
+- Escandallos.
+- Producciones base.
+- Subrecetas.
+- Costes.
 
 ---
 
@@ -300,13 +420,11 @@ Estado:
 
 Funciones:
 
-- PDF
-- DOCX
-- XLSX
-- OCR Imagen
-- OCR PDF
-- Recetas múltiples
-- Importación automática
+- OCR PDF.
+- OCR Imagen.
+- DOCX.
+- XLSX.
+- Importación automática.
 
 ---
 
@@ -318,11 +436,11 @@ Estado:
 
 Funciones:
 
-- Agenda
-- Producción
-- Consumos
-- Mise en place
-- Producciones asociadas a cartas
+- Agenda.
+- Producción.
+- Consumos.
+- Mise en place.
+- Producciones para cartas.
 
 ---
 
@@ -334,13 +452,12 @@ Estado:
 
 Funciones:
 
-- Coste teórico
-- Coste real
-- Historial de costes
-- Food Cost real
-- PVP objetivo
-- APPCC integrado
-- Complejidad operativa
+- Coste teórico.
+- Coste real.
+- Historial de costes.
+- Food Cost.
+- PVP objetivo.
+- APPCC integrado.
 
 ---
 
@@ -352,13 +469,11 @@ Estado:
 
 Funciones:
 
-- Cartas
-- Cartas por secciones
-- KPI
-- Guía de sala
-- PDFs
-- Rentabilidad
-- Etiquetas QR
+- Cartas por secciones.
+- KPIs.
+- Rentabilidad.
+- Guía de sala.
+- Etiquetas QR.
 
 ---
 
@@ -370,12 +485,12 @@ Estado:
 
 Funciones:
 
-- Menús
-- Eventos
-- Producción
-- Compras
-- Costes agregados
-- Listas de producción
+- Menús.
+- Eventos.
+- Compras automáticas.
+- Producción.
+- Operativas desde menú.
+- Listas de producción.
 
 ---
 
@@ -387,13 +502,12 @@ Estado:
 
 Funciones:
 
-- APPCC documental
-- Registros APPCC
-- KPI APPCC
-- Dashboard APPCC
-- Trazabilidad
-
-Incluye APPCC V2 con dashboard y reporting avanzado.
+- APPCC documental.
+- Registros APPCC.
+- APPCC V2.
+- KPI APPCC.
+- Dashboard APPCC.
+- Reporting.
 
 ---
 
@@ -405,11 +519,11 @@ Estado:
 
 Funciones:
 
-- Producción
-- Tareas
-- Limpiezas
-- Procedimientos
-- Etiquetas
+- Producción.
+- Limpiezas.
+- Procedimientos.
+- Etiquetas.
+- Operativas derivadas de menús.
 
 ---
 
@@ -421,16 +535,15 @@ Estado:
 
 Funciones:
 
-- Auditorías
-- Informes
-- Facturación
-- Presupuestos
-- Visitas
-- Históricos
+- Auditorías.
+- Facturación.
+- Presupuestos.
+- Visitas.
+- Informes.
 
 ---
 
-## Dashboards y KPI
+## Dashboard y KPI
 
 Estado:
 
@@ -438,12 +551,12 @@ Estado:
 
 Funciones:
 
-- Dashboard principal
-- Dashboard cartas
-- Dashboard APPCC
-- Dashboard operativas
-- KPI económicos
-- KPI productivos
+- Dashboard principal.
+- Dashboard APPCC.
+- Dashboard Cartas.
+- Dashboard Operativas.
+- Indicadores económicos.
+- Indicadores productivos.
 
 ---
 
@@ -455,10 +568,9 @@ Estado:
 
 Funciones:
 
-- Alertas
-- Notificaciones push
-- Suscripciones
-- VAPID
+- Alertas.
+- Suscripciones.
+- Notificaciones Push.
 
 ---
 
@@ -470,8 +582,7 @@ Estado:
 
 Funciones:
 
-- Comunicación interna
-- Seguimiento
+- Comunicación interna.
 
 ---
 
@@ -483,9 +594,8 @@ Estado:
 
 Funciones:
 
-- Alta inicial
-- Configuración inicial
-- Implantación
+- Implantación inicial.
+- Configuración inicial.
 
 ---
 
@@ -497,10 +607,9 @@ Estado:
 
 Funciones:
 
-- Exportación de datos
-- Eliminación de cuenta
-- Mapeo de datos personales
-- Cumplimiento RGPD
+- Exportación de datos.
+- Eliminación de cuenta.
+- Gestión de privacidad.
 
 ---
 
@@ -528,33 +637,33 @@ Funciones:
 
 Incluye:
 
-- Licencias
-- Contratos
-- Facturación
-- Presupuestos
-- Clientes
-- Usuarios
+- Licencias.
+- Contratos.
+- Facturación.
+- Presupuestos.
+- Clientes.
+- Usuarios.
 
 ---
 
-# 4. Infraestructura
+# 5. INFRAESTRUCTURA
 
 ## Config
 
-Gestión de configuración global.
+Configuración global del sistema.
 
 ## Middleware
 
-- Autenticación
-- CORS
-- Rate Limiting
+- Auth.
+- CORS.
+- Rate limiting.
 
-## Utilidades
+## Utils
 
-- JWT
-- Email
-- Helpers
-- Respuestas API
+- JWT.
+- Email.
+- Helpers.
+- Responses.
 
 ## Migraciones
 
@@ -564,34 +673,62 @@ Estado:
 
 Funciones:
 
-- Evolución de esquema
-- Actualizaciones de base de datos
-- Versionado estructural
+- Evolución del esquema.
+- Nuevos módulos.
+- Actualizaciones estructurales.
 
 ---
 
-# 5. Estado actual del sistema
+# 6. ESTADO ACTUAL DEL SISTEMA
 
 Madurez funcional:
 
-9,5/10
+**9,5/10**
 
 Madurez técnica:
 
-8/10
+**8/10**
 
 Potencial comercial:
 
-9/10
+**9/10**
+
+Estado general:
+
+SYMBIO ha evolucionado desde una herramienta de recetas a un ERP gastronómico especializado capaz de integrar operaciones, costes, producción, APPCC, consultoría, gestión comercial y análisis empresarial dentro de una única plataforma.
 
 ---
 
-# 6. Objetivo estratégico
+# 7. VISIÓN ESTRATÉGICA
 
 SYMBIO no debe entenderse como un software de recetas.
 
 SYMBIO es un ERP gastronómico especializado capaz de conectar:
 
-Producto → Receta → Semielaborado → Ficha Técnica → Carta → Menú → Compra → Producción → APPCC → KPI
+```text
+Proveedor
+↓
+Producto
+↓
+Receta
+↓
+Semielaborado
+↓
+Ficha Técnica
+↓
+Carta
+↓
+Menú
+↓
+Compra
+↓
+Producción
+↓
+Operativas
+↓
+APPCC
+↓
+KPI
+```
 
 en una única fuente de verdad.
