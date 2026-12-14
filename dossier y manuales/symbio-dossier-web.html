@@ -4,10 +4,10 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>SYMBIO by CookinUp — Software de Gestión de Cocina Profesional</title>
+<title>SYMBIO by CookinUp — Sistema Operativo Gastronómico para Restaurantes</title>
 <!-- SEO -->
-<meta content="SYMBIO by CookinUp — Plataforma profesional de gestión de cocina. Fichas técnicas con costes en tiempo real, APPCC digital, menús de eventos, calculadora de mermas y más. Desde 15€/mes IVA incluido. Prueba gratis 7 días sin tarjeta." name="description"/>
-<meta content="software gestión cocina, fichas técnicas restaurante, APPCC digital restaurante, escandallo restaurante, calculadora mermas cocina, importador recetas, menús eventos restaurante, control food cost, etiquetas producción cocina, software hostelería" name="keywords"/>
+<meta content="SYMBIO by CookinUp es el sistema operativo gastronómico que conecta productos, costes, producción, cartas, eventos, APPCC, consultoría y analítica en una única plataforma SaaS profesional." name="description"/>
+<meta content="sistema operativo gastronómico, ERP gastronómico, plataforma SaaS restaurantes, gestión operaciones gastronómicas, costes restaurante, producción cocina, APPCC restaurante, menús eventos, ingeniería de menús, software hostelería multiempresa" name="keywords"/>
 <meta content="CookinUp — Rafa da Silva" name="author"/>
 <meta content="index, follow" name="robots"/>
 <meta content="es" name="language"/>
@@ -16,22 +16,21 @@
 <meta content="website" property="og:type"/>
 <meta content="es_ES" property="og:locale"/>
 <meta content="SYMBIO by CookinUp" property="og:site_name"/>
-<meta content="SYMBIO by CookinUp — La plataforma que entiende tu cocina" property="og:title"/>
-<meta content="Software profesional de gestión de cocina diseñado por chefs. Fichas técnicas, APPCC digital, menús de eventos, calculadora de mermas. Desde 15€/mes IVA incluido. Prueba gratis 7 días." property="og:description"/>
+<meta content="SYMBIO by CookinUp — El sistema operativo gastronómico" property="og:title"/>
+<meta content="Productos, costes, producción, cartas, eventos, APPCC, consultoría y analítica conectados en una única plataforma SaaS para restauración profesional." property="og:description"/>
 <meta content="https://symbio.cookinup.es/logo-symbio.png" property="og:image"/>
 <meta content="https://cookinup.es/symbio-dossier-web.html" property="og:url"/>
 <!-- Twitter Card -->
 <meta content="summary_large_image" name="twitter:card"/>
-<meta content="SYMBIO by CookinUp — Software de Gestión de Cocina" name="twitter:title"/>
-<meta content="Fichas técnicas, APPCC digital, menús de eventos, calculadora de mermas. Diseñado por chefs para chefs. Desde 15€/mes IVA incluido." name="twitter:description"/>
+<meta content="SYMBIO by CookinUp — Sistema Operativo Gastronómico" name="twitter:title"/>
+<meta content="Una plataforma SaaS que conecta toda la operación gastronómica: compras, producción, APPCC, eventos, consultoría y decisiones de negocio." name="twitter:description"/>
 <meta content="https://symbio.cookinup.es/logo-symbio.png" name="twitter:image"/>
 <!-- Schema.org -->
-<script type="application/ld+json">
-{
+<script type="application/ld+json">{
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "SYMBIO by CookinUp",
-  "description": "Plataforma profesional de gestión de cocina. Fichas técnicas con costes en tiempo real, APPCC digital, menús de eventos, calculadora de mermas, importador de recetas y más.",
+  "description": "Sistema operativo gastronómico y ERP especializado para restaurantes: productos, costes, producción, cartas, eventos, APPCC, consultoría y analítica en una plataforma SaaS multiempresa.",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Web, iOS, Android",
   "url": "https://symbio.cookinup.es",
@@ -54,9 +53,9 @@
     "name": "CookinUp",
     "url": "https://cookinup.es",
     "email": "admin@cookinup.es"
-  }
-}
-</script>
+  },
+  "applicationSubCategory": "Restaurant Operations Management"
+}</script>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
@@ -67,7 +66,7 @@ html{scroll-behavior:smooth;}
 body{font-family:'Josefin Sans',Arial,sans-serif;background:var(--black);color:var(--beige);line-height:1.6;overflow-x:hidden;}
 
 /* HERO */
-.hero{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:80px 24px;}
+.hero{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:72px 24px 40px;gap:36px;}
 .hero-bg{position:absolute;inset:0;background-image:url('https://images.unsplash.com/photo-1767785990437-dfe1fe516fe8?fm=jpg&q=80&w=3000&auto=format&fit=crop');background-size:cover;background-position:center;z-index:0;}
 .hero-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,8,8,0.97) 0%,rgba(15,10,10,0.85) 35%,rgba(20,12,12,0.50) 60%,rgba(0,0,0,0.20) 100%);z-index:1;}
 .hero-red{position:absolute;inset:0;background:linear-gradient(135deg,rgba(192,57,43,0.22) 0%,transparent 55%);z-index:2;}
@@ -82,7 +81,7 @@ body{font-family:'Josefin Sans',Arial,sans-serif;background:var(--black);color:v
 .btn-primary:hover{background:var(--red-dark);}
 .btn-outline{border:2px solid rgba(245,240,235,0.3);color:var(--beige);padding:14px 32px;border-radius:8px;font-family:'Josefin Sans',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;text-decoration:none;transition:border-color 0.2s;}
 .btn-outline:hover{border-color:var(--beige);}
-.hero-bottom{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:40px;flex-wrap:wrap;justify-content:center;}
+.hero-bottom{position:relative;z-index:3;display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:20px 32px;width:min(760px,100%);margin:0 auto;justify-content:center;}
 .hero-stat{text-align:center;}
 .hero-stat strong{display:block;font-size:28px;font-weight:700;color:var(--red);}
 .hero-stat span{font-size:11px;color:var(--tan);letter-spacing:1px;text-transform:uppercase;}
@@ -267,608 +266,200 @@ footer a:hover{color:var(--red);}
   .rm-grid{grid-template-columns:1fr;}
   .caso-stats{grid-template-columns:1fr 1fr;}
   .analisis-grid{grid-template-columns:1fr;}
+  .hero{min-height:auto;padding:56px 24px 36px;gap:30px;}
+  .hero-bottom{grid-template-columns:repeat(2,minmax(140px,1fr));width:min(520px,100%);gap:20px;}
 }
 @media(max-width:600px){
   .modulos-grid,.roi-grid,.precios-grid,.caso-stats{grid-template-columns:1fr;}
-  .hero-bottom{gap:24px;}
+  .hero{min-height:auto;padding:40px 18px 30px;gap:24px;}
+  .hero-logo{height:48px;margin-bottom:22px;}
+  .hero-tag{font-size:9px;letter-spacing:1.4px;margin-bottom:18px;padding:6px 12px;}
+  .hero h1{font-size:clamp(32px,11vw,46px);line-height:1.02;margin-bottom:16px;}
+  .hero-sub{font-size:14px;margin-bottom:28px;}
+  .hero-cta{display:grid;grid-template-columns:1fr;width:100%;gap:12px;}
+  .hero-cta a{width:100%;padding:13px 18px;}
+  .hero-bottom{grid-template-columns:1fr;width:min(320px,100%);gap:12px;}
+  .hero-stat{padding:8px 12px;border-top:1px solid rgba(255,255,255,0.08);}
+  .hero-stat:first-child{border-top:0;}
   .hero-stat strong{font-size:22px;}
+  .hero-stat span{font-size:10px;}
 }
 </style>
-</head>
+<meta content="Made with AI" name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure"/></head>
 <body>
 <!-- HERO -->
 <section class="hero">
-<div class="hero-bg"></div>
-<div class="hero-overlay"></div>
-<div class="hero-red"></div>
+<div class="hero-bg"></div><div class="hero-overlay"></div><div class="hero-red"></div>
 <div class="hero-content">
-<img alt="SYMBIO by CookinUp — Software de gestión de cocina" class="hero-logo" loading="lazy" onerror="this.style.display='none'" src="https://symbio.cookinup.es/logo-symbio.png"/>
-<div class="hero-tag">Plataforma profesional de gestión de cocina</div>
-<h1>Software de gestión de cocina<br/><span>que entiende tu negocio</span></h1>
-<p class="hero-sub">35 años de experiencia culinaria convertidos en software. Diseñada por chefs, para chefs. La única plataforma con APPCC digital integrado en el recetario.</p>
-<div class="hero-cta">
-<a class="btn-primary" href="https://symbio.cookinup.es">Prueba gratis 7 días</a>
-<a class="btn-outline" href="#modulos">Ver módulos</a>
-</div>
+<img alt="SYMBIO by CookinUp — Sistema Operativo Gastronómico" class="hero-logo" loading="lazy" onerror="this.style.display='none'" src="https://symbio.cookinup.es/logo-symbio.png"/>
+<div class="hero-tag">ERP gastronómico especializado</div>
+<h1>El sistema operativo gastronómico<br/><span>para restaurantes profesionales</span></h1>
+<p class="hero-sub">Productos, recetas, fichas técnicas, APPCC, producción, eventos, consultoría y analítica en una única plataforma.</p>
+<div class="hero-cta"><a class="btn-primary" href="https://symbio.cookinup.es">Prueba gratis 7 días</a><a class="btn-outline" href="#modulos">Descubrir la plataforma</a></div>
 </div>
 <div class="hero-bottom">
-<div class="hero-stat"><strong>718</strong><span>Recetas base</span></div>
-<div class="hero-stat"><strong>554</strong><span>Fichas técnicas</span></div>
-<div class="hero-stat"><strong>100%</strong><span>Cumplimiento APPCC</span></div>
-<div class="hero-stat"><strong>3.300+</strong><span>Productos catalogados</span></div>
+<div class="hero-stat"><strong>1</strong><span>Operación conectada</span></div>
+<div class="hero-stat"><strong>4</strong><span>Dashboards especializados</span></div>
+<div class="hero-stat"><strong>15+</strong><span>Controles APPCC</span></div>
+<div class="hero-stat"><strong>Multi</strong><span>Restaurante y usuario</span></div>
 </div>
 </section>
 <div class="divider"></div>
 <!-- EL PROBLEMA -->
 <section class="section problema">
-<div class="section-inner">
-<div class="section-label">El problema</div>
-<h2 class="section-title">La cocina profesional<br/>merece mejores herramientas</h2>
+<div class="section-inner"><div class="section-label">El problema</div>
+<h2 class="section-title">Una operación fragmentada<br/>no puede escalar con control</h2>
 <div class="problema-grid">
-<div class="problema-img">
-<img alt="Equipo de cocina profesional trabajando en restaurante" loading="lazy" src="https://images.unsplash.com/photo-1622021142947-da7dedc7c39a?fm=jpg&amp;q=80&amp;w=2000&amp;auto=format&amp;fit=crop"/>
-</div>
+<div class="problema-img"><img alt="Equipo de cocina profesional trabajando en restaurante" loading="lazy" src="https://images.unsplash.com/photo-1622021142947-da7dedc7c39a?fm=jpg&amp;q=80&amp;w=2000&amp;auto=format&amp;fit=crop"/></div>
 <div class="problema-list">
-<div class="problema-item">
-<div class="problema-icon">📋</div>
-<div>
-<h4>Fichas técnicas en papel o Excel</h4>
-<p>Desactualizadas, sin costes en tiempo real, sin alérgenos automáticos. Cada cambio de precio requiere actualizar decenas de documentos.</p>
-</div>
-</div>
-<div class="problema-item">
-<div class="problema-icon">⚠️</div>
-<div>
-<h4>APPCC manual y en papel</h4>
-<p>Registros que se pierden, incidencias sin resolver, auditorías que generan estrés. El cumplimiento legal no debería ser una carga.</p>
-</div>
-</div>
-<div class="problema-item">
-<div class="problema-icon">💸</div>
-<div>
-<h4>Food cost y mermas descontrolados</h4>
-<p>Sin visibilidad del coste real por plato ni de las mermas de limpieza, es imposible tomar decisiones de carta basadas en datos.</p>
-</div>
-</div>
-<div class="problema-item">
-<div class="problema-icon">🔄</div>
-<div>
-<h4>Comunicación interna caótica</h4>
-<p>WhatsApp, notas en papel, llamadas. La información crítica de cocina se pierde entre canales no profesionales.</p>
-</div>
-</div>
-</div>
-</div>
-</div>
+<div class="problema-item"><div class="problema-icon">🧩</div><div><h4>Información dispersa</h4><p>Productos, recetas, documentos, tareas y datos económicos viven en hojas, carpetas y aplicaciones que no comparten contexto.</p></div></div>
+<div class="problema-item"><div class="problema-icon">💸</div><div><h4>Costes sin una única fuente de verdad</h4><p>Los cambios de proveedor, precio o merma tardan en llegar a las elaboraciones, fichas, cartas y decisiones comerciales.</p></div></div>
+<div class="problema-item"><div class="problema-icon">🛡️</div><div><h4>APPCC desconectado de la operación</h4><p>Registrar controles sin relacionarlos con producción, trazabilidad, equipos e incidencias limita su valor operativo.</p></div></div>
+<div class="problema-item"><div class="problema-icon">🔄</div><div><h4>Demasiadas herramientas aisladas</h4><p>La duplicación de datos consume tiempo, multiplica errores y dificulta dirigir varios restaurantes con criterios comunes.</p></div></div>
+</div></div></div>
 </section>
 <div class="divider"></div>
-<!-- MÓDULOS -->
-<section class="section modulos" id="modulos">
-<div class="section-inner">
-<div class="section-label">La solución</div>
-<h2 class="section-title">Todo lo que necesita<br/>tu cocina, en un solo lugar</h2>
-<p class="section-desc">13 módulos integrados que cubren desde el recetario hasta la seguridad alimentaria, pasando por la gestión de eventos y la consultoría.</p>
-<div class="modulos-grid">
-<div class="modulo-card">
-<div class="modulo-icon">🍽️</div>
-<h4>Fichas Técnicas</h4>
-<p>Escandallo completo con costes en tiempo real, alérgenos automáticos, foto del plato y APPCC integrado. 5 modos de exportación PDF.</p>
-<div class="modulo-tags"><span class="modulo-tag">5 modos PDF</span><span class="modulo-tag">Alérgenos auto</span><span class="modulo-tag">Vegano/Vegetariano</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">📖</div>
-<h4>Recetas Base</h4>
-<p>Elaboraciones base con escandallo, cálculo de coste/ud, conversión a ingrediente, calculadora de escalado e importador de recetas.</p>
-<div class="modulo-tags"><span class="modulo-tag">Escalado %</span><span class="modulo-tag">Subrecetas</span><span class="modulo-tag">Importador</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">🥦</div>
-<h4>Ingredientes y Proveedores</h4>
-<p>Catálogo global de 3.300+ productos con alérgenos, familias y precios. Actualización en cascada. Calculadora de mermas integrada.</p>
-<div class="modulo-tags"><span class="modulo-tag">3.300+ productos</span><span class="modulo-tag">Import Excel</span><span class="modulo-tag">Calc. mermas</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">📜</div>
-<h4>Cartas y Menús</h4>
-<p>Ingeniería de menús (estrella/vaca/perro/puzzle), revisiones de ventas, estudio de staff, guía de sala y exportación completa.</p>
-<div class="modulo-tags"><span class="modulo-tag">Ingeniería menús</span><span class="modulo-tag">Staff analysis</span><span class="modulo-tag">Guía sala</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">🎉</div>
-<h4>Menús de Eventos</h4>
-<p>Planificación completa de banquetes con pases, presupuesto para cliente, lista de producción, historial de costes y valoración económica.</p>
-<div class="modulo-tags"><span class="modulo-tag">Presupuesto PDF</span><span class="modulo-tag">Producción</span><span class="modulo-tag">Historial costes</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">✅</div>
-<h4>Registros APPCC</h4>
-<p>15+ tipos de registro conforme a normativa española y europea. Cierres mensuales con PDF oficial. Formación de personal con lista de asistentes.</p>
-<div class="modulo-tags"><span class="modulo-tag">15+ registros</span><span class="modulo-tag">PDF oficial</span><span class="modulo-tag">Formación</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">📋</div>
-<h4>Operativas Diarias</h4>
-<p>Planificación de tareas por carta activa, agenda de producción e inventario de semielaborados con alertas de stock y caducidad.</p>
-<div class="modulo-tags"><span class="modulo-tag">Kanban</span><span class="modulo-tag">Inventario</span><span class="modulo-tag">Alertas</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">🏷️</div>
-<h4>Etiquetas de Producción</h4>
-<p>Etiquetado conforme al RD 1021/2022 con QR, lote único automático, alérgenos y fecha de caducidad. Cola de impresión A4.</p>
-<div class="modulo-tags"><span class="modulo-tag">QR trazabilidad</span><span class="modulo-tag">Cola A4</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">💬</div>
-<h4>Chat Interno</h4>
-<p>Comunicación en tiempo real por canales (General, Cocina, Operativa, Avisos). Menciones y adjuntos. Por restaurante.</p>
-<div class="modulo-tags"><span class="modulo-tag">Tiempo real</span><span class="modulo-tag">Por restaurante</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">📊</div>
-<h4>Dashboard Analítico</h4>
-<p>KPIs económicos en tiempo real: food cost, coste/pax, PVP medio, cumplimiento APPCC y actividad del equipo. Filtro por carta.</p>
-<div class="modulo-tags"><span class="modulo-tag">KPIs tiempo real</span><span class="modulo-tag">Por carta</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">🏠</div>
-<h4>Multi-restaurante</h4>
-<p>Gestión de múltiples establecimientos con roles diferenciados: Admin, Chef Ejecutivo, Management, Chef y Staff.</p>
-<div class="modulo-tags"><span class="modulo-tag">5 roles</span><span class="modulo-tag">Ilimitados</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">💼</div>
-<h4>Módulo Consultoría <span class="modulo-new">ENTERPRISE</span></h4>
-<p>Para consultores gastronómicos: presupuestos, visitas, albaranes, facturas con rectificativa legal, cierre de periodo y PDF profesional.</p>
-<div class="modulo-tags"><span class="modulo-tag">Facturación legal</span><span class="modulo-tag">Rectificativa</span><span class="modulo-tag">Cierre periodo</span></div>
-</div>
-<div class="modulo-card">
-<div class="modulo-icon">📥</div>
-<h4>Importador de Recetas <span class="modulo-new">NUEVO</span></h4>
-<p>Importa recetas desde Word, TXT y Excel. El sistema detecta automáticamente ingredientes, elaboración y los cruza con tu catálogo de productos.</p>
-<div class="modulo-tags"><span class="modulo-tag">Word/TXT/Excel</span><span class="modulo-tag">Match automático</span></div>
-</div>
-</div>
-</div>
-</section>
-<div class="divider"></div>
-<!-- HERRAMIENTAS DE ANÁLISIS — sección destacada -->
-<section class="section analisis">
-<div class="section-inner">
-<div class="section-label">Análisis avanzado</div>
-<h2 class="section-title">Las herramientas de análisis<br/>que ningún competidor tiene</h2>
-<p class="section-desc">Symbio no es solo un recetario digital. Es un sistema de inteligencia de cocina que te ayuda a tomar decisiones basadas en datos reales.</p>
-<div class="analisis-grid">
-<div class="analisis-card">
-<h4>📐 Ingeniería de Menús</h4>
-<p>Clasifica automáticamente cada plato de tu carta en cuatro categorías según popularidad y margen:</p>
-<ul>
-<li>⭐ Estrellas — alta popularidad, alto margen. Potenciarlos.</li>
-<li>🐄 Vacas — alta popularidad, bajo margen. Revisar costes.</li>
-<li>🧩 Puzzles — baja popularidad, alto margen. Promocionarlos.</li>
-<li>🐕 Perros — baja popularidad, bajo margen. Eliminar o reformular.</li>
-</ul>
-</div>
-<div class="analisis-card">
-<h4>👥 Análisis de Staff</h4>
-<p>Calcula la plantilla óptima de cocina basándose en datos reales del negocio:</p>
-<ul>
-<li>Facturación real vs. prevista por período</li>
-<li>Coste laboral/día con datos de convenio</li>
-<li>Sugerencia de staff con ratio máximo del 35%</li>
-<li>Revisiones periódicas guardadas para comparar temporadas</li>
-</ul>
-</div>
-<div class="analisis-card">
-<h4>⚖️ Calculadora de Mermas</h4>
-<p>Calcula el coste real de cada producto teniendo en cuenta las pérdidas de limpieza:</p>
-<ul>
-<li>Peso bruto → pérdida limpieza → peso neto</li>
-<li>Desperdicio aprovechable (fondos, caldos, staff food)</li>
-<li>% Merma y factor de rendimiento automáticos</li>
-<li>Precio coste/kg neto aplicado directamente al producto</li>
-</ul>
-</div>
-<div class="analisis-card">
-<h4>📊 Dashboard KPIs en Tiempo Real</h4>
-<p>Visión económica completa del negocio sin necesidad de exportar datos:</p>
-<ul>
-<li>Food cost medio por carta activa</li>
-<li>Coste/pax y PVP medio por restaurante</li>
-<li>Top 5 fichas por coste/pax</li>
-<li>Estado APPCC: días con y sin registros</li>
-</ul>
-</div>
-</div>
-</div>
-</section>
-<div class="divider"></div>
-<!-- DETALLE MÓDULOS CLAVE -->
-<section class="section detalle">
-<div class="section-inner">
-<div class="section-label">Módulos en detalle</div>
-<h2 class="section-title">Funcionalidades que marcan<br/>la diferencia</h2>
-<!-- Fichas técnicas -->
-<div class="detalle-block" style="margin-top:48px;">
-<div class="detalle-img">
-<img alt="Chef trabajando con fichas técnicas en cocina profesional" loading="lazy" src="https://images.unsplash.com/photo-1529940316268-e245e031bcd1?fm=jpg&amp;q=80&amp;w=2000&amp;auto=format&amp;fit=crop"/>
-</div>
-<div class="detalle-content">
-<div class="label">Fichas Técnicas &amp; Recetas Base</div>
-<h3>El recetario más completo del mercado</h3>
-<p>Cada ficha técnica es un documento vivo: los costes se actualizan automáticamente cuando cambia el precio de un ingrediente. Los alérgenos se propagan desde los productos hasta la carta.</p>
-<ul class="feature-list">
-<li>Escandallo con costes en tiempo real y cascada automática</li>
-<li>Alérgenos automáticos desde ingredientes y subrecetas</li>
-<li>5 modos de exportación PDF con selector de fuente</li>
-<li>Marcado vegano/vegetariano con icono en carta</li>
-<li>Navegación directa entre fichas y recetas base</li>
-<li>Importador desde Word, TXT y Excel</li>
-</ul>
-</div>
-</div>
-<!-- APPCC -->
-<div class="detalle-block reverse">
-<div class="detalle-img">
-<img alt="Software APPCC digital para control sanitario en cocina profesional" loading="lazy" src="https://www.sensire.com/hubfs/DALL·E 2023-12-12 19.21.37 - A modern food processing facility equipped with advanced digital technology for HACCP compliance. The image shows a clean%2c organized industrial kitche.png"/>
-</div>
-<div class="detalle-content">
-<div class="label">Registros APPCC</div>
-<h3>Seguridad alimentaria sin papel — integrada con tu recetario</h3>
-<p>15+ tipos de registro conforme a la normativa española y europea. A diferencia de las apps de APPCC independientes, Symbio integra el control sanitario con el recetario, las operativas y las etiquetas de producción en un solo sistema.</p>
-<ul class="feature-list">
-<li>Cámaras, freidoras, abatidor, lavavajillas, cloro residual</li>
-<li>Control de Anisakis (RD 1420/2006) con especie y lote</li>
-<li>Desinfección de verduras y trazabilidad de recepción</li>
-<li>Formación de personal con lista de asistentes y PDF oficial</li>
-<li>Cierre mensual con PDF oficial para auditorías</li>
-<li>Informe parcial en cualquier momento del mes</li>
-</ul>
-</div>
-</div>
-<!-- Menús de eventos -->
-<div class="detalle-block">
-<div class="detalle-img">
-<img alt="Restaurante mediterráneo para eventos y banquetes en Marbella" loading="lazy" src="https://ikosresorts.com/wp-content/uploads/2023/01/Ikos-Andalusia_Seasons_Terrace0990_2880x1920-scaled.jpg"/>
-</div>
-<div class="detalle-content">
-<div class="label">Menús de Eventos</div>
-<h3>Planificación completa de banquetes</h3>
-<p>Desde el presupuesto para el cliente hasta la lista de producción para cocina. Todo en un solo módulo con 8 tabs especializados y fórmulas de coste correctas para platos compartidos.</p>
-<ul class="feature-list">
-<li>Composición por pases (aperitivos, entrantes, principales, postres)</li>
-<li>Fórmula compartir: coste_pax = precio × n_platos ÷ n_pax</li>
-<li>Presupuesto elegante para el cliente con IVA incluido</li>
-<li>Lista de producción agrupada por plato con checkboxes</li>
-<li>Historial de versiones de costes (snapshots por período)</li>
-<li>Estados: borrador, enviado, aceptado, rechazado, confirmado</li>
-</ul>
-</div>
-</div>
-<!-- Consultoría -->
-<div class="detalle-block reverse">
-<div class="detalle-img">
-<img alt="Consultor gastronómico trabajando con restaurante" loading="lazy" src="https://images.unsplash.com/photo-1663790776711-9283bf614ac2?fm=jpg&amp;q=80&amp;w=2000&amp;auto=format&amp;fit=crop"/>
-</div>
-<div class="detalle-content">
-<div class="label">Módulo Consultoría — Enterprise</div>
-<h3>La herramienta que los consultores gastronómicos necesitaban</h3>
-<p>Gestión completa de la relación con clientes de consultoría: desde el presupuesto inicial hasta la factura final, con toda la documentación legal incluida.</p>
-<ul class="feature-list">
-<li>Presupuestos, visitas y trabajos por cliente</li>
-<li>Albaranes con líneas de servicio y PDF profesional</li>
-<li>Facturas con anulación legal y factura rectificativa</li>
-<li>Cierre de período con balance de ingresos y gastos</li>
-<li>Informe individual de cliente con histórico completo</li>
-<li>Gestión de gastos propios (SS, material, viajes, impuestos)</li>
-</ul>
-</div>
-</div>
-</div>
-</section>
-<div class="divider"></div>
-<!-- CASO DE ÉXITO -->
-<section class="caso">
-<div class="caso-bg"></div>
-<div class="caso-overlay"></div>
-<div class="caso-content">
-<div class="caso-inner">
-<div class="caso-tag">Caso de éxito real</div>
-<h2>Sabine Beach<br/>Marbella</h2>
-<p class="caso-sub">Restaurante de cocina mediterránea de autor en primera línea de playa. En producción desde septiembre 2026.</p>
-<div class="caso-stats">
-<div class="caso-stat"><strong>718</strong><span>Recetas base</span></div>
-<div class="caso-stat"><strong>554</strong><span>Fichas técnicas</span></div>
-<div class="caso-stat"><strong>100%</strong><span>Cumplimiento APPCC</span></div>
-<div class="caso-stat"><strong>3.300+</strong><span>Productos</span></div>
-<div class="caso-stat"><strong>22.8%</strong><span>Food cost medio</span></div>
-<div class="caso-stat"><strong>0</strong><span>Incidencias sin resolver</span></div>
-</div>
-<div class="caso-quote">
-        "El personal está muy impresionado. Mi sous chef me ha pedido presupuesto para su cuenta personal."
-        <cite>— Rafa da Silva, Chef Ejecutivo &amp; Creador de SYMBIO</cite>
-</div>
-</div>
-</div>
-</section>
-<div class="divider"></div>
-<!-- ROI -->
-<section class="section roi">
-<div class="section-inner">
-<div class="section-label">Retorno de inversión</div>
-<h2 class="section-title">Números que hablan<br/>por sí solos</h2>
-<div class="roi-grid">
-<div class="roi-card">
-<div class="roi-num">22.8%</div>
-<div class="roi-unit">Food cost medio</div>
-<div class="roi-desc">Sabine Beach, Marbella. Datos reales de producción septiembre 2026.</div>
-</div>
-<div class="roi-card">
-<div class="roi-num">3.08€</div>
-<div class="roi-unit">Coste medio/pax</div>
-<div class="roi-desc">Calculado automáticamente sobre todas las fichas técnicas activas.</div>
-</div>
-<div class="roi-card">
-<div class="roi-num">100%</div>
-<div class="roi-unit">Cumplimiento APPCC</div>
-<div class="roi-desc">0 incidencias sin resolver. 0 días sin registro en período activo.</div>
-</div>
-<div class="roi-card">
-<div class="roi-num">&lt;15€</div>
-<div class="roi-unit">Coste mensual</div>
-<div class="roi-desc">El plan Cocineros cuesta menos que una cena para dos. IVA incluido.</div>
-</div>
-</div>
-</div>
-</section>
-<div class="divider"></div>
-<!-- PARA QUIÉN -->
-<section class="section para-quien">
-<div class="section-inner">
-<div class="section-label">Para quién es Symbio</div>
-<h2 class="section-title">Diseñado para cada<br/>perfil de cocina profesional</h2>
-<div class="pq-grid">
-<div class="pq-card">
-<h4>🍳 Restaurantes independientes</h4>
-<p>Desde el pequeño restaurante familiar hasta el gastronómico de autor. Symbio se adapta a cualquier tamaño.</p>
-<ul>
-<li>Recetario digital con costes en tiempo real</li>
-<li>APPCC sin papel desde 25€/mes adicional</li>
-<li>Carta con ingeniería de menús integrada</li>
-<li>Etiquetas de producción con QR</li>
-</ul>
-</div>
-<div class="pq-card">
-<h4>🏨 Grupos y cadenas</h4>
-<p>Multi-restaurante con roles diferenciados. El Chef Ejecutivo gestiona todos los establecimientos desde un solo panel.</p>
-<ul>
-<li>Dashboard multi-restaurante centralizado</li>
-<li>Roles: Admin, Chef Ejecutivo, Management, Chef, Staff</li>
-<li>Recetario compartido entre establecimientos</li>
-<li>APPCC por restaurante con cierre mensual</li>
-</ul>
-</div>
-<div class="pq-card">
-<h4>💼 Consultores gastronómicos</h4>
-<p>El único software que combina la gestión de cocina con la gestión de la consultoría en un solo sistema.</p>
-<ul>
-<li>Módulo de consultoría con facturación legal</li>
-<li>Presupuestos, albaranes y facturas rectificativas</li>
-<li>Cierre de período con balance completo</li>
-<li>Informe individual por cliente</li>
-</ul>
-</div>
-</div>
-</div>
-</section>
-<div class="divider"></div>
-<!-- PRECIOS -->
-<section class="section precios" id="precios">
-<div class="section-inner">
-<div class="section-label">Planes y precios</div>
-<h2 class="section-title">Precios de lanzamiento<br/>transparentes y sin sorpresas</h2>
-<p class="section-desc">Todos los planes incluyen acceso completo a la plataforma web y PWA (iOS + Android). Sin permanencia. Sin tarjeta para la demo.</p>
-<div class="precios-anual">
-<p>🎁 <strong>Paga anual y ahorra 2 meses gratis</strong> — Facturación anual disponible en todos los planes de pago</p>
-</div>
-<div class="precios-grid">
-<!-- Demo -->
-<div class="precio-card">
-<div class="precio-badge">Prueba gratuita</div>
-<h4>Demo</h4>
-<div class="precio-amount">0€</div>
-<div class="precio-period">7 días · acceso completo</div>
-<ul class="precio-features">
-<li>Acceso a todos los módulos</li>
-<li>Sin tarjeta de crédito</li>
-<li>3 días de lectura tras expirar</li>
-<li>1 restaurante · 3 usuarios</li>
-</ul>
-<div class="precio-cta"><a class="outline" href="https://symbio.cookinup.es">Empezar gratis</a></div>
-</div>
-<!-- Cocineros -->
-<div class="precio-card">
-<div class="precio-badge">Cuaderno de recetas profesional</div>
-<h4>Symbio Cocineros</h4>
-<div class="precio-amount">15€</div>
-<div class="precio-period">mes · IVA incluido</div>
-<ul class="precio-features">
-<li>1 restaurante · 1 usuario</li>
-<li>Fichas técnicas y escandallos</li>
-<li>Recetas base con subrecetas</li>
-<li>Ingredientes y proveedores</li>
-<li>Cartas con listado ingredientes</li>
-<li>Calculadora de mermas</li>
-<li>Importador de recetas</li>
-<li>Exportación PDF profesional</li>
-</ul>
-<div class="precio-cta"><a class="outline" href="https://symbio.cookinup.es">Contratar</a></div>
-</div>
-<!-- One -->
-<div class="precio-card featured">
-<div class="precio-badge">⭐ Más popular</div>
-<h4>Symbio One</h4>
-<div class="precio-amount">50€</div>
-<div class="precio-period">mes + IVA</div>
-<ul class="precio-features">
-<li>1 restaurante · hasta 6 usuarios</li>
-<li>Todo Cocineros incluido</li>
-<li>Menús de eventos escandallados</li>
-<li>Operativas diarias e inventario</li>
-<li>Chat interno por canales</li>
-<li>Dashboard analítico completo</li>
-<li>Guía de sala PDF</li>
-<li class="extra">APPCC Registros +25€/mes</li>
-</ul>
-<div class="precio-cta"><a class="primary" href="https://symbio.cookinup.es">Contratar</a></div>
-</div>
-<!-- Enterprise -->
-<div class="precio-card">
-<div class="precio-badge">Grupos y consultores</div>
-<h4>Symbio Enterprise</h4>
-<div class="precio-amount">45€</div>
-<div class="precio-period">restaurante/mes + IVA · mín. 3</div>
-<ul class="precio-features">
-<li>Restaurantes ilimitados</li>
-<li>Usuarios ilimitados</li>
-<li>Todo One incluido</li>
-<li>Dashboard multi-restaurante</li>
-<li>Módulo Consultoría completo</li>
-<li>Roles Chef Ejecutivo y Management</li>
-<li>Soporte prioritario</li>
-<li class="extra">APPCC +25€/restaurante/mes</li>
-</ul>
-<div class="precio-cta"><a class="outline" href="mailto:admin@cookinup.es">Contactar</a></div>
-</div>
-</div>
-<p class="precios-nota">
-      El módulo APPCC (25€/mes) es el más completo e integrado del mercado — incluye 15+ tipos de registro, formación de personal, cierres mensuales con PDF oficial y trazabilidad completa. <strong>Integrado con tu recetario, sin cambiar de app.</strong>
-</p>
-</div>
-</section>
-<div class="divider"></div>
-<!-- ONBOARDING -->
-<section class="section onboarding">
-<div class="section-inner">
-<div class="section-label">Proceso de alta</div>
-<h2 class="section-title">En marcha en menos<br/>de 24 horas</h2>
-<div class="ob-steps">
-<div class="ob-step">
-<div class="ob-num">1</div>
-<h4>Registro y demo</h4>
-<p>Crea tu cuenta en symbio.cookinup.es. 7 días de acceso completo sin tarjeta.</p>
-</div>
-<div class="ob-step">
-<div class="ob-num">2</div>
-<h4>Configura tu restaurante</h4>
-<p>El asistente de configuración te guía: restaurante, usuarios, roles y catálogo de productos.</p>
-</div>
-<div class="ob-step">
-<div class="ob-num">3</div>
-<h4>Importa tus recetas</h4>
-<p>Sube tus fichas en Word, TXT o Excel. El importador detecta ingredientes y elaboración automáticamente.</p>
-</div>
-<div class="ob-step">
-<div class="ob-num">4</div>
-<h4>En producción</h4>
-<p>Tu equipo empieza a usar Symbio desde el móvil o tablet. Sin instalación, sin formación técnica.</p>
-</div>
-</div>
-</div>
-</section>
-<div class="divider"></div>
-<!-- COMPARATIVA -->
+<!-- ECOSISTEMA -->
 <section class="section comparativa">
-<div class="section-inner">
-<div class="section-label">Comparativa</div>
-<h2 class="section-title">Symbio vs. la competencia</h2>
-<table class="comp-table">
-<thead>
-<tr>
-<th>Funcionalidad</th>
-<th class="symbio">SYMBIO</th>
-<th>GastroKaizen</th>
-<th>Tspoon Lab</th>
-<th>Apicbase</th>
-</tr>
-</thead>
-<tbody>
-<tr><td>Fichas técnicas con costes</td><td class="symbio-col check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td></tr>
-<tr><td>APPCC digital integrado</td><td class="symbio-col check">✓ (15+ tipos)</td><td class="cross">✗</td><td class="cross">✗</td><td class="cross">✗</td></tr>
-<tr><td>Ingeniería de menús</td><td class="symbio-col check">✓</td><td class="cross">✗</td><td class="partial">Parcial</td><td class="check">✓</td></tr>
-<tr><td>Análisis de staff</td><td class="symbio-col check">✓</td><td class="cross">✗</td><td class="cross">✗</td><td class="cross">✗</td></tr>
-<tr><td>Calculadora de mermas</td><td class="symbio-col check">✓</td><td class="cross">✗</td><td class="cross">✗</td><td class="partial">Parcial</td></tr>
-<tr><td>Menús de eventos</td><td class="symbio-col check">✓</td><td class="cross">✗</td><td class="cross">✗</td><td class="partial">Parcial</td></tr>
-<tr><td>Importador de recetas</td><td class="symbio-col check">✓ Word/TXT/Excel</td><td class="cross">✗</td><td class="cross">✗</td><td class="partial">Excel</td></tr>
-<tr><td>Módulo consultoría</td><td class="symbio-col check">✓</td><td class="cross">✗</td><td class="cross">✗</td><td class="cross">✗</td></tr>
-<tr><td>Etiquetas QR producción</td><td class="symbio-col check">✓</td><td class="cross">✗</td><td class="cross">✗</td><td class="partial">Parcial</td></tr>
-<tr><td>Chat interno</td><td class="symbio-col check">✓</td><td class="cross">✗</td><td class="cross">✗</td><td class="cross">✗</td></tr>
-<tr><td>PWA iOS + Android</td><td class="symbio-col check">✓</td><td class="partial">Parcial</td><td class="cross">✗</td><td class="partial">Parcial</td></tr>
-<tr><td>Precio base</td><td class="symbio-col">15€/mes IVA incl.</td><td>~12€/mes</td><td>~25€/mes</td><td>~50€+/mes</td></tr>
-</tbody>
-</table>
+<div class="section-inner"><div class="section-label">El ecosistema SYMBIO</div>
+<h2 class="section-title">Un dato entra una vez.<br/>Toda la operación lo aprovecha.</h2>
+<p class="section-desc">SYMBIO conecta el recorrido gastronómico completo para convertir información operativa en control, trazabilidad y capacidad de decisión.</p>
+<table class="comp-table"><thead><tr><th>Flujo conectado</th><th class="symbio">Qué aporta a la operación</th></tr></thead><tbody>
+<tr><td>Proveedor → Producto</td><td class="symbio-col">Compra, coste real, formato, merma, alérgenos y trazabilidad de origen.</td></tr>
+<tr><td>Producto → Receta</td><td class="symbio-col">Coste actualizado, rendimiento, subrecetas y producción reutilizable.</td></tr>
+<tr><td>Receta → Semielaborado → Ficha</td><td class="symbio-col">Planificación, stock, mise en place, escandallo y documentación técnica.</td></tr>
+<tr><td>Ficha → Carta → Menú</td><td class="symbio-col">Oferta comercial, secciones, rentabilidad, eventos y presupuestos.</td></tr>
+<tr><td>Menú → Producción → APPCC</td><td class="symbio-col">Tareas derivadas, compras, controles, trazabilidad y etiquetado QR.</td></tr>
+<tr><td>Operación → Dashboard</td><td class="symbio-col">KPIs de costes, cartas, operativas y cumplimiento para decidir con contexto.</td></tr>
+</tbody></table></div>
+</section>
+<div class="divider"></div>
+<!-- NÚCLEO GASTRONÓMICO -->
+<section class="section modulos" id="modulos">
+<div class="section-inner"><div class="section-label">Núcleo gastronómico</div>
+<h2 class="section-title">La base operativa del restaurante,<br/>conectada de principio a fin</h2>
+<p class="section-desc">Del coste de compra a la producción diaria: una estructura común para cocina, dirección, compras y administración.</p>
+<div class="modulos-grid">
+<div class="modulo-card"><div class="modulo-icon">🥦</div><h4>Productos y costes reales</h4><p>Costes de compra, formatos, unidades, mermas, IVA, familias y actualización de información crítica.</p><div class="modulo-tags"><span class="modulo-tag">Coste real</span><span class="modulo-tag">Mermas</span><span class="modulo-tag">Alérgenos</span></div></div>
+<div class="modulo-card"><div class="modulo-icon">🚚</div><h4>Proveedores y albaranes</h4><p>Catálogo de proveedores, relación con productos e incorporación documental mediante OCR de PDF e imagen.</p><div class="modulo-tags"><span class="modulo-tag">Proveedores</span><span class="modulo-tag">Albaranes</span><span class="modulo-tag">OCR</span></div></div>
+<div class="modulo-card"><div class="modulo-icon">📖</div><h4>Recetas Base</h4><p>Elaboraciones reutilizables con rendimiento, subrecetas, costes y escalado para producción profesional.</p><div class="modulo-tags"><span class="modulo-tag">Subrecetas</span><span class="modulo-tag">Escalado</span><span class="modulo-tag">Cascada</span></div></div>
+<div class="modulo-card"><div class="modulo-icon">📦</div><h4>Semielaborados</h4><p>Producción, movimientos, stock, ubicación, lotes, caducidades y alertas para anticipar necesidades.</p><div class="modulo-tags"><span class="modulo-tag">Inventario</span><span class="modulo-tag">Stock</span><span class="modulo-tag">Caducidad</span></div></div>
+<div class="modulo-card"><div class="modulo-icon">🍽️</div><h4>Fichas Técnicas</h4><p>Composición, elaboración, coste por porción, PVP, alérgenos, vajilla, conservación y documentación profesional.</p><div class="modulo-tags"><span class="modulo-tag">Coste/pax</span><span class="modulo-tag">Documentación</span><span class="modulo-tag">PDF</span></div></div>
+<div class="modulo-card"><div class="modulo-icon">👨‍🍳</div><h4>Producción y Mise en Place</h4><p>Kanban de tareas, responsables, turnos, producciones de carta y evento, limpieza y operativas derivadas.</p><div class="modulo-tags"><span class="modulo-tag">Kanban</span><span class="modulo-tag">Turnos</span><span class="modulo-tag">Operativas</span></div></div>
+<div class="modulo-card"><div class="modulo-icon">📜</div><h4>Cartas por secciones</h4><p>Cartas estructuradas, guía de sala, listados, recetarios, etiquetas QR y documentación para cocina y dirección.</p><div class="modulo-tags"><span class="modulo-tag">Secciones</span><span class="modulo-tag">Guía de sala</span><span class="modulo-tag">QR</span></div></div>
+<div class="modulo-card"><div class="modulo-icon">📐</div><h4>Ingeniería de menús</h4><p>KPIs de carta, revisiones, popularidad, margen y clasificación para optimizar la oferta comercial.</p><div class="modulo-tags"><span class="modulo-tag">KPIs</span><span class="modulo-tag">Margen</span><span class="modulo-tag">Revisiones</span></div></div>
+<div class="modulo-card"><div class="modulo-icon">📥</div><h4>Importación inteligente</h4><p>Incorporación desde DOCX, XLSX, PDF, imagen y texto, con OCR y asistentes para acelerar la puesta en marcha.</p><div class="modulo-tags"><span class="modulo-tag">DOCX</span><span class="modulo-tag">XLSX</span><span class="modulo-tag">OCR</span></div></div>
+</div></div>
+</section>
+<div class="divider"></div>
+<!-- PILARES EN DETALLE -->
+<section class="section detalle">
+<div class="section-inner"><div class="section-label">Plataforma operativa</div><h2 class="section-title">Cuatro áreas críticas.<br/>Una sola forma de trabajar.</h2>
+<div class="detalle-block" style="margin-top:48px;">
+<div class="detalle-img"><img alt="Chef trabajando con fichas técnicas en cocina profesional" loading="lazy" src="https://images.unsplash.com/photo-1529940316268-e245e031bcd1?fm=jpg&amp;q=80&amp;w=2000&amp;auto=format&amp;fit=crop"/></div>
+<div class="detalle-content"><div class="label">Producción profesional</div><h3>Del conocimiento culinario a una operación repetible</h3><p>Recetas, semielaborados, fichas y tareas comparten costes, rendimientos y contexto. La información deja de ser un documento estático y se convierte en una cadena operativa.</p><ul class="feature-list"><li>Costes y mermas propagados entre productos, recetas y fichas</li><li>Producción y mise en place por carta o evento</li><li>Inventario de semielaborados con lotes y caducidades</li><li>Etiquetas QR vinculadas a la trazabilidad</li><li>Recetarios profesionales para cocina y formación</li></ul></div>
 </div>
+<div class="detalle-block reverse">
+<div class="detalle-img"><img alt="Software de control APPCC para cocina profesional" loading="lazy" src="https://www.sensire.com/hubfs/DALL·E 2023-12-12 19.21.37 - A modern food processing facility equipped with advanced digital technology for HACCP compliance. The image shows a clean%2c organized industrial kitche.png"/></div>
+<div class="detalle-content"><div class="label">APPCC documental, registros y V2</div><h3>Seguridad alimentaria integrada en la operación</h3><p>APPCC es uno de los pilares de SYMBIO: conecta documentación, equipos, registros, incidencias, firmas, cierres y trazabilidad con el trabajo real del establecimiento.</p><ul class="feature-list"><li>Temperaturas, recepción, producción y trazabilidad</li><li>Aceites, agua, verduras y control de Anisakis</li><li>Plagas, lavavajillas, limpiezas y abatimientos</li><li>Formación del equipo y asistentes</li><li>Acciones correctoras, validación y cierres mensuales</li><li>Dashboard APPCC por restaurante y período</li></ul></div>
+</div>
+<div class="detalle-block">
+<div class="detalle-img"><img alt="Restaurante mediterráneo para eventos y banquetes en Marbella" loading="lazy" src="https://ikosresorts.com/wp-content/uploads/2023/01/Ikos-Andalusia_Seasons_Terrace0990_2880x1920-scaled.jpg"/></div>
+<div class="detalle-content"><div class="label">Eventos y banquetes</div><h3>Del presupuesto a la producción del evento</h3><p>Diseña el menú, calcula su rentabilidad y convierte la propuesta aceptada en compras, recetario, producción y operativas para el equipo.</p><ul class="feature-list"><li>Composición por pases y platos compartidos</li><li>Presupuestos profesionales para clientes</li><li>Compras automáticas y agrupación por proveedor</li><li>Producción automática y tareas derivadas</li><li>Recetario completo de fichas y subrecetas</li><li>Historial de costes y estados del evento</li></ul></div>
+</div>
+<div class="detalle-block reverse">
+<div class="detalle-img"><img alt="Consultor gastronómico trabajando con restaurante" loading="lazy" src="https://images.unsplash.com/photo-1663790776711-9283bf614ac2?fm=jpg&amp;q=80&amp;w=2000&amp;auto=format&amp;fit=crop"/></div>
+<div class="detalle-content"><div class="label">Consultoría gastronómica</div><h3>Una línea de negocio diferenciada dentro de SYMBIO</h3><p>La plataforma no solo organiza restaurantes: también permite estructurar y rentabilizar servicios profesionales de consultoría gastronómica.</p><ul class="feature-list"><li>Clientes, servicios, presupuestos y propuestas</li><li>Visitas, trabajos y seguimiento operativo</li><li>Albaranes, facturas y control de cobros</li><li>Gastos y balance de cada período</li><li>Historial completo por cliente</li><li>Documentación comercial con identidad profesional</li></ul></div>
+</div></div>
+</section>
+<div class="divider"></div>
+<!-- DASHBOARDS, COMUNICACIÓN E IMPORTACIÓN -->
+<section class="section analisis">
+<div class="section-inner"><div class="section-label">Dirección y coordinación</div><h2 class="section-title">La información operativa<br/>se convierte en decisiones</h2><p class="section-desc">Cuatro dashboards y una capa de comunicación mantienen alineados a cocina, dirección, APPCC y administración.</p>
+<div class="analisis-grid">
+<div class="analisis-card"><h4>📊 Dashboard principal</h4><p>Visión ejecutiva del negocio y accesos prioritarios.</p><ul><li>Actividad, costes y alertas relevantes</li><li>Operativas de hoy y eventos activos</li><li>Lectura por restaurante y rol</li></ul></div>
+<div class="analisis-card"><h4>📐 Dashboard de Cartas</h4><p>Seguimiento de rentabilidad y comportamiento comercial.</p><ul><li>Food cost, margen y coste por porción</li><li>Ingeniería de menús y revisiones</li><li>KPIs por carta y restaurante</li></ul></div>
+<div class="analisis-card"><h4>✅ Dashboard APPCC</h4><p>Estado de cumplimiento y controles del período.</p><ul><li>Registros, incidencias y acciones correctoras</li><li>Cumplimiento por restaurante</li><li>Cierres, firmas e informes</li></ul></div>
+<div class="analisis-card"><h4>📋 Dashboard de Operativas</h4><p>Control del trabajo diario y de la producción.</p><ul><li>Kanban por estado y responsable</li><li>Tareas de cartas y eventos</li><li>Producción, stock y etiquetado</li></ul></div>
+</div>
+<div class="modulos-grid" style="margin-top:20px;">
+<div class="modulo-card"><div class="modulo-icon">💬</div><h4>Chat interno</h4><p>Canales por restaurante para coordinar equipo, avisos y operación.</p></div>
+<div class="modulo-card"><div class="modulo-icon">🔔</div><h4>Notificaciones y push</h4><p>Alertas relevantes disponibles dentro y fuera de la plataforma.</p></div>
+<div class="modulo-card"><div class="modulo-icon">🚀</div><h4>Onboarding guiado</h4><p>Configuración progresiva de empresa, restaurantes, productos y usuarios.</p></div>
+</div></div>
+</section>
+<div class="divider"></div>
+<!-- SaaS MULTIEMPRESA -->
+<section class="section para-quien">
+<div class="section-inner"><div class="section-label">SaaS multiempresa</div><h2 class="section-title">Gobierno, permisos y escalabilidad<br/>para cada modelo de negocio</h2>
+<div class="pq-grid">
+<div class="pq-card"><h4>🏢 Clientes y licencias</h4><p>Planes, demos, activaciones, contratos y módulos adicionales gestionados con trazabilidad.</p><ul><li>Estados y vigencia de licencia</li><li>Contratos y facturación</li><li>Límites y módulos contratados</li></ul></div>
+<div class="pq-card"><h4>🏨 Restaurantes y estructura</h4><p>Un cliente puede organizar establecimientos, datos operativos y equipos desde una única cuenta.</p><ul><li>Entorno multi-restaurante</li><li>Datos separados por tenant</li><li>Información y documentos por local</li></ul></div>
+<div class="pq-card"><h4>👥 Usuarios, roles y permisos</h4><p>Cada perfil accede a las funciones y restaurantes que necesita para trabajar.</p><ul><li>Admin, Management y Chef Ejecutivo</li><li>Chef y Staff</li><li>Permisos y módulos por licencia</li></ul></div>
+</div></div>
+</section>
+<div class="divider"></div>
+<!-- CASO PRÁCTICO SABINE -->
+<section class="caso">
+<div class="caso-bg"></div><div class="caso-overlay"></div>
+<div class="caso-content"><div class="caso-inner"><div class="caso-tag">Caso práctico</div><h2>Sabine Beach<br/>Marbella</h2>
+<p class="caso-sub">Un entorno real de restauración profesional utilizado para validar flujos, costes, documentación y operación diaria.</p>
+<div class="caso-stats"><div class="caso-stat"><strong>718</strong><span>Recetas base</span></div><div class="caso-stat"><strong>554</strong><span>Fichas técnicas</span></div><div class="caso-stat"><strong>100%</strong><span>Cumplimiento APPCC</span></div><div class="caso-stat"><strong>3.300+</strong><span>Productos</span></div><div class="caso-stat"><strong>22.8%</strong><span>Food cost medio</span></div><div class="caso-stat"><strong>0</strong><span>Incidencias abiertas</span></div></div>
+<div class="caso-quote">“El personal está muy impresionado. Mi sous chef me ha pedido presupuesto para su cuenta personal.”<cite>— Rafa da Silva, Chef Ejecutivo &amp; Creador de SYMBIO</cite></div>
+</div></div>
+</section>
+<div class="divider"></div>
+<!-- VALOR DE NEGOCIO -->
+<section class="section roi">
+<div class="section-inner"><div class="section-label">Gestión integral</div><h2 class="section-title">Menos duplicidad.<br/>Más control operativo.</h2>
+<div class="roi-grid">
+<div class="roi-card"><div class="roi-num">1</div><div class="roi-unit">Plataforma</div><div class="roi-desc">Una base común para compras, cocina, APPCC, eventos y dirección.</div></div>
+<div class="roi-card"><div class="roi-num">360°</div><div class="roi-unit">Visión del negocio</div><div class="roi-desc">Datos operativos, económicos, comerciales y documentales conectados.</div></div>
+<div class="roi-card"><div class="roi-num">5</div><div class="roi-unit">Roles profesionales</div><div class="roi-desc">Acceso adaptado a administración, dirección y equipos de cocina.</div></div>
+<div class="roi-card"><div class="roi-num">PWA</div><div class="roi-unit">Sin instalaciones</div><div class="roi-desc">Acceso desde ordenador, tablet o móvil con una experiencia coherente.</div></div>
+</div></div>
+</section>
+<div class="divider"></div>
+<!-- PLANES -->
+<section class="section precios" id="precios">
+<div class="section-inner"><div class="section-label">Planes</div><h2 class="section-title">Una plataforma.<br/>Tres formas de crecer.</h2><p class="section-desc">Elige el alcance que necesita tu operación hoy y evoluciona sin cambiar de sistema.</p>
+<div class="precios-grid" style="grid-template-columns:repeat(3,1fr);">
+<div class="precio-card"><div class="precio-badge">Profesional individual</div><h4>SYMBIO COCINEROS</h4><div class="precio-amount">15€</div><div class="precio-period">mes · IVA incluido</div><ul class="precio-features"><li>1 restaurante · 1 usuario</li><li>Productos, proveedores y costes</li><li>Recetas Base y subrecetas</li><li>Fichas Técnicas y documentos</li><li>Cartas e importación</li><li>Calculadora de mermas</li></ul><div class="precio-cta"><a class="outline" href="https://symbio.cookinup.es">Probar SYMBIO</a></div></div>
+<div class="precio-card featured"><div class="precio-badge">Operación de restaurante</div><h4>SYMBIO ONE</h4><div class="precio-amount">50€</div><div class="precio-period">mes + IVA</div><ul class="precio-features"><li>1 restaurante · hasta 6 usuarios</li><li>Todo SYMBIO COCINEROS</li><li>Eventos y presupuestos</li><li>Operativas y semielaborados</li><li>Dashboards y comunicación</li><li class="extra">APPCC disponible como módulo</li></ul><div class="precio-cta"><a class="primary" href="https://symbio.cookinup.es">Activar operación</a></div></div>
+<div class="precio-card"><div class="precio-badge">Grupos y servicios profesionales</div><h4>SYMBIO ENTERPRISE</h4><div class="precio-amount">45€</div><div class="precio-period">por restaurante/mes + IVA · mín. 3</div><ul class="precio-features"><li>Entorno multi-restaurante</li><li>Usuarios y roles avanzados</li><li>Todo SYMBIO ONE</li><li>Consultoría gastronómica</li><li>Gobierno centralizado</li><li>Soporte prioritario</li></ul><div class="precio-cta"><a class="outline" href="mailto:admin@cookinup.es">Solicitar propuesta</a></div></div>
+</div><p class="precios-nota">Todos los planes operan sobre la misma plataforma SaaS. <strong>La capacidad crece con tu negocio, sin fragmentar la información.</strong></p></div>
+</section>
+<div class="divider"></div>
+<!-- ONBOARDING E IMPORTACIÓN -->
+<section class="section onboarding">
+<div class="section-inner"><div class="section-label">Puesta en marcha</div><h2 class="section-title">Incorpora tu operación<br/>sin empezar de cero</h2>
+<div class="ob-steps">
+<div class="ob-step"><div class="ob-num">1</div><h4>Configura la organización</h4><p>Cliente, licencia, restaurantes, usuarios, roles y permisos.</p></div>
+<div class="ob-step"><div class="ob-num">2</div><h4>Importa información</h4><p>Productos y recetas desde XLSX, DOCX, PDF, imagen o texto.</p></div>
+<div class="ob-step"><div class="ob-num">3</div><h4>Conecta la operación</h4><p>Fichas, cartas, menús, operativas, APPCC y dashboards.</p></div>
+<div class="ob-step"><div class="ob-num">4</div><h4>Trabaja y mejora</h4><p>El equipo opera desde web o PWA y la dirección decide con datos.</p></div>
+</div></div>
 </section>
 <div class="divider"></div>
 <!-- ROADMAP -->
 <section class="section roadmap">
-<div class="section-inner">
-<div class="section-label">Roadmap</div>
-<h2 class="section-title">Lo que viene<br/>en 2026-2027</h2>
+<div class="section-inner"><div class="section-label">Roadmap 2027</div><h2 class="section-title">La siguiente capa<br/>del sistema operativo gastronómico</h2>
 <div class="rm-grid">
-<div class="rm-card">
-<div class="rm-period">Q4 2026</div>
-<h4>Pagos y automatización</h4>
-<ul>
-<li>Pasarela de pagos Stripe integrada</li>
-<li>Lector de albaranes con IA</li>
-<li>Módulo de buffets (MVP)</li>
-</ul>
-</div>
-<div class="rm-card">
-<div class="rm-period">Q1 2027</div>
-<h4>Conectividad ERP</h4>
-<ul>
-<li>Conectores ERP (Ágora, Maitre, Revo)</li>
-<li>Analytics avanzado con tendencias</li>
-<li>Importador PDF mejorado con IA</li>
-</ul>
-</div>
-<div class="rm-card">
-<div class="rm-period">Q2 2027</div>
-<h4>App nativa y expansión</h4>
-<ul>
-<li>App nativa iOS y Android</li>
-<li>Módulo de buffets completo</li>
-<li>Versión multiidioma</li>
-</ul>
-</div>
-</div>
-</div>
+<div class="rm-card"><div class="rm-period">Personas</div><h4>Planificación laboral</h4><ul><li>Gestión de horarios</li><li>Cuadrantes</li><li>Vacaciones</li><li>Coste laboral</li></ul></div>
+<div class="rm-card"><div class="rm-period">Operación</div><h4>Buffets y compras</h4><ul><li>Módulo Buffets</li><li>Automatización de compras</li><li>Planificación predictiva</li><li>Integración con proveedores</li></ul></div>
+<div class="rm-card"><div class="rm-period">Inteligencia</div><h4>IA gastronómica</h4><ul><li>Asistencia contextual</li><li>Lectura documental avanzada</li><li>Recomendaciones operativas</li><li>Analítica y alertas inteligentes</li></ul></div>
+</div></div>
 </section>
 <div class="divider"></div>
 <!-- CTA FINAL -->
 <section class="cta-final">
-<div class="cta-bg"></div>
-<div class="cta-overlay"></div>
-<div class="cta-content">
-<h2>Tu cocina merece<br/><span style="color:var(--red)">mejores herramientas</span></h2>
-<p>Únete a los restaurantes que ya gestionan su cocina con datos reales. 7 días de prueba gratuita, sin tarjeta, sin compromiso.</p>
-<div class="cta-btns">
-<a class="btn-primary" href="https://symbio.cookinup.es">Prueba gratis 7 días</a>
-<a class="btn-outline" href="mailto:admin@cookinup.es">Hablar con el equipo</a>
-</div>
-<p class="cta-contact">
-      ¿Tienes más de 5 restaurantes? <a href="mailto:admin@cookinup.es">Contacta para una propuesta personalizada</a>
-</p>
-</div>
-</section>
+<div class="cta-bg"></div><div class="cta-overlay"></div><div class="cta-content">
+<h2>SYMBIO no es una colección de herramientas.<br/><span style="color:var(--red)">Es la plataforma que conecta toda la operación gastronómica.</span></h2>
+<p>Centraliza conocimiento, ejecución, cumplimiento y decisiones en un sistema diseñado para la realidad de la restauración profesional.</p>
+<div class="cta-btns"><a class="btn-primary" href="https://symbio.cookinup.es">Prueba gratis 7 días</a><a class="btn-outline" href="mailto:admin@cookinup.es">Hablar con el equipo</a></div>
+<p class="cta-contact">¿Gestionas varios restaurantes o una consultoría? <a href="mailto:admin@cookinup.es">Solicita una propuesta personalizada</a></p>
+</div></section>
 <!-- FOOTER -->
-<footer>
-<div class="footer-logos">
-<img alt="SYMBIO by CookinUp" onerror="this.style.display='none'" src="https://symbio.cookinup.es/logo-symbio.png"/>
-<img alt="CookinUp" onerror="this.style.display='none'" src="https://symbio.cookinup.es/logo-cookinup.png"/>
-</div>
-<p>© 2026 CookinUp · <a href="https://symbio.cookinup.es">symbio.cookinup.es</a> · <a href="mailto:admin@cookinup.es">admin@cookinup.es</a> · <a href="https://cookinup.es/privacidad.php">Política de privacidad</a></p>
-</footer>
+<footer><div class="footer-logos"><img alt="SYMBIO by CookinUp" onerror="this.style.display='none'" src="https://symbio.cookinup.es/logo-symbio.png"/><img alt="CookinUp" onerror="this.style.display='none'" src="https://symbio.cookinup.es/logo-cookinup.png"/></div><p>© 2026 CookinUp · <a href="https://symbio.cookinup.es">symbio.cookinup.es</a> · <a href="mailto:admin@cookinup.es">admin@cookinup.es</a> · <a href="https://cookinup.es/privacidad.php">Política de privacidad</a></p></footer>
 </body>
 </html>
