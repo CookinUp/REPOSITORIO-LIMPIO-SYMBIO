@@ -60,7 +60,11 @@ try{
         'appcc_v2_produccion_pcc.json'=>exportByParent('appcc_v2_produccion_pcc','registro_id','appcc_registros_v2','client_id',$clientId),
         'platos_cartas.json'=>exportByParent('carta_fichas','carta_id','cartas','client_id',$clientId),
         'composicion_menus.json'=>exportByParent('menu_composicion','menu_id','menus_eventos','client_id',$clientId),
-        'tareas_operativas.json'=>exportByParent('operativa_tareas','operativa_id','operativas_diarias','client_id',$clientId)
+        'copa_menus.json'=>exportByParent('menu_copa_bienvenida','menu_id','menus_eventos','client_id',$clientId),
+        'produccion_menus.json'=>exportByParent('menu_produccion_tareas','menu_id','menus_eventos','client_id',$clientId),
+        'tareas_operativas.json'=>exportByParent('operativa_tareas','operativa_id','operativas_diarias','client_id',$clientId),
+        'movimientos_semielaborados.json'=>exportByParent('semielaborados_movimientos','stock_id','semielaborados_stock','client_id',$clientId),
+        'etiquetas_publicas.json'=>exportRows('etiquetas_generadas','client_id',$clientId)
     ];
     foreach($derived as $filename=>$rows)$zip->addFromString($filename,json_encode($rows,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT));
     $zip->addFromString('manifest.json',json_encode(['generatedAt'=>gmdate('c'),'format'=>'SYMBIO GDPR JSON export','productVersion'=>AccountDataMap::PRODUCT_VERSION,'files'=>array_merge(array_keys(AccountDataMap::exportGroups()),array_keys($derived))],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));

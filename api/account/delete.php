@@ -62,8 +62,10 @@ try{
  delChild('budget_items','budget_id','budgets','client_id',$clientId);
  delChild('consultoria_albaran_lineas','albaran_id','consultoria_albaranes','client_id',$clientId);
  delChild('consultoria_presupuesto_detalle','presupuesto_id','consultoria_presupuestos','client_id',$clientId);
+ delWhere('etiquetas_generadas','client_id=? OR tarea_id IN (SELECT ot.id FROM operativa_tareas ot JOIN operativas_diarias od ON od.id=ot.operativa_id WHERE od.client_id=?)',[$clientId,$clientId]);
+ delWhere('semielaborados_movimientos','stock_id IN (SELECT id FROM semielaborados_stock WHERE client_id=?) OR operativa_id IN (SELECT id FROM operativas_diarias WHERE client_id=?) OR tarea_id IN (SELECT ot.id FROM operativa_tareas ot JOIN operativas_diarias od ON od.id=ot.operativa_id WHERE od.client_id=?)',[$clientId,$clientId,$clientId]);
+ delChild('operativa_tareas','operativa_id','operativas_diarias','client_id',$clientId);
  delChild('menu_produccion_tareas','menu_id','menus_eventos','client_id',$clientId);delChild('menu_composicion','menu_id','menus_eventos','client_id',$clientId);delChild('menu_copa_bienvenida','menu_id','menus_eventos','client_id',$clientId);
- delChild('operativa_tareas','operativa_id','operativas_diarias','client_id',$clientId);delChild('semielaborados_movimientos','stock_id','semielaborados_stock','client_id',$clientId);
  foreach(['carta_fichas','carta_revision_platos','carta_revisiones','carta_staff','carta_staff_detalle','carta_staff_estructura'] as $t)delChild($t,'carta_id','cartas','client_id',$clientId);
  foreach(['ficha_appcc','ficha_appcc_v2','ficha_base_recipes','ficha_ingredients','ficha_mise_en_place'] as $t)delChild($t,'ficha_id','fichas_tecnicas','client_id',$clientId);
  foreach(['base_recipe_appcc','base_recipe_appcc_v2','base_recipe_ingredients'] as $t)delChild($t,'base_recipe_id','base_recipes','client_id',$clientId);

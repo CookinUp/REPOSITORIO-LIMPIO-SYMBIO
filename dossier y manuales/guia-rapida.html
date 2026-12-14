@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guía Rápida — SYMBIO by CookinUp</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f5f0eb;color:#1a1a1a;line-height:1.6;}
+.cover{background:#f5f0eb;color:#1a1a1a;padding:60px 40px;text-align:center;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.cover img{height:60px;margin-bottom:24px;}
+.cover h1{font-size:36px;font-weight:800;color:#fff;margin-bottom:8px;}
+.cover h2{font-size:20px;color:#c0392b;font-weight:600;margin-bottom:16px;}
+.cover p{color:#666;font-size:14px;max-width:400px;}
+.cover .badge{background:#c0392b;color:#fff;padding:6px 16px;border-radius:20px;font-size:12px;font-weight:700;display:inline-block;margin-top:20px;}
+.page{max-width:800px;margin:0 auto;padding:40px 24px;}
+.section{background:#fff;border-radius:16px;padding:32px;margin-bottom:24px;box-shadow:0 2px 12px rgba(0,0,0,0.06);}
+.section-header{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #f5f0eb;}
+.section-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
+.section-title{font-size:20px;font-weight:700;}
+.section-subtitle{font-size:13px;color:#888;margin-top:2px;}
+.step{display:flex;gap:16px;margin-bottom:16px;align-items:flex-start;}
+.step-num{width:28px;height:28px;background:#c0392b;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;margin-top:2px;}
+.step-content h4{font-weight:600;font-size:15px;margin-bottom:4px;}
+.step-content p{font-size:13px;color:#555;line-height:1.5;}
+.tip{background:#fff8e1;border-left:4px solid #f39c12;padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;font-size:13px;}
+.tip strong{color:#e67e22;}
+.warning{background:#fff5f5;border-left:4px solid #c0392b;padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;font-size:13px;}
+.warning strong{color:#c0392b;}
+.success{background:#f0fff4;border-left:4px solid #27ae60;padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;font-size:13px;}
+.success strong{color:#27ae60;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0;}
+.card-mini{background:#f9f6f3;border-radius:10px;padding:14px;font-size:13px;}
+.card-mini h5{font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.tag{display:inline-block;background:#c0392b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;}
+.tag.green{background:#27ae60;}
+.tag.blue{background:#2980b9;}
+.tag.orange{background:#e67e22;}
+.kbd{background:#1a1a1a;color:#fff;padding:2px 8px;border-radius:4px;font-size:12px;font-family:monospace;}
+.footer{text-align:center;padding:40px 24px;color:#888;font-size:12px;}
+.footer img{height:24px;opacity:0.4;margin-bottom:8px;}
+.toc{background:#fff;border-radius:16px;padding:24px 32px;margin-bottom:24px;box-shadow:0 2px 12px rgba(0,0,0,0.06);}
+.toc h3{font-size:16px;font-weight:700;margin-bottom:16px;color:#c0392b;}
+.toc-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f5f0eb;font-size:14px;text-decoration:none;color:#1a1a1a;}
+.toc-item:last-child{border-bottom:none;}
+.toc-item span:first-child{font-size:20px;width:32px;text-align:center;}
+.toc-num{margin-left:auto;color:#c0392b;font-weight:700;font-size:12px;}
+@media print{
+  .cover{min-height:auto;padding:40px;}
+  .page{padding:20px;}
+  .section{box-shadow:none;border:1px solid #eee;}
+  body{background:#fff;}
+}
+@media(max-width:600px){
+  .grid2{grid-template-columns:1fr;}
+  .cover h1{font-size:26px;}
+  .page{padding:16px;}
+}
+</style>
+</head>
+<body>
+
+<!-- PORTADA -->
+<div class="cover">
+  <img src="https://symbio.cookinup.es/logo-symbio.png" alt="SYMBIO" onerror="this.style.display='none'">
+  <h1>Guía Rápida de Inicio</h1>
+  <h2>SYMBIO by CookinUp</h2>
+  <p>Todo lo que necesitas saber para empezar a usar SYMBIO en tu cocina profesional</p>
+  <div class="badge">📱 Versión Septiembre 2026</div>
+  <p style="margin-top:32px;font-size:12px;color:#999;">symbio.cookinup.es · soporte@cookinup.es</p>
+</div>
+
+<div class="page">
+
+<!-- ÍNDICE -->
+<div class="toc">
+  <h3>📋 Contenido de esta guía</h3>
+  <a class="toc-item" href="#login">
+    <span>🔐</span><span>1. Acceso y login</span><span class="toc-num">→</span>
+  </a>
+  <a class="toc-item" href="#navegacion">
+    <span>🧭</span><span>2. Navegación y roles</span><span class="toc-num">→</span>
+  </a>
+  <a class="toc-item" href="#operativas">
+    <span>📋</span><span>3. Operativas del día</span><span class="toc-num">→</span>
+  </a>
+  <a class="toc-item" href="#chat">
+    <span>💬</span><span>4. Chat del equipo</span><span class="toc-num">→</span>
+  </a>
+  <a class="toc-item" href="#appcc">
+    <span>✅</span><span>5. Registros APPCC</span><span class="toc-num">→</span>
+  </a>
+  <a class="toc-item" href="#etiquetas">
+    <span>🏷️</span><span>6. Etiquetas de elaboraciones</span><span class="toc-num">→</span>
+  </a>
+  <a class="toc-item" href="#ayuda">
+    <span>🆘</span><span>7. Ayuda y soporte</span><span class="toc-num">→</span>
+  </a>
+</div>
+
+<!-- 1. LOGIN -->
+<div class="section" id="login">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0f4ff;">🔐</div>
+    <div>
+      <div class="section-title">1. Acceso y login</div>
+      <div class="section-subtitle">Cómo entrar a SYMBIO desde cualquier dispositivo</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-content">
+      <h4>Abre el navegador y ve a symbio.cookinup.es</h4>
+      <p>Funciona en Chrome, Edge, Safari y Firefox. En móvil y tablet también.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <h4>Introduce tu email y contraseña</h4>
+      <p>Tu administrador te habrá enviado las credenciales por email. Si no las tienes, contacta con él.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-content">
+      <h4>Pulsa "Entrar"</h4>
+      <p>Si es la primera vez, verifica tu email antes de entrar (revisa la bandeja de entrada).</p>
+    </div>
+  </div>
+
+  <div class="tip"><strong>💡 Consejo:</strong> En móvil, pulsa "Añadir a pantalla de inicio" para instalar SYMBIO como app y acceder más rápido.</div>
+  <div class="warning"><strong>⚠️ Importante:</strong> La sesión se cierra automáticamente tras 2 horas de inactividad por seguridad.</div>
+
+  <div class="grid2">
+    <div class="card-mini">
+      <h5>🔑 ¿Olvidaste la contraseña?</h5>
+      <p>Pulsa "¿Olvidaste tu contraseña?" en el login e introduce tu email. Recibirás un enlace para restablecerla.</p>
+    </div>
+    <div class="card-mini">
+      <h5>📱 Máximo 3 dispositivos</h5>
+      <p>Puedes usar SYMBIO en hasta 3 dispositivos simultáneamente (móvil, tablet, ordenador).</p>
+    </div>
+  </div>
+</div>
+
+<!-- 2. NAVEGACIÓN -->
+<div class="section" id="navegacion">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0fff4;">🧭</div>
+    <div>
+      <div class="section-title">2. Navegación y roles</div>
+      <div class="section-subtitle">Cómo moverse por la app y qué puede hacer cada rol</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-content">
+      <h4>El menú lateral (sidebar)</h4>
+      <p>En la izquierda encontrarás todos los módulos agrupados por categoría. En móvil, pulsa el icono ☰ para abrirlo.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <h4>Tu perfil y restaurante activo</h4>
+      <p>En la parte superior del sidebar verás tu nombre y el restaurante al que estás asignado.</p>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card-mini">
+      <h5><span class="tag">Admin</span> Administrador</h5>
+      <p>Acceso completo a todos los módulos. Puede crear usuarios, cartas, fichas técnicas y configurar todo.</p>
+    </div>
+    <div class="card-mini">
+      <h5><span class="tag blue">Chef</span> Jefe de cocina</h5>
+      <p>Gestiona operativas, valida registros APPCC, crea y edita fichas técnicas de su restaurante.</p>
+    </div>
+    <div class="card-mini">
+      <h5><span class="tag green">Staff</span> Personal de cocina</h5>
+      <p>Rellena registros APPCC, completa tareas de operativas, imprime etiquetas y usa el chat.</p>
+    </div>
+    <div class="card-mini">
+      <h5>🔔 Notificaciones</h5>
+      <p>La campana en la cabecera muestra alertas de stock bajo, menciones en el chat y avisos importantes.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 3. OPERATIVAS -->
+<div class="section" id="operativas">
+  <div class="section-header">
+    <div class="section-icon" style="background:#fff8e1;">📋</div>
+    <div>
+      <div class="section-title">3. Operativas del día</div>
+      <div class="section-subtitle">Gestión de tareas diarias de cocina</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-content">
+      <h4>Crear la operativa del día (Admin/Chef)</h4>
+      <p>Ve a <strong>Operativas</strong> → pulsa <strong>"Nueva operativa"</strong> → selecciona restaurante, carta, fecha y turno → Guardar.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <h4>Cargar tareas desde la carta</h4>
+      <p>Dentro de la operativa, pulsa <strong>"Cargar tareas"</strong> → selecciona las mise en place y producciones que toca preparar hoy → Cargar.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-content">
+      <h4>Gestionar el kanban de tareas</h4>
+      <p>Las tareas aparecen en columnas: <strong>Pendiente → En proceso → Completado</strong>. Arrastra o pulsa para cambiar el estado.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-content">
+      <h4>Completar una tarea y generar etiqueta</h4>
+      <p>Al marcar una producción como completada, SYMBIO preguntará si quieres imprimir la etiqueta con fecha de caducidad.</p>
+    </div>
+  </div>
+
+  <div class="tip"><strong>💡 Consejo:</strong> Añade tareas individuales con el botón <strong>"+ Nueva tarea"</strong> para cosas puntuales que no están en la carta.</div>
+  <div class="success"><strong>✅ Tipos de tarea:</strong> Mise en Place · Producción · Controles APPCC · Limpieza</div>
+</div>
+
+<!-- 4. CHAT -->
+<div class="section" id="chat">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0f4ff;">💬</div>
+    <div>
+      <div class="section-title">4. Chat del equipo</div>
+      <div class="section-subtitle">Comunicación interna del restaurante</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-content">
+      <h4>Acceder al chat</h4>
+      <p>En el sidebar, busca <strong>Comunicación → Chat del equipo</strong>. Verás un badge rojo con los mensajes no leídos.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <h4>Canales disponibles</h4>
+      <p><strong>🏠 General</strong> — Todo el equipo · <strong>👨‍🍳 Cocina</strong> — Solo cocina · <strong>📋 Operativa</strong> — Coordinación del día · <strong>📢 Avisos</strong> — Solo admin escribe</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-content">
+      <h4>Enviar mensajes</h4>
+      <p>Escribe en el campo inferior y pulsa <kbd class="kbd">Enter</kbd> para enviar. <kbd class="kbd">Shift+Enter</kbd> para nueva línea.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-content">
+      <h4>Funciones especiales</h4>
+      <p>📎 Adjunta una ficha técnica o receta · 😊 Emojis · @nombre para mencionar a alguien (recibirá notificación)</p>
+    </div>
+  </div>
+
+  <div class="tip"><strong>💡 En móvil:</strong> Mantén pulsado un mensaje para eliminarlo (solo tus mensajes, o cualquiera si eres admin).</div>
+</div>
+
+<!-- 5. APPCC -->
+<div class="section" id="appcc">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0fff4;">✅</div>
+    <div>
+      <div class="section-title">5. Registros APPCC</div>
+      <div class="section-subtitle">Control sanitario diario conforme a normativa</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-content">
+      <h4>Acceder a los registros</h4>
+      <p>Ve a <strong>Operaciones → Registros APPCC → Registros de control</strong>.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <h4>Seleccionar el equipo a controlar</h4>
+      <p>Elige el equipo del desplegable (cámara, freidora, lavavajillas, etc.) y pulsa <strong>"Nuevo registro"</strong>.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-content">
+      <h4>Rellenar el formulario</h4>
+      <p>Cada equipo tiene su formulario específico. Los campos en verde están dentro del rango legal, en rojo requieren acción correctora.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-content">
+      <h4>Firmar y guardar</h4>
+      <p>Pulsa <strong>"Firmar y guardar"</strong>. El registro queda firmado con tu nombre y hora automáticamente.</p>
+    </div>
+  </div>
+
+  <div class="warning"><strong>⚠️ Incidencias:</strong> Si hay un valor fuera de rango, marca "Incidencia" y describe la acción correctora tomada. Es obligatorio para la auditoría.</div>
+  <div class="tip"><strong>💡 Cierre mensual:</strong> El primer día de cada mes, el admin o chef debe cerrar el mes en la pestaña "Cierres mensuales" para generar el informe PDF.</div>
+
+  <div class="grid2">
+    <div class="card-mini">
+      <h5>📊 Equipos con formulario específico</h5>
+      <p>Cámaras · Freidoras · Abatidor · Lavavajillas · Anisakis · Desinfección verduras · Agua/Cloro · Trazabilidad · Producción · Limpieza · Plagas · Personal</p>
+    </div>
+    <div class="card-mini">
+      <h5>📄 Informes disponibles</h5>
+      <p><strong>Informe parcial:</strong> Cualquier día del mes<br><strong>Cierre mensual:</strong> PDF completo para archivar<br>Ambos incluyen logos del restaurante</p>
+    </div>
+  </div>
+</div>
+
+<!-- 6. ETIQUETAS -->
+<div class="section" id="etiquetas">
+  <div class="section-header">
+    <div class="section-icon" style="background:#fff0f0;">🏷️</div>
+    <div>
+      <div class="section-title">6. Etiquetas de elaboraciones</div>
+      <div class="section-subtitle">Etiquetado de producciones con QR y caducidad</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-content">
+      <h4>Desde la operativa</h4>
+      <p>Al completar una tarea de producción, SYMBIO pregunta automáticamente si quieres imprimir la etiqueta.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <h4>Fecha de caducidad</h4>
+      <p>SYMBIO sugiere automáticamente la fecha según el tipo de elaboración (caldos, salsas, carnes, etc.) basándose en el RD 1021/2022. Pulsa <strong>"Usar esta fecha"</strong> o introduce una manualmente.</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-content">
+      <h4>Elegir formato</h4>
+      <p><strong>🏷️ Impresora de etiquetas:</strong> 10×5 cm, 1 por página · <strong>📄 Hoja A4:</strong> 10 etiquetas por hoja</p>
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-content">
+      <h4>Imprimir</h4>
+      <p>Pulsa <strong>"Imprimir"</strong>. Se abre una ventana de impresión. La etiqueta incluye nombre, lote, fecha, responsable, alérgenos y QR con toda la información.</p>
+    </div>
+  </div>
+
+  <div class="tip"><strong>💡 Sin impresora de etiquetas:</strong> Usa el formato A4 y recorta. O deja la fecha en blanco y escríbela a mano.</div>
+</div>
+
+<!-- 7. AYUDA -->
+<div class="section" id="ayuda">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f5f0eb;">🆘</div>
+    <div>
+      <div class="section-title">7. Ayuda y soporte</div>
+      <div class="section-subtitle">¿Tienes algún problema? Estamos aquí para ayudarte</div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card-mini">
+      <h5>📧 Soporte técnico</h5>
+      <p>soporte@cookinup.es<br>Respuesta en menos de 24h laborables</p>
+    </div>
+    <div class="card-mini">
+      <h5>💼 Contratar o cambiar plan</h5>
+      <p>admin@cookinup.es<br>Te asesoramos sin compromiso</p>
+    </div>
+    <div class="card-mini">
+      <h5>🔄 Actualizar la app</h5>
+      <p>SYMBIO se actualiza automáticamente. Si algo no funciona, recarga la página con F5 o Ctrl+Shift+R.</p>
+    </div>
+    <div class="card-mini">
+      <h5>📱 Reinstalar en móvil</h5>
+      <p>Si la app no carga, desinstálala y vuelve a añadirla desde el navegador en symbio.cookinup.es</p>
+    </div>
+  </div>
+
+  <div class="success"><strong>✅ Recuerda:</strong> SYMBIO funciona en cualquier dispositivo con navegador. No necesitas instalar nada para usarlo.</div>
+</div>
+
+</div>
+
+
+<div class="section" id="onboarding">
+  <h3>🚀 Primera configuración (Onboarding)</h3>
+  <p>El asistente aparece automáticamente en el primer acceso del <strong>Admin</strong>:</p>
+  <ol>
+    <li><strong>Datos de empresa</strong> — Razón social, CIF, logo. Aparecen en todos los PDFs.</li>
+    <li><strong>Crear restaurante</strong> — Nombre, dirección y capacidad. Límite según plan (Demo=1, Enterprise=3).</li>
+    <li><strong>Invitar usuarios</strong> — Admin, Chef o Staff. Reciben email con credenciales.</li>
+    <li><strong>¡Listo!</strong> — Importa productos, crea recetas o configura APPCC.</li>
+  </ol>
+</div>
+
+<div class="section" id="novedades">
+  <h3>🆕 Novedades recientes</h3>
+  <ul>
+    <li>📄 <strong>PDF fichas:</strong> 5 modos (con/sin costes, con/sin subrecetas, foto+alérgenos)</li>
+    <li>📅 <strong>Fecha de creación</strong> en fichas técnicas y recetas base</li>
+    <li>🔗 <strong>Navegación directa:</strong> carta→ficha, subreceta→receta base</li>
+    <li>🔍 <strong>Prompt crear producto</strong> cuando no existe en el catálogo</li>
+    <li>🏨 <strong>Filtro de restaurante</strong> en Cartas, Menús y APPCC</li>
+    <li>👥 <strong>Tab Actividad</strong> en clientes de asesoría</li>
+    <li>💰 <strong>SuperAdmin:</strong> Módulo de Gastos y Balance económico</li>
+    <li>📊 <strong>Dashboard:</strong> Métricas por carta, cumplimiento APPCC, badges</li>
+    <li>🧾 <strong>APPCC Formación:</strong> Sin límite de participantes, acta independiente</li>
+  </ul>
+</div>
+
+<div class="footer">
+  <img src="https://symbio.cookinup.es/logo-cookinup.png" alt="CookinUp" onerror="this.style.display='none'"><br>
+  <strong>SYMBIO by CookinUp</strong> · Guía Rápida de Inicio · Septiembre 2026<br>
+  symbio.cookinup.es · soporte@cookinup.es · admin@cookinup.es
+</div>
+
+</body>
+</html>

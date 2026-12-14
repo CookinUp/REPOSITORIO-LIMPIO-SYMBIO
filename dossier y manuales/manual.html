@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual Completo — SYMBIO by CookinUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{--red:#c0392b;--red-dark:#a93226;--black:#1a1a1a;--beige:#f5f0eb;--beige-dark:#e8ddd4;--tan:#c8a882;--white:#fff;}
+body{font-family:'Josefin Sans',Arial,sans-serif;background:var(--beige);color:var(--black);line-height:1.6;}
+
+/* COVER */
+.cover{background:#f5f0eb;color:#1a1a1a;padding:80px 40px;text-align:center;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;}
+.cover::after{content:'';position:absolute;bottom:0;left:0;right:0;height:6px;background:var(--red);}
+.cover-logo{height:70px;margin-bottom:32px;}
+.cover h1{font-size:42px;font-weight:700;margin-bottom:8px;letter-spacing:1px;}
+.cover h2{font-size:22px;color:var(--red);font-weight:600;margin-bottom:20px;}
+.cover-desc{color:#888;font-size:15px;max-width:500px;line-height:1.7;}
+.cover-meta{margin-top:40px;display:flex;gap:24px;justify-content:center;flex-wrap:wrap;}
+.cover-meta-item{background:rgba(0,0,0,0.06);border-radius:10px;padding:12px 20px;font-size:13px;color:#555;}
+.cover-meta-item strong{color:#1a1a1a;display:block;font-size:16px;font-weight:700;}
+
+/* LAYOUT */
+.container{max-width:900px;margin:0 auto;padding:40px 24px;}
+
+/* TOC */
+.toc{background:var(--white);border-radius:16px;padding:32px;margin-bottom:32px;box-shadow:0 2px 16px rgba(0,0,0,0.06);}
+.toc-title{font-size:20px;font-weight:700;margin-bottom:20px;color:var(--red);display:flex;align-items:center;gap:8px;}
+.toc-group{margin-bottom:16px;}
+.toc-group-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#999;margin-bottom:8px;}
+.toc-item{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--beige);font-size:14px;text-decoration:none;color:var(--black);transition:color 0.2s;}
+.toc-item:hover{color:var(--red);}
+.toc-item:last-child{border-bottom:none;}
+.toc-item .icon{font-size:18px;width:28px;text-align:center;}
+.toc-item .num{margin-left:auto;color:var(--red);font-weight:700;font-size:12px;}
+
+/* SECTIONS */
+.section{background:var(--white);border-radius:16px;padding:36px;margin-bottom:28px;box-shadow:0 2px 16px rgba(0,0,0,0.06);}
+.section-header{display:flex;align-items:flex-start;gap:16px;margin-bottom:24px;padding-bottom:20px;border-bottom:2px solid var(--beige);}
+.section-icon{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;}
+.section-meta{flex:1;}
+.section-num{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--red);margin-bottom:4px;}
+.section-title{font-size:22px;font-weight:700;}
+.section-subtitle{font-size:13px;color:#888;margin-top:4px;}
+
+/* STEPS */
+.steps{margin:20px 0;}
+.step{display:flex;gap:16px;margin-bottom:20px;align-items:flex-start;}
+.step-num{width:32px;height:32px;background:var(--red);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;margin-top:2px;}
+.step-content h4{font-weight:600;font-size:15px;margin-bottom:5px;}
+.step-content p{font-size:13px;color:#555;line-height:1.6;}
+.step-content ul{font-size:13px;color:#555;padding-left:16px;margin-top:4px;}
+.step-content ul li{margin-bottom:3px;}
+
+/* CALLOUTS */
+.tip{background:#fff8e1;border-left:4px solid #f39c12;padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px;line-height:1.6;}
+.tip strong{color:#e67e22;}
+.warning{background:#fff5f5;border-left:4px solid var(--red);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px;line-height:1.6;}
+.warning strong{color:var(--red);}
+.success{background:#f0fff4;border-left:4px solid #27ae60;padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px;line-height:1.6;}
+.success strong{color:#27ae60;}
+.info{background:#f0f4ff;border-left:4px solid #2980b9;padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px;line-height:1.6;}
+.info strong{color:#2980b9;}
+
+/* GRIDS */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin:16px 0;}
+.card{background:var(--beige);border-radius:12px;padding:16px;}
+.card h5{font-weight:700;margin-bottom:8px;font-size:14px;display:flex;align-items:center;gap:6px;}
+.card p{font-size:13px;color:#555;line-height:1.5;}
+.card ul{font-size:13px;color:#555;padding-left:16px;}
+.card ul li{margin-bottom:3px;}
+
+/* TAGS */
+.tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;}
+.tag-red{background:var(--red);color:#fff;}
+.tag-blue{background:#2980b9;color:#fff;}
+.tag-green{background:#27ae60;color:#fff;}
+.tag-orange{background:#e67e22;color:#fff;}
+.tag-gray{background:#888;color:#fff;}
+.tag-purple{background:#8e44ad;color:#fff;}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;margin:16px 0;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{background:var(--black);color:#fff;padding:8px 12px;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;}
+td{padding:8px 12px;border-bottom:1px solid var(--beige);}
+tr:nth-child(even) td{background:#fafafa;}
+
+/* DIVIDER */
+.divider{height:1px;background:var(--beige-dark);margin:24px 0;}
+
+/* SUBSECTION */
+.subsection{margin:24px 0;}
+.subsection-title{font-size:16px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;color:var(--black);}
+.subsection-title::after{content:'';flex:1;height:1px;background:var(--beige-dark);}
+
+/* KBD */
+.kbd{background:var(--black);color:#fff;padding:2px 8px;border-radius:4px;font-size:12px;font-family:monospace;}
+
+/* ROLES TABLE */
+.roles-table{width:100%;border-collapse:collapse;font-size:13px;margin:16px 0;}
+.roles-table th{background:var(--black);color:#fff;padding:10px 14px;text-align:left;}
+.roles-table td{padding:10px 14px;border-bottom:1px solid var(--beige);}
+.roles-table .check{color:#27ae60;font-weight:700;}
+.roles-table .cross{color:#ccc;}
+
+/* TABS VISUAL */
+.tabs-visual{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;}
+.tab-pill{background:var(--beige);border:1px solid var(--beige-dark);border-radius:20px;padding:5px 14px;font-size:12px;font-weight:600;color:var(--black);}
+.tab-pill.active{background:var(--red);color:#fff;border-color:var(--red);}
+
+/* FOOTER */
+.footer{text-align:center;padding:48px 24px;color:#888;font-size:12px;border-top:1px solid var(--beige-dark);margin-top:16px;}
+.footer-logos{display:flex;align-items:center;justify-content:center;gap:20px;margin-bottom:16px;}
+.footer-logos img{height:28px;opacity:0.5;}
+
+/* PRINT */
+@media print{
+  .cover{min-height:auto;padding:40px;page-break-after:always;}
+  .section{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
+  body{background:#fff;}
+  .container{padding:16px;}
+}
+
+/* MOBILE */
+@media(max-width:640px){
+  .grid2,.grid3{grid-template-columns:1fr;}
+  .cover h1{font-size:28px;}
+  .cover h2{font-size:18px;}
+  .container{padding:16px;}
+  .section{padding:20px;}
+  .cover-meta{flex-direction:column;align-items:center;}
+}
+</style>
+</head>
+<body>
+
+<!-- PORTADA -->
+<div class="cover">
+  <img class="cover-logo" src="https://symbio.cookinup.es/logo-symbio.png" style="filter:brightness(0);" alt="SYMBIO" onerror="this.style.display='none'">
+  <h1>Manual de Usuario</h1>
+  <h2>SYMBIO by CookinUp</h2>
+  <p class="cover-desc">Guía completa de todos los módulos de SYMBIO — la plataforma profesional de gestión de cocina diseñada por cocineros para cocineros.</p>
+  <div class="cover-meta">
+    <div class="cover-meta-item"><strong>Versión</strong>Octubre 2026</div>
+    <div class="cover-meta-item"><strong>Plataforma</strong>Web · Móvil · Tablet</div>
+    <div class="cover-meta-item"><strong>Soporte</strong>soporte@cookinup.es</div>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- ÍNDICE -->
+<div class="toc">
+  <div class="toc-title">📋 Índice de contenidos</div>
+  <div class="toc-group">
+    <div class="toc-group-title">Primeros pasos</div>
+    <a class="toc-item" href="#inicio"><span class="icon">🔐</span><span>1. Acceso, login y configuración inicial</span><span class="num">→</span></a>
+    <a class="toc-item" href="#roles"><span class="icon">👥</span><span>2. Roles y permisos</span><span class="num">→</span></a>
+    <a class="toc-item" href="#restaurantes"><span class="icon">🏠</span><span>3. Restaurantes y clientes</span><span class="num">→</span></a>
+  </div>
+  <div class="toc-group">
+    <div class="toc-group-title">Módulos de recetario</div>
+    <a class="toc-item" href="#ingredientes"><span class="icon">🥕</span><span>4. Ingredientes y proveedores</span><span class="num">→</span></a>
+    <a class="toc-item" href="#recetas-base"><span class="icon">📖</span><span>5. Recetas base y calculadora</span><span class="num">→</span></a>
+    <a class="toc-item" href="#fichas"><span class="icon">🍽️</span><span>6. Fichas técnicas</span><span class="num">→</span></a>
+    <a class="toc-item" href="#cartas"><span class="icon">📜</span><span>7. Cartas</span><span class="num">→</span></a>
+    <a class="toc-item" href="#menus"><span class="icon">🎉</span><span>8. Menús de eventos</span><span class="num">→</span></a>
+  </div>
+  <div class="toc-group">
+    <div class="toc-group-title">Operaciones diarias</div>
+    <a class="toc-item" href="#operativas"><span class="icon">📋</span><span>9. Operativas del día</span><span class="num">→</span></a>
+    <a class="toc-item" href="#inventario"><span class="icon">📦</span><span>10. Inventario de semielaborados</span><span class="num">→</span></a>
+    <a class="toc-item" href="#etiquetas"><span class="icon">🏷️</span><span>11. Etiquetas de elaboraciones</span><span class="num">→</span></a>
+    <a class="toc-item" href="#chat"><span class="icon">💬</span><span>12. Chat del equipo</span><span class="num">→</span></a>
+  </div>
+  <div class="toc-group">
+    <div class="toc-group-title">Seguridad alimentaria</div>
+    <a class="toc-item" href="#appcc"><span class="icon">✅</span><span>13. Registros APPCC</span><span class="num">→</span></a>
+  </div>
+  <div class="toc-group">
+    <div class="toc-group-title">Administración</div>
+    <a class="toc-item" href="#onboarding"><span class="icon">🚀</span><span>14. Asistente de primera configuración</span><span class="num">→</span></a>
+    <a class="toc-item" href="#usuarios"><span class="icon">⚙️</span><span>15. Gestión de usuarios y licencias</span><span class="num">→</span></a>
+    <a class="toc-item" href="#consultoria"><span class="icon">💼</span><span>16. Módulo de consultoría (opcional)</span><span class="num">→</span></a>
+    <a class="toc-item" href="#novedades"><span class="icon">🆕</span><span>17. Novedades y mejoras recientes</span><span class="num">→</span></a>
+  </div>
+</div>
+
+<!-- 1. ACCESO -->
+<div class="section" id="inicio">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0f4ff;">🔐</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 1</div>
+      <div class="section-title">Acceso y configuración inicial</div>
+      <div class="section-subtitle">Login, instalación como app y primeros pasos</div>
+    </div>
+  </div>
+  <div class="subsection"><div class="subsection-title">Acceder a SYMBIO</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Abre el navegador</h4><p>Ve a <strong>symbio.cookinup.es</strong> desde cualquier dispositivo. Compatible con Chrome, Edge, Safari y Firefox.</p></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Introduce tus credenciales</h4><p>Email y contraseña proporcionados por tu administrador. Si es tu primera vez, verifica tu email antes de entrar.</p></div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Instala como app (recomendado)</h4><p>En móvil: menú del navegador → "Añadir a pantalla de inicio". En escritorio: icono de instalación en la barra de direcciones.</p></div></div>
+    </div>
+  </div>
+  <div class="warning"><strong>⚠️ Seguridad:</strong> La sesión se cierra automáticamente tras 8 horas de inactividad. Máximo 3 dispositivos por usuario.</div>
+  <div class="tip"><strong>💡 Contraseña olvidada:</strong> Pulsa "¿Olvidaste tu contraseña?" en el login. Recibirás un email con el enlace de recuperación.</div>
+  <div class="subsection"><div class="subsection-title">Registro de nueva cuenta</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Pulsa "Crear cuenta gratuita"</h4><p>En la pantalla de login. Rellena el formulario con tus datos de empresa.</p></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Verifica tu email</h4><p>Recibirás un email de verificación. Pulsa el enlace para activar tu cuenta.</p></div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Demo gratuita de 5 días</h4><p>Tendrás acceso completo durante 5 días. Después, elige el plan que mejor se adapte a tus necesidades.</p></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. ROLES -->
+<div class="section" id="roles">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0fff4;">👥</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 2</div>
+      <div class="section-title">Roles y permisos</div>
+      <div class="section-subtitle">Qué puede hacer cada tipo de usuario</div>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h5><span class="tag tag-red">Admin</span></h5><ul><li>Acceso completo a todos los módulos</li><li>Crear y gestionar usuarios</li><li>Configurar restaurantes</li><li>Ver todos los restaurantes</li><li>Validar registros APPCC</li><li>Cerrar meses APPCC</li></ul></div>
+    <div class="card"><h5><span class="tag tag-purple">Chef Ejecutivo</span></h5><ul><li>Mismos permisos que Admin</li><li>Asignado a restaurantes específicos</li><li>Gestión completa de recetario</li><li>Validar y cerrar APPCC</li><li>Ver módulo consultoría</li></ul></div>
+    <div class="card"><h5><span class="tag tag-orange">Management</span></h5><ul><li>Mismos permisos que Admin</li><li>Acceso a todos los módulos</li><li>Gestión de usuarios</li><li>Ver módulo consultoría</li></ul></div>
+  </div>
+  <div class="grid2" style="margin-top:12px;">
+    <div class="card"><h5><span class="tag tag-blue">Chef / Jefe de Cocina</span></h5><ul><li>Gestionar fichas técnicas de su restaurante</li><li>Crear y gestionar recetas base</li><li>Crear y gestionar operativas</li><li>Validar registros APPCC</li><li>Ver cartas y menús de eventos</li><li>Chat del equipo</li></ul></div>
+    <div class="card"><h5><span class="tag tag-green">Staff</span></h5><ul><li>Ver fichas y recetas (solo lectura)</li><li>Completar tareas de operativas</li><li>Rellenar registros APPCC</li><li>Imprimir etiquetas</li><li>Usar la calculadora</li><li>Chat del equipo</li></ul></div>
+  </div>
+  <div class="table-wrap">
+    <table class="roles-table">
+      <tr><th>Función</th><th>Admin/Chef Ejec./Mgmt</th><th>Chef</th><th>Staff</th></tr>
+      <tr><td>Crear fichas técnicas</td><td class="check">✓</td><td class="check">✓ (su restaurante)</td><td class="cross">—</td></tr>
+      <tr><td>Crear recetas base</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td></tr>
+      <tr><td>Ver fichas técnicas</td><td class="check">✓</td><td class="check">✓ (su restaurante)</td><td class="check">✓ (solo lectura)</td></tr>
+      <tr><td>Crear operativas</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td></tr>
+      <tr><td>Completar tareas</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td></tr>
+      <tr><td>Registros APPCC</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓ (pendiente validación)</td></tr>
+      <tr><td>Validar APPCC</td><td class="check">✓</td><td class="check">✓ (su restaurante)</td><td class="cross">—</td></tr>
+      <tr><td>Gestionar usuarios</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td></tr>
+      <tr><td>Módulo consultoría</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td></tr>
+      <tr><td>Chat</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- 3. RESTAURANTES -->
+<div class="section" id="restaurantes">
+  <div class="section-header">
+    <div class="section-icon" style="background:#fff8e1;">🏠</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 3</div>
+      <div class="section-title">Restaurantes y clientes</div>
+      <div class="section-subtitle">Configuración de establecimientos y clientes de asesoría</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Crear un restaurante</h4><p>Ve a <strong>Administración → Restaurantes</strong> → pulsa <strong>"Nuevo restaurante"</strong>. Rellena nombre, dirección, teléfono y sube el logo.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Asignar Chef Ejecutivo y Chef</h4><p>En el modal del restaurante, selecciona el <strong>Chef Ejecutivo</strong> y el <strong>Chef/Jefe de Cocina</strong> asignados. Solo aparecen usuarios con esos roles.</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Configurar espacios y capacidad</h4><p>Añade los espacios del restaurante (sala, terraza, reservados...) con sus metros cuadrados. SYMBIO calculará automáticamente la capacidad de comensales.</p></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><h4>Asignar usuarios al restaurante</h4><p>En <strong>Usuarios</strong>, edita cada usuario y asígnale el restaurante correspondiente. Los roles Chef y Staff solo verán los datos de su restaurante.</p></div></div>
+  </div>
+  <div class="tip"><strong>💡 Restaurante de temporada:</strong> Activa el checkbox "Temporada" e indica las fechas de apertura y cierre. Esto afecta a los cálculos de staff y APPCC.</div>
+</div>
+
+<!-- 4. INGREDIENTES -->
+<div class="section" id="ingredientes">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0fff4;">🥕</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 4</div>
+      <div class="section-title">Ingredientes y proveedores</div>
+      <div class="section-subtitle">Gestión del catálogo de productos y proveedores</div>
+    </div>
+  </div>
+  <div class="subsection"><div class="subsection-title">Proveedores</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Catálogo global vs. mis proveedores</h4><p><strong>Catálogo global:</strong> Proveedores compartidos por todos los clientes de SYMBIO.<br><strong>Mis proveedores:</strong> Proveedores propios con tus precios y condiciones.</p></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Crear un proveedor</h4><p>Pulsa <strong>"+ Nuevo proveedor"</strong> → rellena los datos → sube el logo si lo tienes → Guardar.</p></div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Importar desde Excel</h4><p>Descarga la plantilla con el botón <strong>"Plantilla Excel"</strong>, rellénala y súbela con <strong>"Importar"</strong>.</p></div></div>
+    </div>
+  </div>
+  <div class="subsection"><div class="subsection-title">Productos</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Crear un producto</h4><p>Ve a <strong>Ingredientes → Productos</strong> → <strong>"+ Nuevo producto"</strong>. Rellena nombre, unidad, formato, precio de compra y merma.</p></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Coste real por unidad (calculado automáticamente)</h4><p>SYMBIO calcula: <strong>Coste real/ud = Precio compra ÷ (Formato × (1 - Merma%))</strong></p></div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Alérgenos</h4><p>En la pestaña <strong>"Alérgenos"</strong> del producto, marca los que contiene, los que puede contener y las trazas. Se propagarán automáticamente a todas las recetas que usen este producto.</p></div></div>
+    </div>
+  </div>
+  <div class="tip"><strong>💡 Producto no encontrado:</strong> Al buscar un producto en el escandallo que no existe en tu catálogo, SYMBIO te preguntará si deseas crearlo y te llevará directamente al formulario.</div>
+</div>
+
+<!-- 5. RECETAS BASE -->
+<div class="section" id="recetas-base">
+  <div class="section-header">
+    <div class="section-icon" style="background:#fff0f0;">📖</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 5</div>
+      <div class="section-title">Recetas base y calculadora</div>
+      <div class="section-subtitle">Elaboraciones base con escandallo y cálculo de costes</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Crear una receta base</h4><p>Ve a <strong>Recetario → Recetas base</strong> → <strong>"+ Nueva receta"</strong>. Rellena nombre, familia, partida, cantidad neta obtenida y merma ponderada.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Añadir ingredientes al escandallo</h4><p>En la pestaña <strong>"Escandallo"</strong>, pulsa <strong>"+ Producto"</strong>, <strong>"+ Subreceta"</strong> o <strong>"+ NF"</strong> (non-food). El buscador es autocomplete.</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Cálculo automático de costes</h4><p>SYMBIO calcula en tiempo real: <strong>Coste total = Σ(cantidad bruta × coste/ud)</strong>. El <strong>Coste/ud</strong> se obtiene dividiendo el coste total entre la cantidad neta obtenida.</p></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><h4>Fichas técnicas que usan esta receta</h4><p>En la pestaña <strong>"Fichas técnicas"</strong> del modal, verás todas las fichas que incluyen esta receta como subreceta, con enlace directo para editarlas.</p></div></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h5>📄 Modos de PDF disponibles</h5><ul><li>Receta con costes</li><li>Receta sin costes (para staff)</li><li>Receta con costes + subrecetas</li><li>Receta sin costes + subrecetas</li><li>Foto + Alérgenos (para sala)</li></ul></div>
+    <div class="card"><h5>📅 Fecha de creación</h5><p>Cada receta registra su fecha de creación. Si no se especifica, se asigna la fecha actual. Aparece en todos los modos de PDF.</p></div>
+  </div>
+  <div class="tip"><strong>💡 APPCC automático:</strong> Pulsa <strong>"Generar APPCC"</strong> para que SYMBIO analice la receta y genere automáticamente las fases de control según la normativa CE 852/2004.</div>
+</div>
+
+<!-- 6. FICHAS TÉCNICAS -->
+<div class="section" id="fichas">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0f4ff;">🍽️</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 6</div>
+      <div class="section-title">Fichas técnicas</div>
+      <div class="section-subtitle">Fichas completas de platos con escandallo, alérgenos, APPCC y foto</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Crear una ficha técnica</h4><p>Ve a <strong>Recetario → Fichas técnicas</strong> → <strong>"+ Nueva ficha"</strong>. Rellena nombre, restaurante, partida, temporada, composición y elaboración.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Escandallo (pestaña "Escandallo")</h4><p>Añade ingredientes directos (<strong>Producto</strong>), subrecetas (<strong>Subreceta</strong>) y materiales no alimentarios (<strong>NF</strong>). El coste/persona y PVP se calculan automáticamente.</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Alérgenos (pestaña "Alérgenos")</h4><p>Se cargan automáticamente desde los ingredientes y subrecetas. Puedes añadir o modificar manualmente.</p></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><h4>Mise en place (pestaña "Mise en place")</h4><p>Añade las preparaciones previas indicando tipo, conservación y zona de almacenamiento. Estas se usarán en las operativas del día y en los menús de eventos.</p></div></div>
+    <div class="step"><div class="step-num">5</div><div class="step-content"><h4>Subrecetas (pestaña "Subrecetas")</h4><p>Lista de recetas base que forman parte de esta ficha. Cada nombre es un enlace directo para editar la receta base correspondiente.</p></div></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h5>📄 Modos de PDF</h5><ul><li>Receta con costes</li><li>Receta sin costes (staff)</li><li>Con costes + subrecetas</li><li>Sin costes + subrecetas</li><li>Foto + Alérgenos (sala)</li></ul><p style="margin-top:8px;font-size:12px;color:#888;">Selector de tamaño de fuente en todos los modos.</p></div>
+    <div class="card"><h5>🔗 Navegación entre módulos</h5><ul><li>Clic en plato de carta → abre ficha técnica</li><li>Botón ✏️ en subreceta → edita receta base</li><li>Fichas técnicas → cards visuales con foto</li></ul></div>
+  </div>
+</div>
+
+<!-- 7. CARTAS -->
+<div class="section" id="cartas">
+  <div class="section-header">
+    <div class="section-icon" style="background:#fff8e1;">📜</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 7</div>
+      <div class="section-title">Cartas</div>
+      <div class="section-subtitle">Gestión de cartas con análisis de ingeniería de menús</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Crear una carta</h4><p>Ve a <strong>Cartas</strong> → <strong>"+ Nueva carta"</strong>. Asigna restaurante, temporada y configura el ratio food cost objetivo y nivel de dificultad.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Añadir platos</h4><p>En la pestaña <strong>"Composición"</strong>, añade las fichas técnicas que forman la carta. Puedes organizarlas por partidas. Cada nombre de plato es un enlace directo a su ficha técnica.</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Análisis de ingeniería de menús</h4><p>En la pestaña <strong>"Revisiones"</strong>, introduce las ventas reales. SYMBIO clasificará cada plato como <strong>⭐ Estrella</strong>, <strong>🐄 Vaca</strong>, <strong>🧩 Puzzle</strong> o <strong>🐕 Perro</strong> según popularidad y margen.</p></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><h4>Estudio de staff</h4><p>En la pestaña <strong>"Staff"</strong>, configura los parámetros laborales (salarios, días libres, vacaciones) y SYMBIO calculará el personal necesario según la dificultad de la carta y los cubiertos previstos.</p></div></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h5>📄 Exportaciones disponibles</h5><ul><li>Recetario completo (con costes)</li><li>Recetario staff (sin costes)</li><li>Listado de platos con food cost</li><li>Listado de alérgenos</li><li>Lista de ingredientes por proveedor</li><li>Checklist de mise en place</li><li>Informe APPCC de la carta</li><li>Informe de staff PDF</li></ul></div>
+    <div class="card"><h5>🔍 Filtro de restaurante</h5><p>Filtra las cartas por restaurante directamente desde el listado. Útil para grupos con múltiples establecimientos.</p></div>
+  </div>
+</div>
+
+<!-- 8. MENÚS DE EVENTOS -->
+<div class="section" id="menus">
+  <div class="section-header">
+    <div class="section-icon" style="background:#fff0f0;">🎉</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 8</div>
+      <div class="section-title">Menús de eventos</div>
+      <div class="section-subtitle">Planificación completa de banquetes, bodas y eventos con escandallo, producción y presupuesto</div>
+    </div>
+  </div>
+
+  <div class="info"><strong>ℹ️ Diferencia con Cartas:</strong> Las cartas son para el día a día del restaurante. Los menús de eventos son para celebraciones puntuales con precio cerrado por persona, con composición por pases y presupuesto para el cliente.</div>
+
+  <div class="subsection"><div class="subsection-title">Tabs disponibles en el modal de menú</div>
+    <div class="tabs-visual">
+      <span class="tab-pill active">Datos</span>
+      <span class="tab-pill">Copa</span>
+      <span class="tab-pill">Composición</span>
+      <span class="tab-pill">Valoración</span>
+      <span class="tab-pill">Presupuesto</span>
+      <span class="tab-pill">Producción</span>
+      <span class="tab-pill">Adicionales</span>
+      <span class="tab-pill">Ingredientes</span>
+    </div>
+  </div>
+
+  <div class="subsection"><div class="subsection-title">Crear un menú de evento</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Tab Datos — Información del evento</h4><p>Rellena nombre del evento, fecha, número de personas, lugar y si es catering. Selecciona el <strong>Business Client</strong> o introduce los datos del cliente manualmente si no está en el sistema.</p><div class="tip" style="margin-top:8px;"><strong>💡 Cliente manual:</strong> Si no seleccionas ningún Business Client, podrás introducir nombre, CIF, teléfono, email y dirección del cliente directamente en el formulario.</div></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Tab Copa — Bebida de bienvenida</h4><p>Configura la bebida de bienvenida con su coste. Este coste se incluye en el cálculo total del menú.</p></div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Tab Composición — Pases del menú</h4><p>Añade las fichas técnicas organizadas por pases: <strong>Aperitivos · Entrantes · Principales · Postres</strong>. Para cada plato indica:</p><ul><li><strong>Nº de platos:</strong> Cuántos platos se sirven de ese plato</li><li><strong>¿Compartir?:</strong> Si el plato es para compartir entre varios comensales</li><li><strong>Nº de pax por plato:</strong> Cuántas personas comparten un plato (si es compartir)</li></ul><p style="margin-top:8px;">La fórmula de coste es: <strong>coste_pax = precio_porción × n_platos ÷ n_pax</strong></p><div class="success" style="margin-top:8px;"><strong>✓ Botón "Actualizar costes y PVP":</strong> Recalcula todos los costes desde las fichas técnicas actuales y actualiza el PVP recomendado.</div></div></div>
+      <div class="step"><div class="step-num">4</div><div class="step-content"><h4>Tab Valoración — Análisis económico</h4><p>Vista de dirección con el desglose completo de costes:</p><ul><li>Coste comida (pases) con ratio food cost y PVP</li><li>Coste bebida (copa + asignación) con ratio y PVP</li><li>PVP total recomendado por persona</li><li>Total del evento (PVP × nº personas)</li></ul></div></div>
+      <div class="step"><div class="step-num">5</div><div class="step-content"><h4>Tab Presupuesto — Vista para el cliente</h4><p>Vista previa elegante del presupuesto a entregar al cliente con:</p><ul><li>Datos del evento y del cliente</li><li>Composición del menú por pases</li><li>Bebida de bienvenida</li><li>Alergias y restricciones</li><li>PVP por persona (IVA incluido) y total del evento</li></ul><p style="margin-top:8px;">Botón <strong>"Imprimir presupuesto"</strong> para generar el PDF profesional.</p></div></div>
+      <div class="step"><div class="step-num">6</div><div class="step-content"><h4>Tab Producción — Lista de mise en place</h4><p>Lista de producción agrupada por plato para entregar a cocina:</p><ul><li>Cabecera por plato con nombre y número de raciones a preparar</li><li>Lista de tareas de mise en place de cada plato</li><li>Tipo de tarea, conservación y observaciones</li><li>Checkbox por tarea con barra de progreso global</li></ul><p style="margin-top:8px;">Botón <strong>"PDF Cocina"</strong> para imprimir la lista agrupada por plato.</p></div></div>
+      <div class="step"><div class="step-num">7</div><div class="step-content"><h4>Tab Adicionales — Notas y alergias</h4><p>Registra alergias y restricciones alimentarias de los comensales, y cualquier nota adicional sobre el evento (logística, instrucciones especiales, etc.).</p></div></div>
+      <div class="step"><div class="step-num">8</div><div class="step-content"><h4>Tab Ingredientes — Lista de compras</h4><p>Lista consolidada de todos los ingredientes necesarios para el evento, con cantidades totales calculadas según el número de personas. Botón <strong>"PDF Compras"</strong> para imprimir.</p></div></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><h5>📄 PDFs disponibles</h5><ul><li><strong>Valoración para dirección</strong> — con costes y food cost</li><li><strong>Orden para cocina</strong> — sin costes, para el equipo</li><li><strong>Presupuesto para cliente</strong> — elegante, con IVA incluido</li><li><strong>Lista de producción</strong> — agrupada por plato con checkboxes</li><li><strong>Lista de ingredientes</strong> — para compras</li></ul></div>
+    <div class="card"><h5>⚙️ Configuración de costes</h5><ul><li>IVA alimentación (10% por defecto)</li><li>IVA bebidas (21% por defecto)</li><li>Ratio food cost objetivo</li><li>Descuento aplicable</li><li>Asignación de bebidas por persona</li></ul></div>
+  </div>
+
+  <div class="warning"><strong>⚠️ Eliminar menú:</strong> Al eliminar un menú se borra permanentemente de la base de datos junto con toda su composición. Esta acción no se puede deshacer.</div>
+</div>
+
+<!-- 9. OPERATIVAS -->
+<div class="section" id="operativas">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0fff4;">📋</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 9</div>
+      <div class="section-title">Operativas del día</div>
+      <div class="section-subtitle">Gestión de tareas diarias de cocina con kanban</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Crear la operativa del día (Admin/Chef)</h4><p>Ve a <strong>Operativas</strong> → <strong>"+ Nueva operativa"</strong> → selecciona restaurante, carta activa, fecha y turno → Guardar.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Cargar tareas desde la carta</h4><p>Pulsa <strong>"Cargar tareas"</strong> → selecciona las mise en place y producciones que toca preparar → Cargar. También puedes añadir controles APPCC y limpiezas.</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Gestionar el kanban</h4><p>Las tareas se organizan en columnas: <strong>Pendiente → En proceso → Completado</strong>. Filtra por partida para ver solo las tareas relevantes.</p></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><h4>Completar una producción</h4><p>Al marcar como completada, SYMBIO suma automáticamente la cantidad al inventario de semielaborados y pregunta si quieres imprimir la etiqueta.</p></div></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h5>📋 Tipos de tarea</h5><ul><li>Mise en place (preparaciones previas)</li><li>Producción (elaboraciones del día)</li><li>Control APPCC (temperaturas, limpiezas)</li><li>Limpieza de equipos</li><li>Tareas personalizadas</li></ul></div>
+    <div class="card"><h5>📦 Información de cada tarea</h5><ul><li>Nombre y tipo de elaboración</li><li>Cantidad a preparar</li><li>Conservación (cámara, congelador, almacén seco)</li><li>Responsable de turno</li></ul></div>
+  </div>
+</div>
+
+<!-- 10. INVENTARIO -->
+<div class="section" id="inventario">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0f4ff;">📦</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 10</div>
+      <div class="section-title">Inventario de semielaborados</div>
+      <div class="section-subtitle">Control de stock de elaboraciones propias</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Acceder al inventario</h4><p>Ve a <strong>Operativas → Inventario</strong> o directamente desde el sidebar en <strong>Inventario semielaborados</strong>.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Configurar stock mínimo</h4><p>Para cada elaboración, establece el stock mínimo. SYMBIO generará alertas automáticas cuando el stock baje de ese nivel.</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Registrar consumos</h4><p>Pulsa <strong>"Registrar consumo"</strong> para descontar del stock cuando se usa una elaboración en el servicio.</p></div></div>
+  </div>
+  <div class="tip"><strong>💡 Colores del stock:</strong> 🟢 Verde = stock óptimo (>2× mínimo) · 🟠 Naranja = cerca del mínimo · 🔴 Rojo = por debajo del mínimo</div>
+</div>
+
+<!-- 11. ETIQUETAS -->
+<div class="section" id="etiquetas">
+  <div class="section-header">
+    <div class="section-icon" style="background:#fff0f0;">🏷️</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 11</div>
+      <div class="section-title">Etiquetas de elaboraciones</div>
+      <div class="section-subtitle">Etiquetado conforme al RD 1021/2022</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Generar etiqueta</h4><p>Al completar una producción en operativas, pulsa el icono 🏷️ o responde "Sí" al prompt de impresión.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Configurar la etiqueta</h4><p>Introduce la cantidad elaborada, selecciona la fecha de caducidad (SYMBIO la sugiere automáticamente) y el responsable de turno.</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Elegir formato e imprimir</h4><p><strong>Impresora de etiquetas:</strong> 10×5 cm · <strong>Hoja A4:</strong> 10 etiquetas por hoja</p></div></div>
+  </div>
+  <div class="card" style="margin-top:16px;">
+    <h5>🏷️ Contenido de la etiqueta</h5>
+    <div class="grid2">
+      <ul><li>Logo del restaurante</li><li>Nombre de la elaboración</li><li>Número de lote (único y automático)</li><li>Fecha de elaboración</li></ul>
+      <ul><li>Fecha de caducidad</li><li>Responsable de turno</li><li>Alérgenos</li><li>QR con toda la información</li></ul>
+    </div>
+  </div>
+</div>
+
+<!-- 12. CHAT -->
+<div class="section" id="chat">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0f4ff;">💬</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 12</div>
+      <div class="section-title">Chat del equipo</div>
+      <div class="section-subtitle">Comunicación interna en tiempo real</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Acceder al chat</h4><p>En el sidebar: <strong>Comunicación → Chat del equipo</strong>. El badge rojo indica mensajes no leídos. También accesible desde el botón del dashboard.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Canales disponibles</h4><p>Cada restaurante tiene 4 canales: <strong>🏠 General</strong> · <strong>👨‍🍳 Cocina</strong> · <strong>📋 Operativa</strong> · <strong>📢 Avisos</strong> (solo admin escribe)</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Enviar mensajes</h4><p><kbd class="kbd">Enter</kbd> para enviar · <kbd class="kbd">Shift+Enter</kbd> para nueva línea · 📎 para adjuntar fichas · @nombre para mencionar</p></div></div>
+  </div>
+</div>
+
+<!-- 13. APPCC -->
+<div class="section" id="appcc">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0fff4;">✅</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 13</div>
+      <div class="section-title">Registros APPCC</div>
+      <div class="section-subtitle">Control sanitario conforme a Reglamento CE 852/2004 y RD 3484/2000</div>
+    </div>
+  </div>
+  <div class="subsection"><div class="subsection-title">Configuración inicial (Admin/Chef)</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Crear los equipos del restaurante</h4><p>Ve a <strong>APPCC → Equipos</strong> → <strong>"+ Nuevo equipo"</strong>. Selecciona el tipo de plantilla (cámara, freidora, abatidor, etc.) y personaliza el nombre.</p></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Configurar parámetros</h4><p>Cada equipo tiene sus límites críticos preconfigurados según normativa. Puedes ajustarlos si es necesario.</p></div></div>
+    </div>
+  </div>
+  <div class="subsection"><div class="subsection-title">Rellenar registros diarios</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Ir a Registros de control</h4><p>Ve a <strong>APPCC → Registros de control</strong>. Filtra por restaurante, equipo y fecha si es necesario.</p></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Nuevo registro</h4><p>Pulsa <strong>"+ Nuevo registro"</strong> → selecciona el equipo → rellena el formulario específico. Los campos en verde están dentro del rango legal.</p></div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Incidencias</h4><p>Si hay un valor fuera de rango, marca "Incidencia" y describe la acción correctora. El admin o chef debe validar y resolver la incidencia.</p></div></div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Tipo de registro</th><th>Parámetros principales</th><th>Normativa</th></tr>
+      <tr><td>Cámara frigorífica</td><td>Temperatura (0-5°C), turno</td><td>CE 852/2004</td></tr>
+      <tr><td>Cámara congelación</td><td>Temperatura (≤-18°C), turno</td><td>CE 852/2004</td></tr>
+      <tr><td>Freidora / Aceite</td><td>Temperatura (160-180°C), compuestos polares (máx 25%), método</td><td>RD 1334/1999</td></tr>
+      <tr><td>Abatidor</td><td>Producto, temp. entrada/salida, horas</td><td>CE 852/2004</td></tr>
+      <tr><td>Lavavajillas</td><td>Temp. lavado y aclarado</td><td>RD 3484/2000</td></tr>
+      <tr><td>Control de Anisakis</td><td>Especie, proveedor, lote, método, temp., tiempo</td><td>RD 1420/2006</td></tr>
+      <tr><td>Desinfección verduras</td><td>Producto, concentración (ppm), tiempo, aclarado</td><td>RD 3484/2000</td></tr>
+      <tr><td>Agua / Cloro</td><td>Cloro residual (0.2-1.0 mg/L), punto de medición</td><td>RD 140/2003</td></tr>
+      <tr><td>Limpieza superficies</td><td>Superficie, producto, método, verificador</td><td>RD 3484/2000</td></tr>
+      <tr><td>Control de plagas</td><td>Revisión trampas, evidencias</td><td>RD 3484/2000</td></tr>
+      <tr><td>Formación personal</td><td>Asistentes, formador, empresa, CIF, contenido, firma</td><td>CE 852/2004 Art.4</td></tr>
+      <tr><td>Trazabilidad</td><td>Producto, proveedor, lote, fecha, destino</td><td>CE 178/2002</td></tr>
+      <tr><td>Control producción</td><td>Elaboración, temperatura, tiempo, responsable</td><td>CE 852/2004</td></tr>
+    </table>
+  </div>
+  <div class="subsection"><div class="subsection-title">Cierre mensual</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Ir a Cierres mensuales</h4><p>El primer día de cada mes, ve a <strong>APPCC → Cierres mensuales</strong>.</p></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Cerrar el mes</h4><p>Selecciona el restaurante y el mes → pulsa <strong>"Cerrar mes"</strong>. Se genera el informe PDF con todos los registros, incidencias y porcentaje de cumplimiento.</p></div></div>
+    </div>
+  </div>
+  <div class="warning"><strong>⚠️ Importante:</strong> Una vez cerrado el mes, no se pueden añadir más registros para ese período. Guarda el PDF en el archivo del plan APPCC del restaurante.</div>
+  <div class="tip"><strong>💡 Informe parcial:</strong> Puedes generar un informe parcial en cualquier momento del mes para revisiones internas o inspecciones sorpresa.</div>
+</div>
+
+<!-- 14. ONBOARDING -->
+<div class="section" id="onboarding">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0fff4;">🚀</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 14</div>
+      <div class="section-title">Asistente de primera configuración</div>
+      <div class="section-subtitle">Guía paso a paso para configurar SYMBIO por primera vez</div>
+    </div>
+  </div>
+  <div class="tip"><strong>💡 ¿Cuándo aparece?</strong> Automáticamente la primera vez que un Admin accede a SYMBIO. Si no lo completaste, puedes retomarlo desde tu perfil.</div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Datos de tu empresa</h4><ul><li>Razón social y nombre comercial</li><li>CIF/NIF, dirección, teléfono y email</li><li>Logo de la empresa (opcional)</li></ul><p>Estos datos aparecerán en todos los PDFs generados por SYMBIO.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>Crear tu primer restaurante</h4><ul><li>Nombre, dirección y datos de contacto</li><li>Capacidad y superficie</li></ul><div class="warning" style="margin-top:8px;"><strong>⚠️ Límite según plan:</strong> Demo = 1 restaurante · Enterprise = 3 por defecto (ampliable contactando con soporte).</div></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Invitar usuarios</h4><ul><li><strong>Admin:</strong> Acceso completo</li><li><strong>Chef Ejecutivo / Management:</strong> Mismos permisos que Admin</li><li><strong>Chef:</strong> Recetas, fichas, operativas y APPCC de su restaurante</li><li><strong>Staff:</strong> Solo operativas y APPCC de su restaurante</li></ul></div></div>
+    <div class="step"><div class="step-num">4</div><div class="step-content"><h4>¡Listo para empezar!</h4><ul><li>📦 Importar catálogo de productos (CSV)</li><li>📋 Crear primeras recetas base</li><li>✅ Configurar equipos APPCC</li><li>🍽️ Crear primera carta</li></ul></div></div>
+  </div>
+</div>
+
+<!-- 15. USUARIOS -->
+<div class="section" id="usuarios">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f5f0eb;">⚙️</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 15</div>
+      <div class="section-title">Gestión de usuarios y licencias</div>
+      <div class="section-subtitle">Administración de cuentas y planes</div>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><div class="step-content"><h4>Crear un usuario</h4><p>Ve a <strong>Configuración → Usuarios</strong> → <strong>"+ Nuevo usuario"</strong>. Asigna nombre, email, rol y restaurante.</p></div></div>
+    <div class="step"><div class="step-num">2</div><div class="step-content"><h4>El usuario recibirá un email</h4><p>Con sus credenciales y el enlace de verificación. Si no llega, revisa la carpeta de spam o usa el botón "Reenviar verificación".</p></div></div>
+    <div class="step"><div class="step-num">3</div><div class="step-content"><h4>Desactivar o eliminar usuario</h4><p>En el listado de usuarios, usa el botón <strong>"Desactivar"</strong> para bloquear temporalmente el acceso, o <strong>"Eliminar"</strong> para borrar definitivamente el usuario y sus datos.</p></div></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h5>📋 Planes disponibles</h5><ul><li><strong>Demo:</strong> 5 días gratis, acceso completo</li><li><strong>Symbio Cocineros:</strong> 1 usuario, recetario completo — 15€/mes IVA incl.</li><li><strong>Symbio One:</strong> 1 restaurante, hasta 6 usuarios — 50€/mes + IVA</li><li><strong>Symbio Enterprise:</strong> Restaurantes ilimitados — 45€/restaurante + IVA</li></ul></div>
+    <div class="card"><h5>➕ Módulos adicionales</h5><ul><li><strong>APPCC Registros:</strong> 25€+IVA/restaurante/mes</li><li><strong>Consultoría:</strong> 18€+IVA/mes (solo Enterprise)</li></ul><p style="margin-top:8px;font-size:12px;color:#888;">Para contratar: admin@cookinup.es</p></div>
+  </div>
+</div>
+
+<!-- 16. CONSULTORÍA -->
+<div class="section" id="consultoria">
+  <div class="section-header">
+    <div class="section-icon" style="background:#f0f4ff;">💼</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 16</div>
+      <div class="section-title">Módulo de consultoría</div>
+      <div class="section-subtitle">Gestión de clientes de asesoría gastronómica (opcional)</div>
+    </div>
+  </div>
+  <div class="info"><strong>ℹ️ Módulo opcional:</strong> Disponible para planes Symbio Enterprise. Solo visible para roles Admin, Chef Ejecutivo y Management. Incluye gestión completa de clientes de asesoría con facturación legal.</div>
+  <div class="grid2">
+    <div class="card"><h5>📋 Funciones incluidas</h5><ul><li>Gestión de clientes de asesoría</li><li>Presupuestos con servicios</li><li>Visitas de seguimiento con informe PDF</li><li>Registro de gastos</li><li>Albaranes de trabajos realizados</li><li>Facturación a clientes (con anulación legal y factura rectificativa)</li><li>Cierre periódico de clientes</li></ul></div>
+    <div class="card"><h5>📄 Documentos generables</h5><ul><li>Presupuesto PDF</li><li>Informe de visita PDF</li><li>Informe interno del cliente</li><li>Albarán PDF</li><li>Factura PDF (con sello PAGADA)</li><li>Factura rectificativa PDF</li><li>Cierre de cliente PDF</li></ul></div>
+  </div>
+  <div class="tip"><strong>💡 Estados de factura:</strong> Borrador → Pendiente → Pagada → Anulada. Las facturas anuladas generan automáticamente una factura rectificativa conforme a la normativa fiscal española.</div>
+</div>
+
+<!-- 17. NOVEDADES -->
+<div class="section" id="novedades">
+  <div class="section-header">
+    <div class="section-icon" style="background:#fff8e1;">🆕</div>
+    <div class="section-meta">
+      <div class="section-num">Módulo 17</div>
+      <div class="section-title">Novedades y mejoras recientes</div>
+      <div class="section-subtitle">Funciones añadidas en las últimas actualizaciones — Octubre 2026</div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h5>🎉 Menús de eventos — Rediseño completo</h5><ul><li>Composición por pases (aperitivos, entrantes, principales, postres)</li><li>Fórmula compartir corregida: coste_pax = precio × n_platos ÷ n_pax</li><li>Tab Presupuesto con vista previa para el cliente</li><li>Tab Producción agrupado por plato con checkboxes</li><li>PDF de producción agrupado por plato</li><li>Cliente manual cuando no hay Business Client</li><li>Eliminar menú borra físicamente de la BD</li></ul></div>
+    <div class="card"><h5>👥 Nuevos roles de usuario</h5><ul><li>Chef Ejecutivo — mismos permisos que Admin</li><li>Management — mismos permisos que Admin</li><li>Asignación de Chef Ejecutivo y Chef en restaurantes y cartas</li><li>Aparecen en PDFs de carta y menús</li></ul></div>
+    <div class="card"><h5>📄 Fichas técnicas — Mejoras</h5><ul><li>5 modos de PDF con selector de tamaño de fuente</li><li>Fecha de creación en fichas y recetas base</li><li>Tab "Fichas técnicas" en recetas base con enlace directo</li><li>Botón ✏️ en subrecetas → edita receta base</li><li>Prompt "¿Deseas crear este producto?" al buscar inexistente</li></ul></div>
+    <div class="card"><h5>📊 Dashboard y Analytics</h5><ul><li>Métricas por carta activa</li><li>Badge APPCC con días sin registros</li><li>Botones acceso rápido a APPCC y Chat</li><li>Top 5 fichas por coste/pax filtrado por carta</li><li>Selector de carta responsive en móvil</li></ul></div>
+    <div class="card"><h5>🏠 Restaurantes y administración</h5><ul><li>Campos Chef Ejecutivo y Chef en modal de restaurante</li><li>Filtro de restaurante en Cartas, Menús y APPCC</li><li>Tab "Actividad" en clientes con KPIs y enlaces directos</li><li>Límite de restaurantes según plan en onboarding</li><li>Mi Licencia muestra "Ilimitados" cuando aplica</li></ul></div>
+    <div class="card"><h5>💼 Consultoría y SuperAdmin</h5><ul><li>Módulo consultoría solo visible para Admin/Chef Ejec./Mgmt</li><li>SuperAdmin: Módulo de Gastos y Balance económico con PDF</li><li>Informe de clientes mejorado</li><li>Notificaciones de nuevas licencias en SuperAdmin</li></ul></div>
+  </div>
+</div>
+
+</div>
+
+<div class="footer">
+  <div class="footer-logos">
+    <img src="https://symbio.cookinup.es/logo-symbio.png" alt="SYMBIO" onerror="this.style.display='none'">
+    <img src="https://symbio.cookinup.es/logo-cookinup.png" alt="CookinUp" onerror="this.style.display='none'">
+  </div>
+  <strong>SYMBIO by CookinUp</strong> — Manual Completo de Usuario — Octubre 2026<br>
+  symbio.cookinup.es · soporte@cookinup.es · admin@cookinup.es<br><br>
+  <em>"35 años de cocina convertidos en tecnología. SYMBIO es más que tecnología: es experiencia, criterio y oficio transformados en un sistema que mejora el futuro de la hostelería."</em>
+</div>
+
+</body>
+</html>

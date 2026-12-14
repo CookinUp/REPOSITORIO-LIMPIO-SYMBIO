@@ -108,6 +108,7 @@ match(true){
     $resource==='menus'&&$action==='produccion'     =>(function()use($segments){$_GET['menu_id']=$segments[2]??0;require __DIR__.'/menus/produccion.php';})(),
     $resource==='menus'&&$action==='presupuesto-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/menus/presupuesto-pdf.php';})(),
     $resource==='menus'&&$action==='produccion-pdf' =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/menus/produccion-pdf.php';})(),
+    $resource==='menus'&&$action==='recetario-pdf'   =>(function()use($segments){$_GET['menu_id']=$segments[2]??0;require __DIR__.'/menus/recetario-pdf.php';})(),
     $resource==='menus'&&is_numeric($action)        =>(function()use($action){$_GET['id']=$action;require __DIR__.'/menus/manage.php';})(),
     $resource==='menus'                             =>require __DIR__.'/menus/index.php',
     $resource==='operativas'&&$action==='meta'              =>require __DIR__.'/operativas/meta.php',

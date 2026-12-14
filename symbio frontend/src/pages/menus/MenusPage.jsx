@@ -332,6 +332,11 @@ export default function MenusPage() {
     window.open(`/api/menus/ingredientes-pdf/${modal.id}?token=${token}&_=${Date.now()}`, '_blank')
   }
 
+  const openRecetarioPdf = () => {
+    const token = localStorage.getItem('accessToken')
+    window.open(`/api/menus/recetario-pdf/${modal.id}?token=${encodeURIComponent(token || '')}&_=${Date.now()}`, '_blank', 'noopener,noreferrer')
+  }
+
   // Cálculos valoración
   const calcs = (() => {
     if (!menuDetail) return {}
@@ -499,23 +504,24 @@ export default function MenusPage() {
       {modal !== null && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-7xl my-4 overflow-x-hidden">
-            <div className="flex items-center justify-between p-5 border-b">
-              <div>
-                <h2 className="font-bold text-lg">{modal === 'create' ? 'Nuevo Menú de Evento' : menuDetail?.nombre_evento || 'Menú'}</h2>
-                {modal !== 'create' && menuDetail && (
-                  <p className="text-xs text-gray-500 mt-0.5">Ref: {modal.id} · {menuDetail.fecha_evento ? new Date(menuDetail.fecha_evento).toLocaleDateString('es-ES') : '—'} · {menuDetail.n_personas || 0} personas</p>
-                )}
+            <div className="p-4 sm:p-5 border-b">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-bold text-lg break-words">{modal === 'create' ? 'Nuevo Menú de Evento' : menuDetail?.nombre_evento || 'Menú'}</h2>
+                  {modal !== 'create' && menuDetail && (
+                    <p className="text-xs text-gray-500 mt-0.5">Ref: {modal.id} · {menuDetail.fecha_evento ? new Date(menuDetail.fecha_evento).toLocaleDateString('es-ES') : '—'} · {menuDetail.n_personas || 0} personas</p>
+                  )}
+                </div>
+                <button onClick={() => setModal(null)} className="p-2 text-gray-400 hover:text-gray-600 rounded-lg flex-shrink-0"><X size={18} /></button>
               </div>
-              <div className="flex items-center gap-2">
-                {modal !== 'create' && (
-                  <>
-                    <button onClick={() => openPdf('full')} className="btn-outline btn-sm text-xs flex items-center gap-1"><Printer size={12}/>Valoración Dirección</button>
-                    <button onClick={() => openPdf('simple')} className="btn-secondary btn-sm text-xs flex items-center gap-1"><Printer size={12}/>Orden Cocina</button>
-                    <button onClick={openIngPdf} className="btn-secondary btn-sm text-xs flex items-center gap-1"><ShoppingBag size={12}/>Lista compras PDF</button>
-                  </>
-                )}
-                <button onClick={() => setModal(null)} className="p-2 text-gray-400 hover:text-gray-600 rounded-lg"><X size={18} /></button>
-              </div>
+              {modal !== 'create' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:flex xl:flex-wrap gap-2 mt-4">
+                  <button onClick={openRecetarioPdf} className="btn-primary btn-sm text-xs flex items-center justify-center gap-1 w-full xl:w-auto"><BookOpen size={12}/>Recetario</button>
+                  <button onClick={() => openPdf('full')} className="btn-outline btn-sm text-xs flex items-center justify-center gap-1 w-full xl:w-auto"><Printer size={12}/>Valoración Dirección</button>
+                  <button onClick={() => openPdf('simple')} className="btn-secondary btn-sm text-xs flex items-center justify-center gap-1 w-full xl:w-auto"><Printer size={12}/>Orden Cocina</button>
+                  <button onClick={openIngPdf} className="btn-secondary btn-sm text-xs flex items-center justify-center gap-1 w-full xl:w-auto"><ShoppingBag size={12}/>Lista compras PDF</button>
+                </div>
+              )}
             </div>
 
             {loadingDetail ? (
