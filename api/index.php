@@ -113,6 +113,7 @@ match(true){
     $resource==='operativas'&&$action==='meta'              =>require __DIR__.'/operativas/meta.php',
     $resource==='operativas'&&$action==='limpiezas'          =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/operativas/limpiezas.php';})(),
     $resource==='operativas'&&$action==='cargar-desde-carta' =>(function()use($segments){$_GET['operativa_id']=$segments[2]??($_GET['operativa_id']??0);require __DIR__.'/operativas/cargar-desde-carta.php';})(),
+    $resource==='operativas'&&$action==='cargar-desde-menu'  =>(function()use($segments){$_GET['operativa_id']=$segments[2]??($_GET['operativa_id']??0);require __DIR__.'/operativas/cargar-desde-menu.php';})(),
     $resource==='operativas'&&$action==='tareas'             =>(function()use($segments){$_GET['operativa_id']=$segments[2]??0;if(isset($segments[3]))$_GET['tarea_id']=$segments[3];require __DIR__.'/operativas/tareas.php';})(),
     $resource==='operativas'&&$action==='pdf'                =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/operativas/pdf.php';})(),
     $resource==='operativas'&&$action==='etiqueta'    =>(function()use($segments){$_GET['tarea_id']=$segments[2]??0;require __DIR__.'/operativas/etiqueta.php';})(),

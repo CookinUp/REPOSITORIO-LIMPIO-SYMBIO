@@ -37,13 +37,29 @@ if($method==='POST'){
         $lote=$prefix.'-'.$fecha.'-'.str_pad($tareaId,4,'0',STR_PAD_LEFT);
     }
     
-    if($caducidadManual){
-        Database::run('UPDATE operativa_tareas SET lote=?,caducidad_manual=?,etiqueta_impresa=1,etiqueta_cantidad=?,etiqueta_fecha_impresion=NOW() WHERE id=?',[$lote,$caducidadManual,$cantidad,$tareaId]);
-    } else {
-        Database::run('UPDATE operativa_tareas SET lote=?,etiqueta_impresa=1,etiqueta_cantidad=?,etiqueta_fecha_impresion=NOW() WHERE id=?',[$lote,$cantidad,$tareaId]);
+    Database::beginTransaction();
+    try{
+        if($caducidadManual){
+            Database::run('UPDATE operativa_tareas SET lote=?,caducidad_manual=?,etiqueta_impresa=1,etiqueta_cantidad=?,etiqueta_fecha_impresion=NOW() WHERE id=?',[$lote,$caducidadManual,$cantidad,$tareaId]);
+            $tarea['caducidad_manual']=$caducidadManual;
+        } else {
+            Database::run('UPDATE operativa_tareas SET lote=?,etiqueta_impresa=1,etiqueta_cantidad=?,etiqueta_fecha_impresion=NOW() WHERE id=?',[$lote,$cantidad,$tareaId]);
+        }
+        $tarea['lote']=$lote;
+        $alergenos=[];
+        if(!empty($tarea['base_recipe_id'])){
+            $alergenos=Database::all("SELECT DISTINCT a.name,a.icon_file FROM base_recipe_ingredients bri JOIN products p ON bri.product_id=p.id JOIN product_allergens pa ON pa.product_id=p.id JOIN allergens a ON pa.allergen_id=a.id WHERE bri.base_recipe_id=? AND pa.contains=1",[$tarea['base_recipe_id']]);
+        }
+        $caducidad=$caducidadManual?:($tarea['caducidad_manual']??$tarea['caducidad']??null);
+        $public=etiquetaPublicSnapshot($tarea,$clientId,$cantidad,$caducidad,$alergenos);
+        if(empty($public['url']))throw new RuntimeException('No se pudo generar la URL pública de la etiqueta');
+        Database::commit();
+        Response::success(['lote'=>$lote,'cantidad'=>$cantidad,'publicToken'=>$public['token']??'','publicUrl'=>$public['url']]);
+    }catch(Throwable $e){
+        Database::rollback();
+        error_log('[ETIQUETA_CONSOLIDAR] '.$e->getMessage());
+        Response::error('No se pudo consolidar la etiqueta y su código QR',500);
     }
-    
-    Response::success(['lote'=>$lote,'cantidad'=>$cantidad]);
 }
 
 // GET: generar HTML de etiquetas para imprimir
@@ -59,6 +75,7 @@ if($method==='GET'){
         $fecha=date('Ymd',strtotime($tarea['op_fecha']??'now'));
         $lote=$prefix.'-'.$fecha.'-'.str_pad($tareaId,4,'0',STR_PAD_LEFT);
         Database::run('UPDATE operativa_tareas SET lote=? WHERE id=?',[$lote,$tareaId]);
+        $tarea['lote']=$lote;
     }
     
     // Alérgenos de la receta base si tiene
@@ -92,7 +109,7 @@ if($method==='GET'){
     
     // QR público con token corto y alta resolución para lectura móvil.
     try{$public=etiquetaPublicSnapshot($tarea,$clientId,$cantidad,$caducidad,$alergenos);$publicUrl=$public['url'];}
-    catch(Throwable $e){error_log('[ETIQUETA_PUBLICA] '.$e->getMessage());$publicUrl=etiquetaPublicBaseUrl().'/api/etiqueta-publica?lote='.rawurlencode($lote);}
+    catch(Throwable $e){error_log('[ETIQUETA_PUBLICA] '.$e->getMessage());Response::error('No se pudo consolidar la etiqueta pública. No se ha generado el documento de impresión.',500);}
     $qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=12&ecc=M&data='.urlencode($publicUrl);
     
     // Logos HTML

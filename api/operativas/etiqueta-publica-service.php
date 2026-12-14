@@ -19,6 +19,13 @@ function etiquetaPublicSnapshot(array $task,int $clientId,int $quantity,?string 
     $values=array_filter($values,fn($v,$key)=>isset($columns[$key]),ARRAY_FILTER_USE_BOTH);
     if($existing){$updates=$values;unset($updates['lote'],$updates['client_id']);$sets=[];$params=[];foreach($updates as $name=>$value){$sets[]="`$name`=?";$params[]=$value;}$params[]=$existing['id'];$params[]=$clientId;Database::run('UPDATE etiquetas_generadas SET '.implode(',',$sets).' WHERE id=? AND client_id=?',$params);}
     else{$names=array_keys($values);$params=array_values($values);Database::run('INSERT INTO etiquetas_generadas (`'.implode('`,`',$names).'`) VALUES ('.implode(',',array_fill(0,count($names),'?')).')',$params);}
+    $verificationSelect=$hasToken?'id,lote,public_token,public_active':'id,lote';
+    $verified=Database::get("SELECT $verificationSelect FROM etiquetas_generadas WHERE lote=? AND client_id=? LIMIT 1",[$lot,$clientId]);
+    if(!$verified)throw new RuntimeException('La etiqueta pública no quedó registrada');
+    if($hasToken){
+        $verifiedToken=trim((string)($verified['public_token']??''));
+        if($verifiedToken===''||!hash_equals($token,$verifiedToken)||(int)($verified['public_active']??0)!==1)throw new RuntimeException('El token público no quedó consolidado');
+    }
     $url=$hasToken&&$token!==''?etiquetaPublicBaseUrl().'/api/etiqueta-publica?token='.rawurlencode($token):etiquetaPublicBaseUrl().'/api/etiqueta-publica?lote='.rawurlencode($lot);
     return ['token'=>$token,'url'=>$url,'mode'=>$hasToken?'token':'lote'];
 }

@@ -56,6 +56,8 @@ foreach ($items as $item) {
         $lote = $prefix . date('Ymd') . '-' . str_pad($tareaId, 4, '0', STR_PAD_LEFT);
     }
     Database::run('UPDATE operativa_tareas SET lote=?,caducidad_manual=COALESCE(NULLIF(?,\'\'),caducidad_manual),etiqueta_impresa=1,etiqueta_cantidad=?,etiqueta_fecha_impresion=NOW() WHERE id=? AND operativa_id=?',[$lote,$caducidadManual,$cantidad,$tareaId,$tarea['operativa_id']]);
+    $tarea['lote']=$lote;
+    if($caducidadManual!=='')$tarea['caducidad_manual']=$caducidadManual;
 
     $caducidad = $caducidadManual ?: ($tarea['caducidad_manual'] ?? $tarea['caducidad'] ?? null);
     $chef = trim($tarea['chef_turno_nombre'] ?? '');
@@ -112,7 +114,7 @@ foreach ($items as $item) {
 
     // QR público con token corto y alta resolución para lectura móvil.
     try{$public=etiquetaPublicSnapshot($tarea,$clientId,$cantidad,$caducidad,$alergenos);$publicUrl=$public['url'];}
-    catch(Throwable $e){error_log('[ETIQUETA_PUBLICA_COLA] '.$e->getMessage());$publicUrl=etiquetaPublicBaseUrl().'/api/etiqueta-publica?lote='.rawurlencode($lote);}
+    catch(Throwable $e){error_log('[ETIQUETA_PUBLICA_COLA] '.$e->getMessage());Response::error('No se pudo consolidar una etiqueta pública de la cola. No se ha generado el documento de impresión.',500);}
     $qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=12&ecc=M&data='.urlencode($publicUrl);
 
     // Logos

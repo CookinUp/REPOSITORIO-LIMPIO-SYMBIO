@@ -1,7 +1,7 @@
 // v1787606934
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, ChevronLeft, ChevronRight, Settings, Download, RefreshCw, X, Save, CheckCircle, Clock, Circle, AlertTriangle, ChefHat, Droplets, Snowflake, Wind, Calendar, User, Printer, Package, Trash2 } from 'lucide-react'
+import { Plus, ChevronLeft, ChevronRight, Settings, Download, RefreshCw, X, Save, CheckCircle, Clock, Circle, AlertTriangle, ChefHat, Droplets, Snowflake, Wind, Calendar, User, Printer, Package, Trash2, CalendarDays } from 'lucide-react'
 import SemielaboradosTab from './SemielaboradosTab'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
@@ -30,7 +30,10 @@ function TareaCard({ tarea, onEstadoChange, onEdit, isAdmin, onEtiqueta }) {
       onClick={() => isAdmin && onEdit(tarea)}>
       {/* Header */}
       <div className="flex items-start justify-between gap-2 mb-2">
-        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full text-white ${tipo.color}`}>{tipo.label}</span>
+        <div className="flex flex-wrap gap-1">
+          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full text-white ${tipo.color}`}>{tipo.label}</span>
+          {tarea.menu_id && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Evento</span>}
+        </div>
         {tarea.es_critico && <AlertTriangle size={14} className="text-red-500 flex-shrink-0" />}
       </div>
       {/* Nombre */}
@@ -121,6 +124,14 @@ export default function OperativasPage() {
   const [showCreate, setShowCreate] = useState(false)
   const [showTareaModal, setShowTareaModal] = useState(null) // tarea o 'new'
   const [showCargar, setShowCargar] = useState(false)
+  const [showCargarEvento, setShowCargarEvento] = useState(false)
+  const [eventMenus, setEventMenus] = useState([])
+  const [selectedEventMenuId, setSelectedEventMenuId] = useState('')
+  const [eventTasks, setEventTasks] = useState([])
+  const [selectedEventTaskKeys, setSelectedEventTaskKeys] = useState(new Set())
+  const [eventTurno, setEventTurno] = useState('ambos')
+  const [loadingEventMenus, setLoadingEventMenus] = useState(false)
+  const [loadingEventTasks, setLoadingEventTasks] = useState(false)
   const [showLimpiezas, setShowLimpiezas] = useState(false)
   const [limpiezasList, setLimpiezasList] = useState([])
   const [newLimpieza, setNewLimpieza] = useState({ nombre: '', zona: '', descripcion: '', frecuencia: 'diaria', turno: 'ambos' })
@@ -301,16 +312,24 @@ export default function OperativasPage() {
     } finally { setSaving(false) }
   }
 
-  const imprimirEtiqueta = (tarea, cantidad = 1, caducidad = '', formato = 'etiqueta', posInicio = 1) => {
+  const imprimirEtiqueta = async (tarea, cantidad = 1, caducidad = '', formato = 'etiqueta', posInicio = 1) => {
     const token = localStorage.getItem('accessToken')
-    // Registrar impresión en BD
-    api.post(`/operativas/etiqueta/${tarea.id}`, { cantidad, caducidadManual: caducidad }).catch(() => {})
-    // Abrir ventana de impresión
-    const url = `/api/operativas/etiqueta/${tarea.id}?token=${token}&cantidad=${cantidad}&formato=${formato || 'etiqueta'}${caducidad ? '&caducidad=' + caducidad : ''}${posInicio > 1 ? '&posicion=' + posInicio : ''}`
-    window.open(url, '_blank')
-    // Actualizar estado local
-    setTareas(prev => prev.map(t => t.id === tarea.id ? { ...t, etiqueta_impresa: 1, etiqueta_cantidad: cantidad } : t))
-    setEtiquetaModal(null)
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) { toast.error('El navegador ha bloqueado la ventana de impresión'); return }
+    printWindow.document.write('<!doctype html><title>Preparando etiqueta…</title><p style="font-family:Arial;padding:24px">Consolidando la etiqueta y su código QR…</p>')
+    try {
+      const registered = await api.post(`/operativas/etiqueta/${tarea.id}`, { cantidad, caducidadManual: caducidad })
+      if (!registered.data?.success || !registered.data?.lote) throw new Error('La etiqueta no se pudo consolidar')
+      const params = new URLSearchParams({ token: token || '', cantidad: String(cantidad), formato: formato || 'etiqueta' })
+      if (caducidad) params.set('caducidad', caducidad)
+      if (posInicio > 1) params.set('posicion', String(posInicio))
+      printWindow.location.href = `/api/operativas/etiqueta/${tarea.id}?${params.toString()}`
+      setTareas(prev => prev.map(t => t.id === tarea.id ? { ...t, lote: registered.data.lote, etiqueta_impresa: 1, etiqueta_cantidad: cantidad } : t))
+      setEtiquetaModal(null)
+    } catch (error) {
+      printWindow.close()
+      toast.error(error.response?.data?.error || error.message || 'No se pudo consolidar la etiqueta')
+    }
   }
 
   const updateEstado = async (tareaId, estado) => {
@@ -443,6 +462,69 @@ export default function OperativasPage() {
       }
     }
     finally { setSaving(false) }
+  }
+
+  const loadEventMenus = async () => {
+    const operativaId = getActiveOperativaId()
+    if (!operativaId) return
+    setLoadingEventMenus(true)
+    try {
+      const r = await api.get(`/operativas/cargar-desde-menu/${operativaId}`)
+      setEventMenus(r.data.menus || [])
+    } catch (error) {
+      setEventMenus([])
+      toast.error(error.response?.data?.error || 'No se pudieron cargar los menús de eventos')
+    } finally { setLoadingEventMenus(false) }
+  }
+
+  const loadEventTasks = async (menuId) => {
+    const operativaId = getActiveOperativaId()
+    setSelectedEventMenuId(menuId ? String(menuId) : '')
+    setSelectedEventTaskKeys(new Set())
+    setEventTasks([])
+    if (!operativaId || !menuId) return
+    setLoadingEventTasks(true)
+    try {
+      const r = await api.get(`/operativas/cargar-desde-menu/${operativaId}`, { params: { menu_id: menuId } })
+      setEventTasks(r.data.tasks || [])
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'No se pudieron cargar las tareas del evento')
+    } finally { setLoadingEventTasks(false) }
+  }
+
+  const openEventTasks = async () => {
+    setSelectedEventMenuId('')
+    setEventTasks([])
+    setSelectedEventTaskKeys(new Set())
+    setEventTurno('ambos')
+    setShowCargarEvento(true)
+    await loadEventMenus()
+  }
+
+  const toggleEventTask = (task) => {
+    if (task.alreadyImported || task.completada) return
+    setSelectedEventTaskKeys(previous => {
+      const next = new Set(previous)
+      next.has(task.key) ? next.delete(task.key) : next.add(task.key)
+      return next
+    })
+  }
+
+  const selectPendingEventTasks = () => setSelectedEventTaskKeys(new Set(eventTasks.filter(task => !task.alreadyImported && !task.completada).map(task => task.key)))
+
+  const importEventTasks = async () => {
+    const operativaId = getActiveOperativaId()
+    if (!selectedEventMenuId || selectedEventTaskKeys.size === 0) { toast.error('Selecciona un evento y al menos una tarea pendiente'); return }
+    setSaving(true)
+    try {
+      const r = await api.post(`/operativas/cargar-desde-menu/${operativaId}`, { menuId: Number(selectedEventMenuId), taskKeys: Array.from(selectedEventTaskKeys), turno: eventTurno })
+      toast.success(r.data.message || `${r.data.inserted || 0} tareas de evento cargadas`)
+      const detail = await api.get(`/operativas/${operativaId}`)
+      setTareas(detail.data.tareas || [])
+      setShowCargarEvento(false)
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'No se pudieron cargar las tareas del evento')
+    } finally { setSaving(false) }
   }
 
   const openPdf = () => {
@@ -788,6 +870,7 @@ export default function OperativasPage() {
                 loadProduccionesDisponibles(activeOp.carta_id, '')
               }
             }} className="btn-secondary btn-sm text-xs flex items-center gap-1"><RefreshCw size={12}/>Cargar carta</button>}
+          {canEdit && <button onClick={openEventTasks} className="btn-secondary btn-sm text-xs flex items-center gap-1"><CalendarDays size={12}/>Cargar evento</button>}
           {canEdit && <button onClick={openNewTarea} className="btn-primary btn-sm text-xs flex items-center gap-1"><Plus size={12}/>Tarea</button>}
           <button onClick={() => setActiveKanbanTab(t => t === 'kanban' ? 'stock' : 'kanban')} className="btn-secondary btn-sm text-xs flex items-center gap-1"><Package size={12}/>{activeKanbanTab === 'kanban' ? 'Stock' : 'Kanban'}</button>
           {totalColaEtiquetas > 0 && (
@@ -969,6 +1052,42 @@ export default function OperativasPage() {
                   {saving ? <div className="spinner w-4 h-4"/> : <Save size={14}/>}Guardar
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal cargar desde menú de evento */}
+      {showCargarEvento && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-3xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-5 border-b">
+              <div><h3 className="font-bold">Cargar tareas desde menú de evento</h3><p className="text-xs text-gray-500 mt-1">Solo se muestran eventos activos del restaurante de esta operativa.</p></div>
+              <button onClick={() => setShowCargarEvento(false)} className="p-1.5 text-gray-400 hover:text-gray-600 rounded-lg"><X size={16}/></button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2"><label className="label">Menú de evento activo</label>
+                  <select value={selectedEventMenuId} onChange={e => loadEventTasks(e.target.value)} className="input-field" disabled={loadingEventMenus}>
+                    <option value="">-- Selecciona un evento --</option>
+                    {eventMenus.map(menu => <option key={menu.id} value={menu.id}>{menu.nombre_evento} · {menu.fecha_evento ? new Date(`${String(menu.fecha_evento).slice(0,10)}T00:00:00`).toLocaleDateString('es-ES') : 'Sin fecha'} · {menu.n_personas || 0} pax</option>)}
+                  </select>
+                </div>
+                <div><label className="label">Turno de las tareas</label><select value={eventTurno} onChange={e => setEventTurno(e.target.value)} className="input-field"><option value="manana">Mañana</option><option value="tarde">Tarde</option><option value="ambos">Ambos</option></select></div>
+              </div>
+              {loadingEventMenus ? <div className="flex justify-center py-8"><div className="spinner w-7 h-7"/></div> : eventMenus.length === 0 ? <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-700">No hay menús de eventos activos para este restaurante.</div> : null}
+              {selectedEventMenuId && <div className="border border-indigo-200 bg-indigo-50 rounded-xl p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div><p className="font-semibold text-sm text-indigo-900">Tareas de producción del evento</p><p className="text-xs text-indigo-700">Las completadas en el menú y las ya importadas no se pueden seleccionar.</p></div><div className="flex gap-2"><button type="button" onClick={selectPendingEventTasks} className="text-xs text-indigo-700 hover:underline">Seleccionar pendientes</button><button type="button" onClick={() => setSelectedEventTaskKeys(new Set())} className="text-xs text-gray-500 hover:underline">Ninguna</button></div></div>
+                {loadingEventTasks ? <div className="flex justify-center py-8"><div className="spinner w-6 h-6"/></div> : eventTasks.length === 0 ? <p className="text-xs text-gray-500 text-center py-5">Este evento no contiene tareas de producción.</p> : <div className="max-h-80 overflow-y-auto space-y-2">{eventTasks.map(task => {
+                  const disabled = task.alreadyImported || task.completada
+                  return <label key={task.key} className={`flex items-start gap-3 rounded-xl border p-3 ${disabled ? 'bg-gray-100 border-gray-200 opacity-65 cursor-not-allowed' : 'bg-white border-indigo-100 cursor-pointer hover:border-indigo-300'}`}>
+                    <input type="checkbox" checked={selectedEventTaskKeys.has(task.key)} disabled={disabled} onChange={() => toggleEventTask(task)} className="w-4 h-4 accent-symbio-red mt-0.5 flex-shrink-0"/>
+                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-sm text-symbio-black">{task.nombre}</p>{task.operativaTipo === 'produccion' && <span className="badge-green text-xs">Subreceta · Stock</span>}{task.completada && <span className="badge-green text-xs">Completada en evento</span>}{task.alreadyImported && <span className="badge-blue text-xs">Ya incluida</span>}</div><p className="text-xs text-gray-500 mt-1">{task.ficha} · {task.racionesLabel}{task.tipo ? ` · ${task.tipo}` : ''}{task.cantidad > 0 ? ` · ${Number(task.cantidad).toFixed(3)} ${task.unidad || ''}` : ''}</p>{task.observaciones && <p className="text-xs text-gray-400 mt-1">{task.observaciones}</p>}</div>
+                  </label>
+                })}</div>}
+                {selectedEventTaskKeys.size > 0 && <p className="text-xs font-semibold text-indigo-700 mt-3">{selectedEventTaskKeys.size} tareas seleccionadas</p>}
+              </div>}
+              <div className="flex gap-3 pt-2"><button type="button" onClick={() => setShowCargarEvento(false)} className="btn-secondary flex-1">Cancelar</button><button type="button" onClick={importEventTasks} disabled={saving || !selectedEventMenuId || selectedEventTaskKeys.size === 0} className="btn-primary flex-1 disabled:opacity-50 disabled:cursor-not-allowed">{saving ? <div className="spinner w-4 h-4"/> : <CalendarDays size={14}/>}Cargar tareas del evento</button></div>
             </div>
           </div>
         </div>
