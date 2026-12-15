@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { Truck, Package, BookOpen, FileText, Calculator, Scan, BookMarked, Users, Smartphone, CreditCard, User, LogOut, Menu, LayoutDashboard, ShieldCheck, Building2, UserCheck, X, UtensilsCrossed, ClipboardList, Briefcase, ClipboardCheck, Settings, ShoppingCart, Wrench, MessageCircle, HelpCircle, BookMarked as BookMarkedIcon, TrendingDown, BarChart2, FileSignature } from 'lucide-react'
+import { Truck, Package, BookOpen, FileText, Calculator, Scan, BookMarked, Users, Smartphone, CreditCard, User, LogOut, Menu, LayoutDashboard, ShieldCheck, Building2, UserCheck, X, UtensilsCrossed, ClipboardList, Briefcase, ClipboardCheck, Settings, ShoppingCart, Wrench, MessageCircle, HelpCircle, BookMarked as BookMarkedIcon, TrendingDown, BarChart2, FileSignature, ChefHat } from 'lucide-react'
 import api from '../../utils/api'
 import useAuthStore from '../../hooks/useAuthStore'
 import AutoLogout from './AutoLogout'
@@ -45,19 +45,24 @@ function SidebarGroup({ label, icon: Icon, children, defaultOpen = false }) {
 }
 
 function SidebarItem({ item, onClose }) {
+  const ItemVisual = () => item.logo ? (
+    <span className="flex h-7 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/95 p-0.5" aria-hidden="true">
+      <img src={item.logo} alt="" className="h-full w-full object-contain" />
+    </span>
+  ) : <item.icon size={16} className="flex-shrink-0" />
   if (item.dimmed) return (
     <div className="sidebar-link opacity-30 cursor-not-allowed select-none text-sm" title="Módulo no disponible para tu rol">
-      <item.icon size={16} /><span className="truncate">{item.label}</span><span className="ml-auto text-xs">🔒</span>
+      <ItemVisual /><span className="truncate">{item.label}</span><span className="ml-auto text-xs">🔒</span>
     </div>
   )
   if (item.disabled) return (
     <div className="sidebar-link opacity-50 cursor-not-allowed select-none text-sm">
-      <item.icon size={16} /><span className="truncate">{item.label}</span>
+      <ItemVisual /><span className="truncate">{item.label}</span>
     </div>
   )
   if (item.locked) return (
     <a href="mailto:admin@cookinup.es" className="sidebar-link opacity-70 text-sm group" title={item.lockMsg || 'Módulo no contratado'}>
-      <item.icon size={16} />
+      <ItemVisual />
       <span className="truncate">{item.label}</span>
       <span className="ml-auto text-xs">🔒</span>
       <span className="hidden group-hover:block absolute left-full ml-2 bg-symbio-black text-white text-xs rounded px-2 py-1 whitespace-nowrap z-50">{item.lockMsg}</span>
@@ -67,7 +72,7 @@ function SidebarItem({ item, onClose }) {
     <NavLink to={item.to} end={item.end}
       className={({ isActive }) => `sidebar-link text-sm ${isActive ? 'active' : ''}`}
       onClick={onClose}>
-      <item.icon size={16} /><span className="truncate flex-1">{item.label}</span>
+      <ItemVisual /><span className="truncate flex-1">{item.label}</span>
       {item.badge && <span className="ml-auto bg-symbio-red text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold flex-shrink-0">{item.badge > 9 ? '9+' : item.badge}</span>}
     </NavLink>
   )
@@ -247,6 +252,7 @@ export default function DashboardLayout() {
 
   const adminGroups = [
     { type: 'single', item: { to: '/dashboard', icon: LayoutDashboard, label: t('dashboard'), end: true } },
+    { type: 'single', item: { to: '/cookinup-ai', logo: '/cookinup-ai-logo.png', icon: ChefHat, label: "Cookin'Up AI" } },
     ...(user?.mod_recipes ? [{
       label: 'Recetario', icon: BookOpen, defaultOpen: true,
       items: [
@@ -324,14 +330,16 @@ export default function DashboardLayout() {
     },
   ]
 
-  const navItems = isSA ? superAdminNav : adminNav
+  const navItems = isSA
+    ? [...superAdminNav, { to: '/cookinup-ai', logo: '/cookinup-ai-logo.png', icon: ChefHat, label: "Cookin'Up AI" }]
+    : adminNav
 
   const bottomNavItems = navItems.slice(0, 4)
 
   const sidebarProps = {
     user,
     isSA,
-    navItems: isSA ? superAdminNav : adminNav,
+    navItems,
     groups: isSA ? null : adminGroups,
     onClose: () => setSidebarOpen(false),
     onLogout: handleLogout,

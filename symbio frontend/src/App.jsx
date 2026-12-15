@@ -43,6 +43,8 @@ import SuperAdminUsers from './pages/superadmin/SuperAdminUsers'
 import SuperAdminGastos from './pages/superadmin/SuperAdminGastos'
 import SuperAdminBalance from './pages/superadmin/SuperAdminBalance'
 import SuperAdminContratos from './pages/superadmin/SuperAdminContratos'
+import CookinUpAIPage from './pages/cookinup-ai/CookinUpAIPage'
+import CookinUpAIAdminPage from './pages/cookinup-ai/CookinUpAIAdminPage'
 
 function PrivateRoute({ children, roles }) {
   const { user, isAuthenticated, isLoading } = useAuthStore()
@@ -136,6 +138,9 @@ export default function App() {
         <Route path="license" element={<LicensePage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="consultoria" element={<ConsultoriaPage />} />
+      </Route>
+      <Route path="/cookinup-ai" element={<PrivateRoute roles={["superadmin","admin","chef","staff","chef_ejecutivo","management"]}><DashboardLayout /></PrivateRoute>}>
+        <Route index element={user?.role === 'superadmin' ? <CookinUpAIAdminPage /> : <CookinUpAIPage />} />
       </Route>
       <Route path="/" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />
       <Route path="*" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />
