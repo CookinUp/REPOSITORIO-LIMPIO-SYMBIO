@@ -21,7 +21,7 @@ final class AccountDataMap {
 
     public static function directTables(): array {
         return [
-            'activity_log','appcc_cierres_mes','appcc_equipos','appcc_registros','appcc_registros_v2','base_recipes','budgets','business_clients',
+            'activity_log','ai_usage_log','appcc_cierres_mes','appcc_equipos','appcc_registros','appcc_registros_v2','base_recipes','budgets','business_clients',
             'carta_secciones','carta_staff_revisiones','cartas','chat_canales','chat_mensajes','consultoria_albaranes',
             'consultoria_facturas','consultoria_gastos','consultoria_presupuestos','consultoria_servicios','consultoria_trabajos',
             'consultoria_visitas','etiquetas_generadas','ficha_cost_history','fichas_tecnicas','licenses','menus_eventos',

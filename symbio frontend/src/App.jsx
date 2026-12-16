@@ -45,6 +45,7 @@ import SuperAdminBalance from './pages/superadmin/SuperAdminBalance'
 import SuperAdminContratos from './pages/superadmin/SuperAdminContratos'
 import CookinUpAIPage from './pages/cookinup-ai/CookinUpAIPage'
 import CookinUpAIAdminPage from './pages/cookinup-ai/CookinUpAIAdminPage'
+import IntelligentImporterPage, { isImporterPilotUser } from './pages/cookinup-ai/IntelligentImporterPage'
 
 function PrivateRoute({ children, roles }) {
   const { user, isAuthenticated, isLoading } = useAuthStore()
@@ -140,7 +141,8 @@ export default function App() {
         <Route path="consultoria" element={<ConsultoriaPage />} />
       </Route>
       <Route path="/cookinup-ai" element={<PrivateRoute roles={["superadmin","admin","chef","staff","chef_ejecutivo","management"]}><DashboardLayout /></PrivateRoute>}>
-        <Route index element={user?.role === 'superadmin' ? <CookinUpAIAdminPage /> : <CookinUpAIPage />} />
+        <Route index element={user?.role === 'superadmin' ? <CookinUpAIAdminPage /> : <CookinUpAIPage showImporter={isImporterPilotUser(user)} />} />
+        <Route path="importador-inteligente" element={<IntelligentImporterPage />} />
       </Route>
       <Route path="/" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />
       <Route path="*" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />

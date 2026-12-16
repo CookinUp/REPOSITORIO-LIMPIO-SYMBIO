@@ -12,6 +12,7 @@ function exportRows(string $table,string $column,int $clientId): array {
     if(!AccountDataMap::tableExists($table)||!AccountDataMap::hasColumn($table,$column))return [];
     $rows=Database::all('SELECT * FROM '.AccountDataMap::safeTable($table).' WHERE '.AccountDataMap::safeTable($column).'=?',[$clientId]);
     $sensitive=AccountDataMap::sensitiveColumns();
+    if($table==='ai_usage_log')$sensitive[]='cost';
     foreach($rows as &$row)foreach($sensitive as $key)unset($row[$key]);
     return $rows;
 }

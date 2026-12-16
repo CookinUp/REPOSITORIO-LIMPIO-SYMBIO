@@ -8,6 +8,8 @@ import {
   ShoppingCart,
 } from 'lucide-react'
 
+import { Link } from 'react-router-dom'
+
 const futureModules = [
   {
     title: 'IMPORTADOR INTELIGENTE',
@@ -53,7 +55,7 @@ const futureModules = [
   },
 ]
 
-export default function CookinUpAIPage() {
+export default function CookinUpAIPage({ showImporter = false }) {
   return (
     <div className="space-y-6 animate-fade-in">
       <section className="card overflow-hidden p-0">
@@ -76,6 +78,10 @@ export default function CookinUpAIPage() {
         </div>
       </section>
 
+      {showImporter && <section className="card flex flex-wrap items-center justify-between gap-3" aria-labelledby="importer-pilot-heading">
+        <div><h2 id="importer-pilot-heading" className="text-lg font-bold">Importador Inteligente</h2><p className="text-sm text-gray-600">Piloto técnico: revisa las recetas detectadas y guarda una a una las que elijas.</p></div>
+        <Link className="btn-primary" to="/cookinup-ai/importador-inteligente">Abrir importador</Link>
+      </section>}
       <section aria-labelledby="proximamente-heading">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -91,7 +97,7 @@ export default function CookinUpAIPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {futureModules.map(({ title, description, icon: Icon, status }) => (
+          {(showImporter ? futureModules.slice(1) : futureModules).map(({ title, description, icon: Icon, status }) => (
             <article key={title} className="card flex h-full flex-col border border-gray-100">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-symbio-red text-white">
