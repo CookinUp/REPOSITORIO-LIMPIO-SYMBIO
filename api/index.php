@@ -203,6 +203,7 @@ match(true){
     $resource==='superadmin'&&$action==='symbio-facturas'&&isset($segments[3])&&$segments[3]==='pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/superadmin/symbio-factura-pdf.php';})(),
     $resource==='superadmin'&&$action==='symbio-facturas'    =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/superadmin/symbio-facturas.php';})(),
     $resource==='superadmin'&&$action==='gastos'             =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/superadmin/gastos.php';})(),
+    $resource==='superadmin'&&$action==='cookinup-ai-usage'&&count($segments)===2 =>require __DIR__.'/superadmin/cookinup-ai-usage.php',
     $resource==='superadmin'&&$action==='balance'            =>require __DIR__.'/superadmin/balance.php',
     $resource==='superadmin'&&$action==='balance-pdf'        =>require __DIR__.'/superadmin/balance-pdf.php',
     $resource==='debug-assets'=>require __DIR__.'/debug-assets.php',

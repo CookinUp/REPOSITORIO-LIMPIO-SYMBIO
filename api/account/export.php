@@ -12,7 +12,7 @@ function exportRows(string $table,string $column,int $clientId): array {
     if(!AccountDataMap::tableExists($table)||!AccountDataMap::hasColumn($table,$column))return [];
     $rows=Database::all('SELECT * FROM '.AccountDataMap::safeTable($table).' WHERE '.AccountDataMap::safeTable($column).'=?',[$clientId]);
     $sensitive=AccountDataMap::sensitiveColumns();
-    if($table==='ai_usage_log')$sensitive[]='cost';
+    if($table==='ai_usage_log')$sensitive=array_merge($sensitive,['cost','cost_estimated_eur','cost_tariff','cost_fx_usd_per_eur','cost_fx_date','cost_service_tier','cost_method','cost_sample_count']);
     foreach($rows as &$row)foreach($sensitive as $key)unset($row[$key]);
     return $rows;
 }
