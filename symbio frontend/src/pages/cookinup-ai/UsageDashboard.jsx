@@ -79,6 +79,14 @@ export default function UsageDashboard() {
     </form>
     {loading && <p role="status" className="card">Cargando datos de consumo…</p>}
     {error && <div className="card"><p role="alert">{error}</p><button type="button" className="btn-secondary mt-3" onClick={()=>setQuery({...query})}>Volver a consultar</button></div>}
+    {data && Array.isArray(data.quota_clients) && <section className="card min-w-0 space-y-3">
+      <h2 className="text-lg font-bold">Cuotas del mes por cliente</h2>
+      <p className="text-sm">Interpretaciones comerciales, no llamadas al proveedor. Esta vista usa solo el filtro de cliente. Para ampliar cuotas ve a Licencias → Editar licencia.</p>
+      {data.quota_clients.length === 0 ? <p>No hay cuotas para este filtro.</p> : <Table caption="Cuotas por cliente" headers={['Cliente','Completadas','En curso','Mensual','Diario','Simultáneas','Restantes','Uso','Bloqueadas']}>
+        {data.quota_clients.slice(0,20).map(r => { const used=Number(r.interpretations)+Number(r.reserved); const limit=Number(r.monthly_limit); const pct=Math.round(100*used/limit); const level=used>=limit||Number(r.today_used)>=Number(r.daily_limit)?' · Agotada':used*5>=limit*4||Number(r.today_used)*5>=Number(r.daily_limit)*4?' · Cerca del límite':''; return <tr key={r.client_id}><td>#{r.client_id} · {text(r.company_name)}</td><td>{n(r.interpretations)}</td><td>{n(r.reserved)}</td><td>{n(r.monthly_limit)}</td><td>{n(r.today_used)} / {n(r.daily_limit)}</td><td>{n(r.concurrency_limit)}</td><td>{n(Math.max(0,limit-used))}</td><td>{pct}%{level}</td><td>{n(r.blocked)}</td></tr> })}
+      </Table>}
+      {data.quota_clients.length>20 && <p>Se muestran las 20 cuotas con mayor uso mensual; filtra por cliente para consultar las demás.</p>}
+    </section>}
     {data && (Number(data.selection.operations) === 0 ? <p role="status" className="card">Sin operaciones registradas{Number(data.period.all.operations) > 0 ? ' para estos filtros' : ''}.</p> : <>
       <h2 className="text-lg font-bold">Análisis de las operaciones filtradas</h2>
       <div className="grid min-w-0 gap-3 xl:grid-cols-2"><Group title="Cliente" rows={data.groups.clients} more={data.more.clients} /><Group title="Modelo" rows={data.groups.models} more={data.more.models} provider={data.provider} /></div>

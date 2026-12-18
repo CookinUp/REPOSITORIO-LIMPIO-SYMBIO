@@ -45,7 +45,7 @@ import SuperAdminBalance from './pages/superadmin/SuperAdminBalance'
 import SuperAdminContratos from './pages/superadmin/SuperAdminContratos'
 import CookinUpAIPage from './pages/cookinup-ai/CookinUpAIPage'
 import CookinUpAIAdminPage from './pages/cookinup-ai/CookinUpAIAdminPage'
-import IntelligentImporterPage, { isImporterPilotUser } from './pages/cookinup-ai/IntelligentImporterPage'
+import IntelligentImporterPage, { useImporterEntitlement } from './pages/cookinup-ai/IntelligentImporterPage'
 
 function PrivateRoute({ children, roles }) {
   const { user, isAuthenticated, isLoading } = useAuthStore()
@@ -73,6 +73,11 @@ function PrivateRoute({ children, roles }) {
   if (!isAuthenticated) return <Navigate to="/login" replace />
   if (roles && !roles.includes(user?.role)) return <Navigate to={user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />
   return children
+}
+
+function CookinUpAITenant() {
+  const [access] = useImporterEntitlement()
+  return <CookinUpAIPage showImporter={access?.enabled === true} />
 }
 
 export default function App() {
@@ -141,7 +146,7 @@ export default function App() {
         <Route path="consultoria" element={<ConsultoriaPage />} />
       </Route>
       <Route path="/cookinup-ai" element={<PrivateRoute roles={["superadmin","admin","chef","staff","chef_ejecutivo","management"]}><DashboardLayout /></PrivateRoute>}>
-        <Route index element={user?.role === 'superadmin' ? <CookinUpAIAdminPage /> : <CookinUpAIPage showImporter={isImporterPilotUser(user)} />} />
+        <Route index element={user?.role === 'superadmin' ? <CookinUpAIAdminPage /> : <CookinUpAITenant />} />
         <Route path="importador-inteligente" element={<IntelligentImporterPage />} />
       </Route>
       <Route path="/" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />

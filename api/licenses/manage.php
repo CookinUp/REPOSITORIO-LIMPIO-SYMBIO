@@ -6,6 +6,13 @@ $license=Database::get('SELECT * FROM licenses WHERE id=?',[$id]);if(!$license)R
 
 if($method==='PUT'){
     $body=getBody();
+    $ai=null;
+    if(array_key_exists('cookinupAi',$body)){
+        require_once __DIR__.'/cookinup-ai-settings.php';
+        if(!Database::get("SELECT id FROM users WHERE id=? AND role='superadmin' AND is_active=1", [(int)$user['id']])) Response::forbidden('Solo SuperAdmin puede modificar Cookin’Up AI.');
+        try{$ai=AiLicenseSettings::validate($body['cookinupAi'],(int)$license['client_id']);}
+        catch(InvalidArgumentException $e){Response::error($e->getMessage(),422);}
+    }
     $planCode=sanitize($body['planCode']??'');
     $status=sanitize($body['status']??$license['status']);
     $allowedStatuses=['demo','active','grace_period','suspended','pending_verification','cancelled','expired'];
@@ -41,6 +48,7 @@ if($method==='PUT'){
         Database::run("UPDATE licenses SET plan_id=?,status=?,billing_cycle=?,notes=?,demo_ends_at=?,current_period_end=?,max_restaurants=?,mod_consultoria=?,precio_consultoria=?,mod_appcc_registros=?,precio_appcc_registros=?,price_monthly=?,price_yearly=?,activated_at=CASE WHEN ?='active' THEN COALESCE(activated_at,NOW()) ELSE activated_at END,updated_at=NOW() WHERE id=?",[
             $planId,$status,$billingCycle,$notes,$demoEndsAt,$currentPeriodEnd,$maxRestaurants,$modConsultoria,$precioConsultoria,$modAppcc,$precioAppcc,$priceMonthly,$priceYearly,$status,$id
         ]);
+        if($ai!==null) AiLicenseSettings::save((int)$license['client_id'],$id,(int)$user['id'],$ai);
         Database::commit();
     }catch(Throwable $e){
         Database::rollback();error_log('[LICENSE_UPDATE] '.$e->getMessage());Response::error('No se pudo actualizar la licencia',500);

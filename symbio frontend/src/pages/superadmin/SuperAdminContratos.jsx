@@ -1,10 +1,18 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useForm } from 'react-hook-form'
 import { Plus, Search, Edit2, Trash2, X, FileText, CheckCircle, Clock, Download, Eye } from 'lucide-react'
+import AiLicenseSummary, { aiSnapshot } from '../cookinup-ai/AiLicenseSummary'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 
 const FORMA_PAGO = ['Transferencia bancaria', 'Domiciliación bancaria', 'Tarjeta de crédito', 'PayPal', 'Otro']
+
+const VAT_OPTIONS = ['21', '10', '4', '0']
+function savedVat(value) {
+  if (value == null || String(value).trim() === '') return ''
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? String(parsed) : ''
+}
 
 function Badge({ firmado }) {
   return firmado
@@ -55,38 +63,64 @@ export default function SuperAdminContratos() {
   }, [])
 
   const openCreate = () => {
-    reset({ permanenciaMeses: 12, formaPago: 'Transferencia bancaria', firmado: false, incluyeAppcc: false, incluyeConsultoria: false, precioMensualBase: '', precioMensual: '', precioAnual: '', lugarFirma: '', ivaPorcentaje: 21, precioMensualConIva: '', precioAnualConIva: '' })
+    reset({ cookinupAiAction:'keep', sinFechaFin:true, fechaContrato:new Date().toISOString().slice(0,10), permanenciaMeses: 12, formaPago: 'Transferencia bancaria', firmado: false, incluyeAppcc: false, incluyeConsultoria: false, precioMensualBase: '', precioMensual: '', precioAnual: '', lugarFirma: '', ivaPorcentaje: '21', precioMensualConIva: '', precioAnualConIva: '' })
     setModal({ type: 'create' })
   }
 
-  const openEdit = async (c) => {
+  const openEdit = async (c, annexParent = null) => {
+    if (Number(c.firmado) === 1 && !annexParent) return
     reset({
-      clientId: c.client_id, licenseId: c.license_id || '',
+      cookinupAiAction:'keep', sinFechaFin:!c.fecha_fin, precioMensualBase:c.precio_mensual_base ?? '', precioAppcc:c.precio_appcc ?? 25, precioConsultoriaMod:c.precio_consultoria_mod ?? 18, clientId: c.client_id, licenseId: c.license_id || '',
       fechaContrato: c.fecha_contrato?.slice(0, 10) || '',
       fechaInicio: c.fecha_inicio?.slice(0, 10) || '',
       fechaFin: c.fecha_fin?.slice(0, 10) || '',
       planNombre: c.plan_nombre || '', precioMensual: c.precio_mensual || '',
       precioAnual: c.precio_anual || '', maxRestaurantes: c.max_restaurantes || '',
       incluyeAppcc: !!c.incluye_appcc, incluyeConsultoria: !!c.incluye_consultoria,
-      permanenciaMeses: c.permanencia_meses || 12, formaPago: c.forma_pago || 'Transferencia bancaria',
-      firmado: !!c.firmado, fechaFirma: c.fecha_firma?.slice(0, 10) || '',
-      firmadoPor: c.firmado_por || '', firmadoCargo: c.firmado_cargo || '', firmadoDni: c.firmado_dni || '', lugarFirma: c.lugar_firma || '', ivaPorcentaje: c.iva_porcentaje || 21, notas: c.notas || '',
+      permanenciaMeses: c.permanencia_meses ?? '', formaPago: c.forma_pago || 'Transferencia bancaria',
+      firmado: annexParent ? false : Number(c.firmado) === 1, fechaFirma: c.fecha_firma?.slice(0, 10) || '',
+      firmadoPor: c.firmado_por || '', firmadoCargo: c.firmado_cargo || '', firmadoDni: c.firmado_dni || '', lugarFirma: c.lugar_firma || '', ivaPorcentaje: savedVat(c.iva_porcentaje), notas: c.notas || '',
       clausulasAdicionales: c.clausulas_adicionales || ''
     })
-    setModal({ type: 'edit', contrato: c })
+    if (annexParent) {
+      for (const key of ['fechaInicio','fechaFirma','firmadoPor','firmadoCargo','firmadoDni','lugarFirma']) setValue(key,'')
+      setValue('fechaContrato',new Date().toISOString().slice(0,10))
+    }
+    setModal({ type: annexParent ? 'annex' : 'edit', contrato: c, parent: annexParent })
+  }
+
+  const linkedLicense = licenses.find(l => String(l.id) === String(watch('licenseId')) && String(l.client_id) === String(watch('clientId')))
+  const canUseConsultoria = linkedLicense?.plan_code === 'empresa_premium'
+  const importLicense = () => {
+    if (!linkedLicense) return toast.error('Selecciona una licencia del cliente.')
+    const l=linkedLicense
+    const values={ planNombre:l.plan_name ?? '', precioMensualBase:l.price_monthly ?? '', maxRestaurantes:l.effective_max_restaurants ?? l.max_restaurants ?? '', incluyeAppcc:Number(l.mod_appcc_registros)===1, incluyeConsultoria:canUseConsultoria && Number(l.mod_consultoria)===1, precioAppcc:l.precio_appcc_registros ?? 25, precioConsultoriaMod:l.precio_consultoria ?? 18, fechaInicio:l.current_period_start?.slice(0,10) || '', fechaFin:l.current_period_end?.slice(0,10) || '', sinFechaFin:!l.current_period_end }
+    for (const [key,val] of Object.entries(values)) setValue(key,val,{shouldValidate:true})
+    const a=l.cookinup_ai; const today=new Date().toISOString().slice(0,10)
+    setValue('cookinupAiAction',a?.status==='active' && a.starts_on && a.starts_on<=today && (!a.ends_on || a.ends_on>=today) ? 'include' : 'remove')
+    toast.success('Datos copiados al borrador. Revísalos antes de guardar.')
   }
 
   const onSubmit = async (data) => {
     setSaving(true)
     try {
-      if (modal.type === 'create') {
+      if (data.licenseId && !linkedLicense) { toast.error('Selecciona una licencia del cliente o deja el contrato sin vincular.'); return }
+      if (!canUseConsultoria) data.incluyeConsultoria=false
+      const action=data.cookinupAiAction
+      delete data.cookinupAiAction
+      if (action === 'include') data.includeCookinupAi=true
+      if (action === 'remove') data.includeCookinupAi=false
+      if (data.sinFechaFin) data.fechaFin=null
+      if (modal.parent) { data.parentContractId=modal.parent; data.sourceContractId=modal.contrato.id }
+      if (modal.type !== 'edit') {
         await api.post('/superadmin/contratos', data)
         toast.success('Contrato creado')
       } else {
         await api.put(`/superadmin/contratos/${modal.contrato.id}`, data)
         toast.success('Contrato actualizado')
       }
-      setModal(null); load()
+      await load()
+      setModal(null)
     } catch (err) { toast.error(err.response?.data?.error || 'Error') }
     finally { setSaving(false) }
   }
@@ -105,8 +139,14 @@ export default function SuperAdminContratos() {
 
   const firmado = watch('firmado')
   const incluyeAppcc = watch('incluyeAppcc')
-  const incluyeConsultoria = watch('incluyeConsultoria')
+  const incluyeConsultoria = canUseConsultoria && watch('incluyeConsultoria')
   const licenseId = watch('licenseId')
+  const aiAction = watch('cookinupAiAction')
+  const storedAI = aiSnapshot(modal?.contrato?.cookinup_ai_snapshot)
+  const liveAI = linkedLicense?.cookinup_ai
+  const now = new Date().toISOString().slice(0,10)
+  const liveAddon = liveAI?.status==='active' && liveAI.starts_on && liveAI.starts_on<=now && (!liveAI.ends_on || liveAI.ends_on>=now) && liveAI.mode==='commercial' && Number(linkedLicense?.client_id)!==1 ? Number(liveAI.monthly_price_eur) : 0
+  const extraAI = aiAction==='include' ? liveAddon : aiAction==='remove' ? 0 : Number(storedAI?.payable_monthly_eur ?? 0)
   const precioMensualBase = watch('precioMensualBase')
   const precioAppccWatch = watch('precioAppcc')
   const precioConsultoriaModWatch = watch('precioConsultoriaMod')
@@ -114,8 +154,9 @@ export default function SuperAdminContratos() {
   // Calcular precio total automáticamente según nº restaurantes
   const maxRestaurantesWatch = watch('maxRestaurantes')
   const ivaPorcentaje = watch('ivaPorcentaje')
+  const historicalVat = savedVat(modal?.contrato?.iva_porcentaje)
   useEffect(() => {
-    const lic = licenses.find(l => String(l.id) === String(licenseId))
+    const lic = linkedLicense
     const basePorRest = parseFloat(precioMensualBase || lic?.price_monthly || 0)
     const nRest = parseInt(maxRestaurantesWatch) || 0
     // Si ilimitados (vacío o 0) solo aplica si precio base es 0
@@ -124,16 +165,16 @@ export default function SuperAdminContratos() {
     const consultoria = incluyeConsultoria ? parseFloat(precioConsultoriaModWatch || lic?.precio_consultoria || 18) : 0
     const totalMensual = baseTotal + appcc + consultoria
     const totalAnual = totalMensual * 12
-    const iva = parseFloat(ivaPorcentaje || 21) / 100
-    const totalMensualConIva = totalMensual * (1 + iva)
-    const totalAnualConIva = totalAnual * (1 + iva)
+    const iva = ivaPorcentaje == null || ivaPorcentaje === '' ? null : Number(ivaPorcentaje) / 100
+    const totalMensualConIva = (totalMensual + extraAI) * (1 + iva)
+    const totalAnualConIva = (totalAnual + 12 * extraAI) * (1 + iva)
     if (!isNaN(totalMensual)) {
       setValue('precioMensual', totalMensual.toFixed(2))
       setValue('precioAnual', totalAnual.toFixed(2))
-      setValue('precioMensualConIva', totalMensualConIva.toFixed(2))
-      setValue('precioAnualConIva', totalAnualConIva.toFixed(2))
+      setValue('precioMensualConIva', iva === null ? '' : totalMensualConIva.toFixed(2))
+      setValue('precioAnualConIva', iva === null ? '' : totalAnualConIva.toFixed(2))
     }
-  }, [incluyeAppcc, incluyeConsultoria, licenseId, precioMensualBase, precioAppccWatch, precioConsultoriaModWatch, maxRestaurantesWatch, ivaPorcentaje, licenses])
+  }, [incluyeAppcc, incluyeConsultoria, licenseId, precioMensualBase, precioAppccWatch, precioConsultoriaModWatch, maxRestaurantesWatch, ivaPorcentaje, linkedLicense, extraAI, modal, setValue])
 
   return (
     <div className="p-4 max-w-6xl mx-auto">
@@ -180,16 +221,17 @@ export default function SuperAdminContratos() {
                 <tr><td colSpan={7} className="text-center py-8 text-gray-400">No hay contratos</td></tr>
               ) : contratos.map(c => (
                 <tr key={c.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-mono font-bold text-symbio-red">{c.numero}</td>
+                  <td className="px-4 py-3 font-mono font-bold text-symbio-red">{c.parent_contract_id ? 'Anexo · ' : ''}{c.numero}</td>
                   <td className="px-4 py-3 font-medium">{c.company_name || '-'}</td>
                   <td className="px-4 py-3 text-gray-600">{c.plan_nombre || '-'}</td>
-                  <td className="px-4 py-3 font-semibold">{c.precio_mensual ? `${Number(c.precio_mensual).toLocaleString('es-ES', { minimumFractionDigits: 2 })} €` : '-'}</td>
+                  <td className="px-4 py-3 font-semibold">{c.precio_mensual ? `${(Number(c.precio_mensual) + Number(aiSnapshot(c.cookinup_ai_snapshot)?.payable_monthly_eur ?? 0)).toLocaleString('es-ES', { minimumFractionDigits: 2 })} €` : '-'}</td>
                   <td className="px-4 py-3 text-gray-500">{c.fecha_contrato ? new Date(c.fecha_contrato).toLocaleDateString('es-ES') : '-'}</td>
                   <td className="px-4 py-3"><Badge firmado={c.firmado} /></td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <button onClick={() => openPdf(c)} className="p-1.5 text-gray-400 hover:text-symbio-red" title="Ver PDF"><FileText size={15} /></button>
-                      <button onClick={() => openEdit(c)} className="p-1.5 text-gray-400 hover:text-blue-600" title="Editar"><Edit2 size={15} /></button>
+                      {Number(c.firmado) === 1 && <button type="button" onClick={async()=>{ try { const data=await api.get(`/superadmin/contratos?id=${c.id}`); const document=data.data.contrato; if(document) openEdit(document, Number(document.parent_contract_id || document.id)) } catch { toast.error('No se pudo preparar el anexo') } }} className="btn-secondary btn-sm">Crear anexo</button>}
+                      <button disabled={Number(c.firmado) === 1} onClick={() => openEdit(c)} className="p-1.5 text-gray-400 hover:text-blue-600" title="Editar"><Edit2 size={15} /></button>
                       <button onClick={() => onDelete(c)} className="p-1.5 text-gray-400 hover:text-red-600" title="Eliminar"><Trash2 size={15} /></button>
                     </div>
                   </td>
@@ -206,7 +248,7 @@ export default function SuperAdminContratos() {
           <div className="bg-white rounded-xl shadow-xl w-full max-w-4xl my-4">
             <div className="flex items-center justify-between p-5 border-b">
               <div>
-                <h2 className="text-lg font-bold">{modal.type === 'create' ? 'Nuevo contrato' : `Editar ${modal.contrato?.numero}`}</h2>
+                <h2 className="text-lg font-bold">{modal.type === 'create' ? 'Nuevo contrato' : modal.type === 'annex' ? 'Nuevo anexo (borrador)' : `Editar ${modal.contrato?.numero}`}</h2>
                 <p className="text-sm text-gray-500">Rellena los datos del contrato</p>
               </div>
               <button onClick={() => setModal(null)}><X size={20} /></button>
@@ -217,20 +259,21 @@ export default function SuperAdminContratos() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="label">Cliente *</label>
-                  <select {...register('clientId', { required: true })} className="input-field">
+                  <select {...register('clientId', { required: true, onChange: () => { setValue('licenseId',''); setValue('incluyeConsultoria',false) } })} className="input-field">
                     <option value="">Seleccionar cliente...</option>
                     {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="label">Licencia vinculada</label>
-                  <select {...register('licenseId')} className="input-field">
+                  <select {...register('licenseId', { onChange: e => { if (!licenses.some(l => String(l.id) === e.target.value && l.plan_code === 'empresa_premium')) setValue('incluyeConsultoria',false) } })} className="input-field">
                     <option value="">Sin vincular</option>
-                    {licenses.map(l => <option key={l.id} value={l.id}>{l.company_name} — {l.plan_name}</option>)}
+                    {licenses.filter(l=>String(l.client_id)===String(watch('clientId'))).map(l => <option key={l.id} value={l.id}>{l.company_name} — {l.plan_name}</option>)}
                   </select>
                 </div>
               </div>
 
+              <button type="button" className="btn-secondary" onClick={importLicense} disabled={!linkedLicense}>Importar datos de la licencia</button>
               {/* Fechas */}
               <div className="grid grid-cols-3 gap-4">
                 <div>
@@ -243,7 +286,8 @@ export default function SuperAdminContratos() {
                 </div>
                 <div>
                   <label className="label">Fecha fin</label>
-                  <input type="date" {...register('fechaFin')} className="input-field" />
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register('sinFechaFin')} />Sin fecha de fin</label>
+                  {!watch('sinFechaFin') && <input type="date" {...register('fechaFin', { validate:v=>watch('sinFechaFin') || Boolean(v) })} className="input-field" />}
                 </div>
               </div>
 
@@ -286,7 +330,9 @@ export default function SuperAdminContratos() {
                 <div className="grid grid-cols-3 gap-4 pt-2 border-t border-gray-200">
                   <div>
                     <label className="label">IVA aplicable (%)</label>
-                    <select {...register('ivaPorcentaje')} className="input-field">
+                    <select {...register('ivaPorcentaje', { required: true })} value={ivaPorcentaje ?? ''} className="input-field" required aria-label="IVA aplicable (%)">
+                      <option value="" disabled>Selecciona el IVA</option>
+                      {historicalVat && !VAT_OPTIONS.includes(historicalVat) && <option value={historicalVat}>{historicalVat}% — Guardado en el contrato</option>}
                       <option value="21">21% — España estándar</option>
                       <option value="10">10% — Reducido</option>
                       <option value="4">4% — Superreducido</option>
@@ -308,7 +354,7 @@ export default function SuperAdminContratos() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="label">Permanencia (meses)</label>
-                  <input type="number" {...register('permanenciaMeses')} className="input-field" />
+                  <input type="number" min="0" step="1" required aria-label="Permanencia (meses)" {...register('permanenciaMeses', { required: true, min: 0 })} className="input-field" />
                 </div>
                 <div>
                   <label className="label">Forma de pago</label>
@@ -324,12 +370,15 @@ export default function SuperAdminContratos() {
                   <input type="checkbox" {...register('incluyeAppcc')} className="w-4 h-4 accent-symbio-red" />
                   <span className="text-sm font-medium">Incluye módulo APPCC</span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer">
+                {canUseConsultoria ? <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" {...register('incluyeConsultoria')} className="w-4 h-4 accent-symbio-red" />
                   <span className="text-sm font-medium">Incluye módulo Consultoría</span>
-                </label>
+                </label> : <span className="text-sm text-gray-600">Consultoría: solo con licencia Enterprise vinculada.</span>}
               </div>
 
+              <AiLicenseSummary ai={aiSnapshot(modal.contrato?.cookinup_ai_snapshot)} title="Cookin’Up AI Esencial · Condiciones guardadas" />
+              <label className="label">Cookin’Up AI en el contrato<select {...register('cookinupAiAction')} className="input-field"><option value="keep">{modal.contrato?.cookinup_ai_snapshot ? 'Conservar condiciones guardadas' : 'Sin cambios / No incluir'}</option><option value="include">Copiar condiciones de la licencia vigente</option><option value="remove">No incluir complemento</option></select></label>
+              <p className="text-sm text-gray-600">Subtotal sin IA: {Number(watch('precioMensual') || 0).toFixed(2)} € · IA: {extraAI.toFixed(2)} € · Total mensual sin IVA: {(Number(watch('precioMensual') || 0) + extraAI).toFixed(2)} €. El total con IVA incluye el complemento una sola vez. Guarda y revisa antes de firmar.</p>
               {/* Firma */}
               <div className="bg-gray-50 rounded-lg p-4 space-y-3">
                 <label className="flex items-center gap-2 cursor-pointer">

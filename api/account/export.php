@@ -34,7 +34,7 @@ try{
     }
     $tenantTables=array_column(Database::all("SELECT DISTINCT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND COLUMN_NAME='client_id' ORDER BY TABLE_NAME"),'TABLE_NAME');
     foreach($tenantTables as $table){
-        if(isset($exportedTables[$table])||in_array($table,['account_deletion_surveys','activity_log'],true))continue;
+        if(isset($exportedTables[$table])||in_array($table,['account_deletion_surveys','activity_log','ai_entitlements','ai_interpretations','ai_interpretation_steps'],true))continue;
         $zip->addFromString('entidades/'.$table.'.json',json_encode(exportRows($table,'client_id',$clientId),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT));
     }
     $derived=[

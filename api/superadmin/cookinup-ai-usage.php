@@ -42,6 +42,7 @@ try {
     $sort = aiUsageParam('sort', 12, 'date');
     $dir = aiUsageParam('dir', 4, 'desc');
     if (!isset($sorts[$sort]) || !in_array($dir, ['asc','desc'], true)) throw new InvalidArgumentException('Orden inválido.');
+    $clientQuota = aiUsageParam('client_id',10);
     $parts = []; $params = [];
     if ($from) { $parts[] = 'l.created_at >= ?'; $params[] = $from->format('Y-m-d'); }
     if ($to) { $parts[] = 'l.created_at < ?'; $params[] = $to->modify('+1 day')->format('Y-m-d'); }
@@ -76,10 +77,16 @@ try {
     $offset = ($page-1)*$limit;
     $activity = Database::all('SELECT l.id,l.created_at,l.client_id,c.company_name,l.user_id,u.first_name,u.last_name,l.module,l.action,l.model,l.input_tokens,l.output_tokens,l.total_tokens,l.cost_estimated_eur,l.cost_tariff,l.cost_fx_date,l.cost_method,l.cost_sample_count,l.status FROM ai_usage_log l LEFT JOIN clients c ON c.id=l.client_id LEFT JOIN users u ON u.id=l.user_id AND u.client_id=l.client_id'.$where.' ORDER BY '.$order.' LIMIT '.$limit.' OFFSET '.$offset, $params);
     $fx = Database::get('SELECT MAX(rate_date) AS last_date FROM ai_ecb_usd_rates',[])['last_date'] ?? null;
+    $quotaTable=Database::get("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ai_interpretations'");
+    $quotaRows=null;
+    if ($quotaTable) {
+        $month=$calendar->format('Y-m-01'); $today=$calendar->format('Y-m-d');
+        $quotaRows=Database::all("SELECT c.id AS client_id,c.company_name,COALESCE(e.monthly_limit,200) AS monthly_limit,COALESCE(e.daily_limit,30) AS daily_limit,COALESCE(e.concurrency_limit,2) AS concurrency_limit,COALESCE(q.used,0) AS interpretations,COALESCE(q.reserved,0) AS reserved,COALESCE(q.today,0) AS today_used,COALESCE(q.blocked,0) AS blocked FROM clients c LEFT JOIN ai_entitlements e ON e.client_id=c.id LEFT JOIN (SELECT client_id,SUM(state='completed') AS used,SUM(state='reserved' AND updated_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 5 MINUTE)) AS reserved,SUM(reserved_at>=? AND (state='completed' OR (state='reserved' AND updated_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 5 MINUTE)))) AS today,SUM(state='rejected') AS blocked FROM ai_interpretations WHERE reserved_at>=? GROUP BY client_id) q ON q.client_id=c.id WHERE c.is_active=1 AND (e.client_id IS NOT NULL OR c.id=1)".($clientQuota!==''?' AND c.id=?':'')." ORDER BY (COALESCE(q.used,0)+COALESCE(q.reserved,0))/COALESCE(e.monthly_limit,200) DESC,c.id LIMIT 21",$clientQuota!==''?[$today,$month,(int)$clientQuota]:[$today,$month]);
+    }
     $db->exec('COMMIT');
     $more = [];
     foreach ($groups as $key=>$rows) { $more[$key] = count($rows)>20; $groups[$key] = array_slice($rows,0,20); }
-    Response::success(['period'=>$period,'selection'=>$selection,'groups'=>$groups,'more'=>$more,'trend'=>$trend,'activity'=>$activity,'page'=>$page,'pages'=>$pages,'limit'=>$limit,'timezone'=>'UTC','provider'=>'OpenAI','fx_date'=>$fx,'fx_stale'=>!$fx || $fx < $calendar->modify('-4 days')->format('Y-m-d')]);
+    Response::success(['period'=>$period,'selection'=>$selection,'groups'=>$groups,'more'=>$more,'trend'=>$trend,'activity'=>$activity,'page'=>$page,'pages'=>$pages,'limit'=>$limit,'timezone'=>'UTC','provider'=>'OpenAI','quota_clients'=>$quotaRows,'fx_date'=>$fx,'fx_stale'=>!$fx || $fx < $calendar->modify('-4 days')->format('Y-m-d')]);
 } catch (InvalidArgumentException $error) {
     Response::error($error->getMessage(), 422);
 } catch (Throwable $error) {

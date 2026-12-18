@@ -15,6 +15,8 @@ if($isSA){
     $c=Database::get("SELECT sc.*,c.company_name,c.nombre_comercial,c.tax_id,c.address,c.city,c.province,c.postal_code,c.country,c.phone,c.email,c.logo_url FROM symbio_contratos sc LEFT JOIN clients c ON sc.client_id=c.id WHERE sc.id=? AND sc.client_id=?",[$id,$clientId]);
 }
 if(!$c)Response::notFound('Contrato no encontrado');
+require_once __DIR__.'/../licenses/cookinup-ai-document.php';
+$aiSnapshot=AiDocument::decode($c['cookinup_ai_snapshot']??null);
 
 // Datos empresa SYMBIO (superadmin)
 try{$emp=Database::get('SELECT * FROM superadmin_empresa ORDER BY id LIMIT 1');}catch(Exception $e){$emp=null;}
@@ -115,7 +117,8 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
     </div>
   </div>
   <div class="header-right">
-    <div class="contrato-num"><?=xec($c['numero'])?></div>
+    <div class="contrato-num"><?=!empty($c['parent_contract_id'])?'Anexo · ':''?><?=xec($c['numero'])?></div>
+    <?php if(!empty($c['parent_contract_id'])): $parent=Database::get('SELECT numero FROM symbio_contratos WHERE id=? AND client_id=?',[$c['parent_contract_id'],$c['client_id']]); ?><div class="contrato-fecha">Documento original: <?=xec($parent['numero']??'No disponible')?></div><?php endif; ?>
     <div class="contrato-fecha">Fecha: <?=fD($c['fecha_contrato'])?></div>
     <?php if($c['firmado']): ?>
       <span class="badge-firmado">✓ FIRMADO — <?=fD($c['fecha_firma'])?></span>
@@ -170,13 +173,12 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
       <span><?=xec($c['plan_nombre']??'-')?></span>
     </div>
     <?php
-    $iva=floatval($c['iva_porcentaje']??21);
-    $mensualBase=floatval($c['precio_mensual']??0);
-    $anualBase=floatval($c['precio_anual']??0);
-    $ivaMensual=$mensualBase*$iva/100;
-    $ivaAnual=$anualBase*$iva/100;
-    $mensualTotal=$mensualBase+$ivaMensual;
-    $anualTotal=$anualBase+$ivaAnual;
+    $money=AiDocument::contractMoney($c);
+    $iva=$money['vat'];
+    $mensualBase=$money['monthly']; $anualBase=$money['annual'];
+    $mensualTotal=$money['monthly_with_vat']; $anualTotal=$money['annual_with_vat'];
+    $ivaMensual=$mensualTotal===null?null:round($mensualTotal-$mensualBase,2);
+    $ivaAnual=$anualTotal===null?null:round($anualTotal-$anualBase,2);
     ?>
     <div class="data-item highlight">
       <label>Total mensual (IVA incl.)</label>
@@ -188,15 +190,15 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
     </div>
     <?php if($c['precio_mensual_base']??null): ?>
     <div class="data-item">
-      <label>Precio base por restaurante</label>
-      <span><?=fE($c['precio_mensual_base'])?>/restaurante/mes</span>
+      <label>Precio unitario del plan</label>
+      <span><?=fE($c['precio_mensual_base'])?>/mes</span>
     </div>
     <?php endif; ?>
     <?php
     $precioBase=$c['precio_mensual_base']??null;
     $precioAppcc=$c['incluye_appcc']?($c['precio_appcc']??25):0;
     $precioConsultoria=$c['incluye_consultoria']?($c['precio_consultoria_mod']??18):0;
-    if($precioBase||$precioAppcc||$precioConsultoria):
+    if($precioBase||$precioAppcc||$precioConsultoria||$aiSnapshot):
     ?>
     <div class="data-item full" style="background:#fff8f0;border:1px solid #f39c12;border-radius:6px;padding:8px 12px;margin-top:4px;">
       <label style="color:#e67e22;">Desglose del precio</label>
@@ -205,12 +207,14 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
         $nRest=$c['max_restaurantes']??0;
         $restLabel=$nRest>0?"$nRest restaurante".($nRest>1?'s':''):'Ilimitados';
         ?>
-        <?php if($precioBase): ?><div>Plan base: <strong><?=fE($precioBase)?>/restaurante/mes</strong> × <?=$restLabel?></div><?php endif; ?>
+        <?php if($precioBase): ?><div>Plan base: <strong><?=fE($precioBase)?>/mes</strong></div><?php endif; ?>
         <?php if($precioAppcc): ?><div>Módulo APPCC: <strong>+<?=fE($precioAppcc)?>/restaurante/mes</strong></div><?php endif; ?>
         <?php if($precioConsultoria): ?><div>Módulo Consultoría: <strong>+<?=fE($precioConsultoria)?>/mes</strong></div><?php endif; ?>
+        <?php if($aiSnapshot): ?><div><strong>Cookin’Up AI Esencial:</strong> <?=xec(AiDocument::describe($aiSnapshot))?></div><?php endif; ?>
+        <div>Subtotal pactado sin IA: <strong><?=fE($c['precio_mensual'])?>/mes</strong> · incluye APPCC y Consultoría cuando figuran contratados.</div>
         <div style="border-top:1px solid #f39c12;margin-top:4px;padding-top:4px;">
           <div>Base imponible mensual: <strong><?=fE($mensualBase)?>/mes</strong></div>
-          <?php if($iva>0): ?><div>IVA (<?=$iva?>%): <strong>+<?=fE($ivaMensual)?>/mes</strong></div><?php else: ?><div style="color:#27ae60">Operación exenta de IVA (0%)</div><?php endif; ?>
+          <?php if($iva>0): ?><div>IVA (<?=$iva?>%): <strong>+<?=fE($ivaMensual)?>/mes</strong></div><?php elseif($iva===null): ?><div>IVA no indicado</div><?php else: ?><div>IVA: 0%</div><?php endif; ?>
           <div style="font-weight:700;color:#c0392b;margin-top:2px;">Total mensual c/IVA: <?=fE($mensualTotal)?>/mes</div>
         </div>
         <?php if($anualBase>0): ?>
@@ -224,8 +228,8 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
     </div>
     <?php endif; ?>
     <div class="data-item">
-      <label>Precio anual</label>
-      <span><?=fE($c['precio_anual'])?></span>
+      <label>Precio anual sin IVA</label>
+      <span><?=fE($anualBase)?></span>
     </div>
     <div class="data-item">
       <label>Nº de establecimientos</label>
@@ -241,7 +245,7 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
     </div>
     <div class="data-item">
       <label>IVA aplicable</label>
-      <span><?php echo $iva>0?$iva.'%':'0% — Exento';?></span>
+      <span><?php echo $iva===null?'No consta':$iva.'%';?></span>
     </div>
     <div class="data-item">
       <label>Permanencia mínima</label>

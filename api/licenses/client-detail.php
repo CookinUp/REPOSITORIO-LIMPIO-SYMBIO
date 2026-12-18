@@ -9,9 +9,13 @@ if(!$client)Response::notFound('Cliente no encontrado');
 
 $license=Database::get("SELECT l.*,p.name as plan_name,p.code as plan_code,p.max_users,COALESCE(l.max_restaurants,p.max_restaurants) as effective_max_restaurants,COALESCE(l.price_monthly,p.price_monthly) as effective_price_monthly,COALESCE(l.price_yearly,p.price_yearly) as effective_price_yearly FROM licenses l JOIN plans p ON l.plan_id=p.id WHERE l.client_id=? ORDER BY l.created_at DESC LIMIT 1",[$clientId]);
 
-$contract=null;$contractDiscrepancies=[];
+require_once __DIR__.'/cookinup-ai-document.php';
+$cookinupAi=AiDocument::current($clientId);
+$contract=null;$contractDiscrepancies=[];$contractMoney=null;$licenseMoney=null;
 try{
-    $contract=Database::get("SELECT sc.* FROM symbio_contratos sc WHERE sc.client_id=? ORDER BY (sc.license_id=? ) DESC,sc.created_at DESC LIMIT 1",[$clientId,(int)($license['id']??0)]);
+    [$contract,$contractHistory]=AiDocument::contractSelection($clientId);
+    $contractMoney=$contract?AiDocument::contractMoney($contract):null;
+    $licenseMoney=$license?AiDocument::licenseMoney($license,$cookinupAi,$contract):null;
     if($contract&&$license){
         $addDiscrepancy=function(string $field,string $label,$licenseValue,$contractValue)use(&$contractDiscrepancies):void{
             if($contractValue===null||$contractValue==='')return;
@@ -23,8 +27,10 @@ try{
 
         if(!empty($contract['license_id'])&&(int)$contract['license_id']!==(int)$license['id'])$addDiscrepancy('license_id','Licencia vinculada',(int)$license['id'],(int)$contract['license_id']);
         if(!empty($contract['plan_nombre'])&&$normalize($contract['plan_nombre'])!==$normalize($license['plan_name']))$addDiscrepancy('plan','Plan',$license['plan_name'],$contract['plan_nombre']);
-        if($contract['precio_mensual']!==null&&$moneyDifferent($license['effective_price_monthly'],$contract['precio_mensual']))$addDiscrepancy('price_monthly','Precio mensual',$license['effective_price_monthly'],$contract['precio_mensual']);
-        if($contract['precio_anual']!==null&&$moneyDifferent($license['effective_price_yearly'],$contract['precio_anual']))$addDiscrepancy('price_yearly','Precio anual',$license['effective_price_yearly'],$contract['precio_anual']);
+        foreach (['monthly'=>'mensual','annual'=>'anual'] as $key=>$label) {
+            $left=$licenseMoney[$key]; $right=$contractMoney[$key];
+            if ($left!==null && $right!==null && $moneyDifferent($left,$right)) $addDiscrepancy('price_'.$key,'Total '.$label.' sin IVA (con complementos)',$left,$right);
+        }
         if($contract['max_restaurantes']!==null&&(int)$license['effective_max_restaurants']!==(int)$contract['max_restaurantes'])$addDiscrepancy('max_restaurants','Máximo de restaurantes',$license['effective_max_restaurants'],$contract['max_restaurantes']);
         if($contract['incluye_appcc']!==null&&(int)($license['mod_appcc_registros']??0)!==(int)$contract['incluye_appcc'])$addDiscrepancy('appcc','Módulo APPCC',(int)($license['mod_appcc_registros']??0),(int)$contract['incluye_appcc']);
         if($contract['incluye_consultoria']!==null&&(int)($license['mod_consultoria']??0)!==(int)$contract['incluye_consultoria'])$addDiscrepancy('consultoria','Módulo Consultoría',(int)($license['mod_consultoria']??0),(int)$contract['incluye_consultoria']);
@@ -47,4 +53,4 @@ $stats=[
     'total_restaurants'=>count($restaurants),'total_users'=>count($users),
 ];
 
-Response::success(['client'=>$client,'license'=>$license,'contract'=>$contract,'contractDiscrepancies'=>$contractDiscrepancies,'users'=>$users,'restaurants'=>$restaurants,'businessClients'=>$businessClients,'stats'=>$stats]);
+Response::success(['cookinup_ai'=>$cookinupAi,'client'=>$client,'license'=>$license,'contract'=>$contract,'contract_money'=>$contractMoney,'license_money'=>$licenseMoney,'contract_history'=>$contractHistory??[],'contractDiscrepancies'=>$contractDiscrepancies,'users'=>$users,'restaurants'=>$restaurants,'businessClients'=>$businessClients,'stats'=>$stats]);

@@ -1,10 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import useAuthStore from '../../hooks/useAuthStore'
 import api from '../../utils/api'
 
-export function isImporterPilotUser(user) {
-  return Boolean(user && user.role !== 'superadmin' && String(user.client_id ?? user.clientId) === '1')
+export function useImporterEntitlement() {
+  const user = useAuthStore(state => state.user)
+  const [result, setResult] = useState(null)
+  const [revision, reload] = useState(0)
+  useEffect(() => {
+    if (!user || user.role === 'superadmin') return
+    const ctrl = new AbortController()
+    api.get('/cookinup-ai/entitlement', { signal:ctrl.signal }).then(({data}) => setResult({id:user.id,data})).catch(() => {
+      if (!ctrl.signal.aborted) setResult({id:user.id,data:{error:true}})
+    })
+    return () => ctrl.abort()
+  }, [user, revision])
+  return [user && result?.id === user.id ? result.data : null, () => reload(v=>v+1)]
 }
 
 const sources = [['file', 'Subir archivo'], ['camera', 'Capturar fotografía'], ['text', 'Pegar texto']]
@@ -142,24 +153,33 @@ export default function IntelligentImporterPage() {
   const [word, setWord] = useState(null)
   const wordSelected = source === 'file' && /\.docx$/i.test(document?.name ?? '')
   const [recipes, setRecipes] = useState(null)
-  if (!isImporterPilotUser(user)) return <Navigate to="/cookinup-ai" replace />
+  const [quota, reloadQuota] = useImporterEntitlement()
+  const interpretation = useRef(null)
+  const inFlight = useRef(false)
+  if (!quota) return <p role="status" className="card">Comprobando acceso al importador…</p>
+  if (quota.error) return <div className="card" role="alert">No se pudo comprobar la cuota. <button className="btn-secondary" onClick={reloadQuota}>Reintentar</button></div>
+  if (!quota.enabled) return <Navigate to="/cookinup-ai" replace />
 
   async function submit(event) {
     event.preventDefault()
-    if (busy || !confirmed) return
+    if (inFlight.current || !confirmed) return
     const section = event.nativeEvent.submitter?.dataset?.section
     setError('')
     if (!word) setRecipes(null)
     if (source !== 'camera' && document && document.size > 7 * 1024 * 1024) { setError('El archivo supera 7 MiB.'); return }
     if (source === 'text' && new TextEncoder().encode(text.trim()).length > 24000) { setError('El texto supera el límite. Divide el documento en bloques más pequeños.'); return }
     const body = new FormData()
+    inFlight.current = true
     setBusy(true)
     try {
+      if (!interpretation.current) interpretation.current = crypto.randomUUID()
+      body.set('request_id', interpretation.current)
       if (wordSelected && !word) {
         body.set('document', document)
         body.set('confirm_external_processing', '1')
         const { data } = await api.post('/cookinup-ai/recipe-preview?mode=read-word', body)
         if (!data?.success || typeof data.text !== 'string' || !Array.isArray(data.photos)) throw new Error('No se pudo leer el Word.')
+        interpretation.current = data.request_id
         setWord(data)
         return
       }
@@ -169,6 +189,9 @@ export default function IntelligentImporterPage() {
         if (!block || new TextEncoder().encode(block).length > 8000) throw new Error('Selecciona en el cuadro un bloque de hasta 8.000 bytes, sin cortar una receta.')
         if (word.processed?.includes(block)) throw new Error('Ese bloque ya se procesó. Selecciona otro para evitar repetir recetas.')
         body.set('text', block)
+        body.set('word_original', word.text)
+        body.set('word_signature', word.signature)
+        body.set('word_expires', String(word.expires))
       }
       else if (source === 'text') body.set('text', text)
       else body.set('document', source === 'camera' ? await prepareCameraImage(document) : document)
@@ -190,6 +213,8 @@ export default function IntelligentImporterPage() {
       if (section !== undefined) setSourceFeedback(prev => ({ ...prev, [section]: message }))
       else setError(message)
     } finally {
+      inFlight.current = false
+      reloadQuota()
       setBusy(false)
     }
   }
@@ -200,16 +225,22 @@ export default function IntelligentImporterPage() {
       <h1 className="mt-2 text-2xl font-bold text-symbio-black">Importador Inteligente</h1>
       <p className="mt-1 text-gray-600">Piloto técnico · Revisa las recetas detectadas y guarda solo las que elijas.</p>
     </header>
+    <section className="card text-sm" aria-label="Cuota de interpretaciones">
+      <p><strong>{quota.month_used} de {quota.month_limit}</strong> interpretaciones mensuales usadas o en curso · {quota.month_remaining} disponibles · {quota.day_remaining} disponibles hoy.</p>
+      <p>Renovación mensual: {quota.reset} (UTC).</p>
+      {quota.warn && <p className="mt-2 font-semibold text-symbio-red">Has alcanzado al menos el 80 % del límite mensual o diario.</p>}
+      {(!quota.month_remaining || !quota.day_remaining) && <p className="mt-2">Has alcanzado el límite de interpretaciones incluido en tu licencia. Contacta con el administrador para solicitar una ampliación.</p>}
+    </section>
     <form className="card space-y-4" onSubmit={submit} aria-busy={busy}>
       <fieldset disabled={busy} className="space-y-4">
         <legend className="mb-3 font-semibold">Origen del documento</legend>
         <div className="flex flex-wrap gap-3">{sources.map(([value, label]) => <label key={value} className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
-          <input type="radio" name="source" checked={source === value} onChange={() => { setSource(value); setWord(null); setSourceFeedback({}); setDocument(null); setConfirmed(false); setRecipes(null); setError('') }} />{label}
+          <input type="radio" name="source" checked={source === value} onChange={() => { interpretation.current = null; setSource(value); setWord(null); setSourceFeedback({}); setDocument(null); setConfirmed(false); setRecipes(null); setError('') }} />{label}
         </label>)}</div>
         {source === 'text' ? <label className="block font-semibold">Texto de la receta
-          <textarea className="input-field mt-1" rows={8} value={text} onChange={e => { setText(e.target.value); setRecipes(null) }} required />
+          <textarea className="input-field mt-1" rows={8} value={text} onChange={e => { interpretation.current = null; setText(e.target.value); setRecipes(null) }} required />
         </label> : <label className="block font-semibold">{source === 'camera' ? 'Foto de la receta' : 'Archivo de la receta'}
-          <input key={source} type="file" accept={source === 'camera' ? 'image/jpeg,image/png' : '.pdf,.docx,.xlsx,.jpg,.jpeg,.png'} capture={source === 'camera' ? 'environment' : undefined} className="input-field mt-1" required onChange={e => { setWord(null); setSourceFeedback({}); setDocument(e.target.files?.[0] ?? null); setRecipes(null) }} />
+          <input key={source} type="file" accept={source === 'camera' ? 'image/jpeg,image/png' : '.pdf,.docx,.xlsx,.jpg,.jpeg,.png'} capture={source === 'camera' ? 'environment' : undefined} className="input-field mt-1" required onChange={e => { setWord(null); setSourceFeedback({}); interpretation.current = null; setDocument(e.target.files?.[0] ?? null); setRecipes(null) }} />
         </label>}
         <p className="text-sm text-gray-600">PDF de hasta cinco páginas, DOCX, XLSX de una sola hoja, JPG o PNG. Archivos: máximo 7 MiB, sujeto al límite de DEV. Las fotos de cámara se comprimen antes de enviarse. En Word puedes seleccionar y procesar bloques sin volver a subir el documento.</p>
         {word && <div className="space-y-2">

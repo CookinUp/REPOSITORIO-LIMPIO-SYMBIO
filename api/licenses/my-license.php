@@ -26,6 +26,7 @@ if($license['status']==='demo'){
 $license['demo_days_total']=7;
 $license['demo_days_left']=$license['status']==='demo'?$daysLeft:null;
 
-$contrato=null;
-try{$contrato=Database::get("SELECT * FROM symbio_contratos WHERE client_id=? ORDER BY created_at DESC LIMIT 1",[$clientId]);}catch(Exception $e){}
-Response::success(['license'=>$license,'daysLeft'=>$daysLeft,'contrato'=>$contrato]);
+require_once __DIR__.'/cookinup-ai-document.php';
+[$contrato,$contractHistory]=AiDocument::contractSelection($clientId);
+$cookinupAi=AiDocument::current($clientId);
+Response::success(['cookinup_ai'=>$cookinupAi,'license'=>$license,'daysLeft'=>$daysLeft,'contrato'=>$contrato,'contract_money'=>$contrato?AiDocument::contractMoney($contrato):null,'contract_history'=>$contractHistory]);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Search, CheckCircle, XCircle, Trash2, ChevronLeft, ChevronRight, RefreshCw, Edit2, X, Eye, Users, Package, Truck, BookOpen, Phone, Mail, Globe, Building2, MapPin, FileText, BookMarked, UserCheck, CreditCard, AlertTriangle } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
+import AiLicenseSummary, { aiSnapshot } from '../cookinup-ai/AiLicenseSummary'
 import api from '../../utils/api'
 import Pagination from '../../components/shared/Pagination'
 
@@ -18,7 +19,7 @@ const formatMoney = value => value === null || value === undefined || value === 
 const formatDate = value => value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('es-ES') : '—'
 const formatComparisonValue = (field, value) => {
   if (value === null || value === undefined || value === '') return '—'
-  if (['price_monthly', 'price_yearly'].includes(field)) return formatMoney(value)
+  if (['price_monthly', 'price_annual', 'price_yearly'].includes(field)) return formatMoney(value)
   if (['start_date', 'end_date'].includes(field)) return formatDate(value)
   if (['appcc', 'consultoria'].includes(field)) return Number(value) === 1 ? 'Incluido' : 'No incluido'
   if (field === 'max_restaurants') return Number(value) === -1 ? 'Ilimitado' : String(value)
@@ -30,10 +31,11 @@ export default function SuperAdminLicenses() {
   const [search, setSearch] = useState(''); const [status, setStatus] = useState(''); const [page, setPage] = useState(1); const [loading, setLoading] = useState(true)
   const [modal, setModal] = useState(null); const [saving, setSaving] = useState(false)
   const [detailModal, setDetailModal] = useState(null); const [detailData, setDetailData] = useState(null); const [loadingDetail, setLoadingDetail] = useState(false)
+  const [aiAvailable, setAiAvailable] = useState(false)
   const limit = 20
   const { register, handleSubmit, reset, watch, formState: { errors } } = useForm()
 
-  const load = () => { setLoading(true); api.get('/licenses', { params: { search, status, page, limit } }).then(r => { setLicenses(r.data.licenses || []); setTotal(r.data.total || 0); setStats(r.data.stats || {}) }).catch(() => {}).finally(() => setLoading(false)) }
+  const load = () => { setLoading(true); api.get('/licenses', { params: { search, status, page, limit } }).then(r => { setLicenses(r.data.licenses || []); setTotal(r.data.total || 0); setStats(r.data.stats || {}); setAiAvailable(r.data.cookinup_ai_settings_available === true) }).catch(() => {}).finally(() => setLoading(false)) }
   useEffect(() => { load() }, [search, status, page])
 
   const openDetail = async (lic) => {
@@ -51,7 +53,7 @@ export default function SuperAdminLicenses() {
 
   const openActivate = (lic) => { reset({ planCode: lic.plan_code || 'basic', billingCycle: 'monthly', notes: '' }); setModal({ type: 'activate', license: lic }) }
   
-  const openEdit = (lic) => { reset({ planCode: lic.plan_code, status: lic.status, billingCycle: lic.billing_cycle || 'monthly', notes: lic.notes || '', demoEndsAt: lic.demo_ends_at ? lic.demo_ends_at.substring(0,10) : '', currentPeriodEnd: lic.current_period_end ? lic.current_period_end.substring(0,10) : '', isPerpetual: !lic.current_period_end && lic.status === 'active', maxRestaurants: lic.max_restaurants ?? '', modConsultoria: !!lic.mod_consultoria, precioConsultoria: lic.precio_consultoria || 18, modAppccRegistros: !!lic.mod_appcc_registros, precioAppccRegistros: lic.precio_appcc_registros || 25, priceMonthly: lic.price_monthly ?? '', priceYearly: lic.price_yearly ?? '' }); setModal({ type: 'edit', license: lic }) }
+  const openEdit = (lic) => { reset({ planCode: lic.plan_code, status: lic.status, billingCycle: lic.billing_cycle || 'monthly', notes: lic.notes || '', demoEndsAt: lic.demo_ends_at ? lic.demo_ends_at.substring(0,10) : '', currentPeriodEnd: lic.current_period_end ? lic.current_period_end.substring(0,10) : '', isPerpetual: !lic.current_period_end && lic.status === 'active', maxRestaurants: lic.max_restaurants ?? '', modConsultoria: !!lic.mod_consultoria, precioConsultoria: lic.precio_consultoria || 18, modAppccRegistros: !!lic.mod_appcc_registros, precioAppccRegistros: lic.precio_appcc_registros || 25, priceMonthly: lic.price_monthly ?? '', priceYearly: lic.price_yearly ?? '', cookinupAi: { status: 'not_contracted', mode: Number(lic.client_id) === 1 ? 'test' : 'commercial', monthly_price_eur: '15.00', monthly_limit: 200, daily_limit: 30, concurrency_limit: 2, ...lic.cookinup_ai, open_ended: !lic.cookinup_ai?.ends_on, starts_on: lic.cookinup_ai?.starts_on ?? '', ends_on: lic.cookinup_ai?.ends_on ?? '' } }); setModal({ type: 'edit', license: lic }) }
 
   const onActivate = async (data) => { setSaving(true); try { await api.put(`/licenses/activate/${modal.license.id}`, data); toast.success(`Licencia activada`); setModal(null); load() } catch (err) { toast.error(err.response?.data?.error || 'Error') } finally { setSaving(false) } }
   const onEdit = async (data) => {
@@ -69,6 +71,8 @@ export default function SuperAdminLicenses() {
         priceMonthly: data.priceMonthly === '' ? null : Number(data.priceMonthly),
         priceYearly: data.priceYearly === '' ? null : Number(data.priceYearly),
       }
+      if (!aiAvailable || (!modal.license.cookinup_ai && data.cookinupAi?.status === 'not_contracted')) delete payload.cookinupAi
+      if (payload.cookinupAi?.open_ended) payload.cookinupAi = { ...payload.cookinupAi, ends_on: '' }
       await api.put(`/licenses/${modal.license.id}`, payload)
       toast.success('Licencia actualizada'); setModal(null); load()
     } catch (err) { toast.error(err.response?.data?.error || 'Error al actualizar la licencia') }
@@ -187,7 +191,7 @@ export default function SuperAdminLicenses() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-gray-400 text-xs">Precio/mes</p>
+                        <p className="text-gray-400 text-xs">Tarifa base mensual</p>
                         <p className="font-semibold">{detailModal.price_monthly > 0 ? `${parseFloat(detailModal.price_monthly).toFixed(2)} €` : 'Coste 0'}</p>
                       </div>
                       <div>
@@ -210,9 +214,13 @@ export default function SuperAdminLicenses() {
                     {detailModal.notes && <p className="text-xs text-gray-400 mt-3 border-t border-gray-700 pt-3">{detailModal.notes}</p>}
                   </div>
 
+                  <AiLicenseSummary ai={detailData.cookinup_ai} title="Cookin’Up AI Esencial · Licencia actual" />
+                  <AiLicenseSummary ai={aiSnapshot(detailData.contract?.cookinup_ai_snapshot)} title="Cookin’Up AI Esencial · Condiciones del contrato" />
+                  {detailData.license_money && <section className="rounded-xl border border-symbio-beige-dark bg-symbio-beige p-4 text-sm"><p className="font-semibold">Totales de la licencia con complementos · sin IVA</p><p>{formatMoney(detailData.license_money.monthly)} / mes · {formatMoney(detailData.license_money.annual)} / año</p>{detailData.license_money.monthly_addons == null && <p>No hay un número finito de restaurantes para calcular el importe comparable.</p>}</section>}
                   {/* Contrato del cliente */}
                   {detailData.contract && (() => {
                     const contract = detailData.contract
+                    const contractMoney = detailData.contract_money
                     const discrepancies = detailData.contractDiscrepancies || []
                     return <div className="bg-white border border-gray-200 rounded-xl p-4">
                       <div className="flex items-start justify-between gap-3 mb-3">
@@ -227,8 +235,8 @@ export default function SuperAdminLicenses() {
                       {discrepancies.length === 0 && <div className="bg-green-50 border border-green-200 rounded-lg px-3 py-2 mb-4 text-xs text-green-700 flex items-center gap-2"><CheckCircle size={14}/>Los datos comparables coinciden con la licencia.</div>}
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
                         <div><p className="text-xs text-gray-500">Plan contractual</p><p className="font-medium">{contract.plan_nombre || '—'}</p></div>
-                        <div><p className="text-xs text-gray-500">Precio mensual</p><p className="font-medium">{formatMoney(contract.precio_mensual)}</p></div>
-                        <div><p className="text-xs text-gray-500">Precio anual</p><p className="font-medium">{formatMoney(contract.precio_anual)}</p></div>
+                        <div><p className="text-xs text-gray-500">Total mensual sin IVA</p><p className="font-medium">{formatMoney(contractMoney?.monthly)}</p></div>
+                        <div><p className="text-xs text-gray-500">Total anual sin IVA</p><p className="font-medium">{formatMoney(contractMoney?.annual)}</p></div>
                         <div><p className="text-xs text-gray-500">IVA</p><p className="font-medium">{contract.iva_porcentaje == null ? '—' : `${Number(contract.iva_porcentaje).toFixed(2)} %`}</p></div>
                         <div><p className="text-xs text-gray-500">Restaurantes</p><p className="font-medium">{Number(contract.max_restaurantes) === -1 ? 'Ilimitados' : (contract.max_restaurantes ?? '—')}</p></div>
                         <div><p className="text-xs text-gray-500">Permanencia</p><p className="font-medium">{contract.permanencia_meses == null ? '—' : `${contract.permanencia_meses} meses`}</p></div>
@@ -480,6 +488,26 @@ export default function SuperAdminLicenses() {
                  <p className="text-xs text-green-700 mt-1">Registros de temperaturas, limpieza, aceites, plagas... 25€/restaurante/mes</p>
                </div>
 
+               <section className="rounded-xl border border-symbio-beige-dark p-3 space-y-3">
+                 <h3 className="font-bold">Cookin’Up AI Esencial</h3>
+                 {!aiAvailable ? <p className="text-sm text-gray-600">Configuración no disponible: falta instalar la migración del complemento.</p> : <>
+                   <p className="text-xs text-gray-600">Este bloque guarda condiciones. Todavía no habilita el acceso ni aplica cuotas o cargos.</p>
+                   <div className="grid gap-3 sm:grid-cols-2">
+                     <label className="text-sm">Contratación y estado<select className="input-field" {...register('cookinupAi.status')}><option value="not_contracted">No contratado</option><option value="active">Contratado · Activo</option><option value="suspended">Contratado · Suspendido</option><option value="cancelled">Cancelado</option></select></label>
+                     <label className="text-sm">Modalidad<select className="input-field" {...register('cookinupAi.mode')}>
+                       {Number(modal.license.client_id) !== 1 && <option value="commercial">Comercial</option>}<option value="test">Pruebas</option>
+                     </select></label>
+                     <label className="text-sm">Precio de referencia (€ al mes, sin IVA)<input className="input-field" type="number" min="0" step="0.01" {...register('cookinupAi.monthly_price_eur')} /></label>
+                     <label className="text-sm">Interpretaciones mensuales<input className="input-field" type="number" min="1" {...register('cookinupAi.monthly_limit')} /></label>
+                     <label className="text-sm">Interpretaciones diarias<input className="input-field" type="number" min="1" {...register('cookinupAi.daily_limit')} /></label>
+                     <label className="text-sm">Procesos simultáneos<input className="input-field" type="number" min="1" {...register('cookinupAi.concurrency_limit')} /></label>
+                     <label className="text-sm">Inicio<input className="input-field" type="date" {...register('cookinupAi.starts_on')} /></label>
+                     <div className="space-y-1"><label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register('cookinupAi.open_ended')} />Sin fecha de fin</label>{!watch('cookinupAi.open_ended') && <label className="text-sm">Fin<input className="input-field" type="date" {...register('cookinupAi.ends_on', { required: !watch('cookinupAi.open_ended') })} />{errors.cookinupAi?.ends_on && <span className="text-red-700">Indica una fecha de fin.</span>}</label>}</div>
+                   </div>
+                   <p className="text-sm">Importador Inteligente · Única herramienta incluida en Esencial. Las demás no se habilitan.</p>
+                   {watch('cookinupAi.mode') === 'test' && <p className="text-sm font-semibold">Modalidad de pruebas: sin importe facturable. El precio de referencia se conserva.</p>}
+                 </>}
+               </section>
                <div><label className="label">Notas internas</label><textarea {...register('notes')} rows={2} placeholder="Ej: Pago recibido..." className="input-field resize-none" /></div>
                <div className="flex gap-3 pt-2"><button type="button" onClick={() => setModal(null)} className="btn-secondary flex-1">Cancelar</button><button type="submit" disabled={saving} className="btn-primary flex-1">{saving ? <div className="spinner w-5 h-5" /> : 'Guardar cambios'}</button></div>
              </form>

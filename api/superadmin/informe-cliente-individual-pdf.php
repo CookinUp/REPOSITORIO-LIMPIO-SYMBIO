@@ -15,6 +15,14 @@ if(!$client)Response::notFound('Cliente no encontrado');
 // Licencia
 $license=Database::get("SELECT l.*,p.name as plan_name,p.code as plan_code,COALESCE(l.price_monthly,p.price_monthly) as price_monthly,COALESCE(l.price_yearly,p.price_yearly) as price_yearly FROM licenses l JOIN plans p ON l.plan_id=p.id WHERE l.client_id=? ORDER BY l.created_at DESC LIMIT 1",[$clientId]);
 
+require_once __DIR__.'/../licenses/cookinup-ai-document.php';
+$aiCurrent=AiDocument::current($clientId);
+[$contract]=AiDocument::contractSelection($clientId);
+$contractTotals=$contract?AiDocument::contractMoney($contract):null;
+$licenseTotals=$license?AiDocument::licenseMoney($license,$aiCurrent,$contract):null;
+$documentMoney=static fn($value)=>$value===null?'No disponible':number_format((float)$value,2,',','.').' €';
+$contractAi=$contract?AiDocument::decode($contract['cookinup_ai_snapshot']??null):null;
+
 // Restaurantes
 $restaurants=Database::all("SELECT * FROM restaurants WHERE client_id=? ORDER BY name",[$clientId]);
 
@@ -135,7 +143,7 @@ tr:nth-child(even) td{background:#fafafa;}
   <div class='grid'>
     <div class='item'><p>Plan</p><p>".xe($license['plan_name'])."</p></div>
     <div class='item'><p>Estado</p><p style='color:$licColor'>$licStatus</p></div>
-    <div class='item'><p>Precio/mes</p><p>".((float)$license['price_monthly']>0?f2($license['price_monthly']).' €':'Coste 0')."</p></div>
+    <div class='item'><p>Tarifa base mensual</p><p>".((float)$license['price_monthly']>0?f2($license['price_monthly']).' €':'Coste 0')."</p></div>
     <div class='item'><p>Facturación</p><p>".($license['billing_cycle']==='yearly'?'Anual':'Mensual')."</p></div>
     <div class='item'><p>Inicio</p><p>".($license['created_at']?date('d/m/Y',strtotime($license['created_at'])):'—')."</p></div>
     <div class='item'><p>Vence</p><p>".($license['current_period_end']?date('d/m/Y',strtotime($license['current_period_end'])):'∞')."</p></div>
@@ -144,6 +152,11 @@ tr:nth-child(even) td{background:#fafafa;}
     <div class='item'><p>Máx. restaurantes</p><p>".($license['max_restaurants']==-1?'∞':($license['max_restaurants']??'—'))."</p></div>
   </div>
 </div>":'')."
+
+".($aiCurrent ? '<h2>Cookin’Up AI Esencial</h2><p>'.xe(AiDocument::describe($aiCurrent)).'</p>' : '')."
+
+".($licenseTotals ? '<h2>Totales comparables de la licencia</h2><p>Con complementos, sin IVA: '.$documentMoney($licenseTotals['monthly']).' / mes · '.$documentMoney($licenseTotals['annual']).' / año</p>' : '')."
+".($contractTotals ? '<h2>Contrato del cliente · '.xe($contract['numero']).'</h2><p>Con complementos, sin IVA: '.$documentMoney($contractTotals['monthly']).' / mes · '.$documentMoney($contractTotals['annual']).' / año</p><p>Con IVA: '.$documentMoney($contractTotals['monthly_with_vat']).' / mes · '.$documentMoney($contractTotals['annual_with_vat']).' / año</p>'.($contractAi?'<p>Cookin’Up AI: '.xe(AiDocument::describe($contractAi)).'</p>':'') : '')."
 
 ".($restaurants?"
 <h2>🏪 Restaurantes (".count($restaurants).")</h2>

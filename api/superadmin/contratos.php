@@ -3,6 +3,41 @@ require_once __DIR__.'/../config/bootstrap.php';
 $user=Auth::authenticate();
 if($user['role']!=='superadmin')Response::forbidden('Solo superadmin');
 $method=$_SERVER['REQUEST_METHOD'];
+require_once __DIR__.'/../licenses/cookinup-ai-document.php';
+if(in_array($method,['POST','PUT'],true) && !Database::get("SELECT id FROM users WHERE id=? AND is_active=1 AND role='superadmin'",[(int)$user['id']])) Response::forbidden('Solo SuperAdmin');
+function contractAi(array $body, ?array $old=null): ?string {
+    $client=(int)($body['clientId']??0); $license=(int)($body['licenseId']??0);
+    if ($client<1) Response::error('Selecciona un cliente.',422);
+    $linked=$license ? Database::get('SELECT l.id,p.code FROM licenses l JOIN plans p ON p.id=l.plan_id WHERE l.id=? AND l.client_id=?',[$license,$client]) : null;
+    if ($license && !$linked) Response::error('La licencia vinculada no pertenece al cliente seleccionado.',422);
+    if (!empty($body['incluyeConsultoria']) && ($linked['code']??null)!=='empresa_premium') Response::error('Consultoría solo está disponible con una licencia Enterprise vinculada.',422);
+    if (!array_key_exists('includeCookinupAi',$body)) {
+        if (($old['cookinup_ai_snapshot']??null) && $client!==(int)$old['client_id']) Response::error('No se puede transferir el complemento de otro cliente.',422);
+        return $old['cookinup_ai_snapshot']??null;
+    }
+    if (!empty($body['firmado'])) Response::error('Guarda y revisa el borrador antes de firmarlo.',422);
+    try { return AiDocument::snapshot($client,$body['includeCookinupAi'],false); }
+    catch(InvalidArgumentException $error) { Response::error($error->getMessage(),422); }
+}
+
+
+function contractDates(array $body): array {
+    foreach (['fechaContrato','fechaInicio','fechaFin','fechaFirma'] as $key) {
+        $v=$body[$key]??null;
+        if ($v===null || $v==='') { $body[$key]=null; continue; }
+        if (!is_string($v)||!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/',$v,$m)||!checkdate((int)$m[2],(int)$m[3],(int)$m[1])) Response::error('Fecha no válida: '.$key,422);
+    }
+    if ($body['fechaFin'] && $body['fechaInicio'] && $body['fechaFin']<$body['fechaInicio']) Response::error('El fin no puede ser anterior al inicio.',422);
+    foreach (['precioMensualBase','precioMensual','precioAnual','precioAppcc','precioConsultoriaMod','ivaPorcentaje'] as $key) {
+        if (($body[$key]??null)==='') $body[$key]=null;
+    }
+    if (array_key_exists('permanenciaMeses',$body)) {
+        $months=filter_var($body['permanenciaMeses'],FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>2147483647]]);
+        if ($months===false) Response::error('La permanencia debe ser un número entero de meses, desde 0.',422);
+        $body['permanenciaMeses']=$months;
+    }
+    return $body;
+}
 
 function nextNumero(){
     $year=date('Y');
@@ -33,9 +68,22 @@ if($method==='GET'){
 }
 
 if($method==='POST'){
-    $body=getBody();
+    $body=contractDates(getBody());
+    $parentId=(int)($body['parentContractId']??0);
+    if ($parentId) {
+        $parent=Database::get('SELECT id,client_id,firmado,parent_contract_id FROM symbio_contratos WHERE id=?',[$parentId]);
+        if (!$parent || (int)$parent['client_id']!==(int)($body['clientId']??0) || (int)$parent['firmado']!==1 || $parent['parent_contract_id']!==null) Response::error('El anexo requiere un contrato original firmado del mismo cliente.',422);
+        if (!empty($body['firmado'])) Response::error('Guarda y revisa el borrador del anexo antes de firmarlo.',422);
+    }
+    $snapshot=contractAi($body);
+    if ($parentId && !array_key_exists('includeCookinupAi',$body)) {
+        $sourceId=(int)($body['sourceContractId']??$parentId);
+        $source=Database::get('SELECT id,cookinup_ai_snapshot FROM symbio_contratos WHERE client_id=? AND firmado=1 AND id=? AND (id=? OR parent_contract_id=?)',[(int)$body['clientId'],$sourceId,$parentId,$parentId]);
+        if (!$source) Response::error('El documento de origen del anexo no es válido.',422);
+        $snapshot=$source['cookinup_ai_snapshot']??null;
+    }
     $numero=nextNumero();
-    Database::run("INSERT INTO symbio_contratos (numero,client_id,license_id,fecha_contrato,fecha_inicio,fecha_fin,plan_nombre,precio_mensual_base,precio_mensual,precio_anual,iva_porcentaje,max_restaurantes,incluye_appcc,incluye_consultoria,precio_appcc,precio_consultoria_mod,permanencia_meses,forma_pago,firmado,fecha_firma,firmado_por,firmado_cargo,firmado_dni,lugar_firma,notas,clausulas_adicionales,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    Database::run("INSERT INTO symbio_contratos (numero,client_id,license_id,fecha_contrato,fecha_inicio,fecha_fin,plan_nombre,precio_mensual_base,precio_mensual,precio_anual,iva_porcentaje,max_restaurantes,incluye_appcc,incluye_consultoria,precio_appcc,precio_consultoria_mod,permanencia_meses,forma_pago,firmado,fecha_firma,firmado_por,firmado_cargo,firmado_dni,lugar_firma,notas,clausulas_adicionales,created_by,cookinup_ai_snapshot,parent_contract_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [$numero,(int)($body['clientId']??0),!empty($body['licenseId'])?(int)$body['licenseId']:null,
          $body['fechaContrato']??date('Y-m-d'),$body['fechaInicio']??null,$body['fechaFin']??null,
          sanitize($body['planNombre']??''),$body['precioMensualBase']??null,$body['precioMensual']??null,$body['precioAnual']??null,
@@ -47,15 +95,23 @@ if($method==='POST'){
          (int)($body['firmado']??0),$body['fechaFirma']??null,sanitize($body['firmadoPor']??''),
          sanitize($body['firmadoCargo']??''),sanitize($body['firmadoDni']??''),sanitize($body['lugarFirma']??''),
          sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),
-         $user['email']??'superadmin']);
+         $user['email']??'superadmin',$snapshot,$parentId?:null]);
     $newId=(int)Database::lastInsertId();
     Response::success(['id'=>$newId,'numero'=>$numero],'Contrato creado',201);
 }
 
 if($method==='PUT'){
     $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
-    $body=getBody();
-    Database::run("UPDATE symbio_contratos SET client_id=?,license_id=?,fecha_contrato=?,fecha_inicio=?,fecha_fin=?,plan_nombre=?,precio_mensual_base=?,precio_mensual=?,precio_anual=?,iva_porcentaje=?,max_restaurantes=?,incluye_appcc=?,incluye_consultoria=?,precio_appcc=?,precio_consultoria_mod=?,permanencia_meses=?,forma_pago=?,firmado=?,fecha_firma=?,firmado_por=?,firmado_cargo=?,firmado_dni=?,lugar_firma=?,notas=?,clausulas_adicionales=?,updated_at=NOW() WHERE id=?",
+    $body=contractDates(getBody());
+    $old=Database::get('SELECT client_id,firmado,cookinup_ai_snapshot,parent_contract_id FROM symbio_contratos WHERE id=?',[$id]);
+    if(!$old)Response::notFound('Contrato no encontrado');
+    if((int)$old['firmado']===1) Response::error('El contrato firmado no se puede modificar.',409);
+    if ($old['parent_contract_id']!==null) {
+        if ((int)$old['client_id']!==(int)($body['clientId']??0)) Response::error('No se puede cambiar el cliente del anexo.',422);
+        if (!empty($body['firmado']) && (!$body['fechaInicio'] || !$body['fechaFirma'])) Response::error('Indica fecha de efecto y fecha de firma del anexo.',422);
+    }
+    $snapshot=contractAi($body,$old);
+    $updated=Database::run("UPDATE symbio_contratos SET client_id=?,license_id=?,fecha_contrato=?,fecha_inicio=?,fecha_fin=?,plan_nombre=?,precio_mensual_base=?,precio_mensual=?,precio_anual=?,iva_porcentaje=?,max_restaurantes=?,incluye_appcc=?,incluye_consultoria=?,precio_appcc=?,precio_consultoria_mod=?,permanencia_meses=?,forma_pago=?,firmado=?,fecha_firma=?,firmado_por=?,firmado_cargo=?,firmado_dni=?,lugar_firma=?,notas=?,clausulas_adicionales=?,cookinup_ai_snapshot=?,updated_at=NOW() WHERE id=? AND COALESCE(firmado,0)=0",
         [(int)($body['clientId']??0),!empty($body['licenseId'])?(int)$body['licenseId']:null,
          $body['fechaContrato']??date('Y-m-d'),$body['fechaInicio']??null,$body['fechaFin']??null,
          sanitize($body['planNombre']??''),$body['precioMensualBase']??null,$body['precioMensual']??null,$body['precioAnual']??null,
@@ -65,7 +121,8 @@ if($method==='PUT'){
          $body['precioAppcc']??25,$body['precioConsultoriaMod']??18,
          (int)($body['permanenciaMeses']??12),sanitize($body['formaPago']??'Transferencia bancaria'),
          (int)($body['firmado']??0),$body['fechaFirma']??null,sanitize($body['firmadoPor']??''),sanitize($body['firmadoCargo']??''),sanitize($body['firmadoDni']??''),sanitize($body['lugarFirma']??''),
-         sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),$id]);
+         sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),$snapshot,$id]);
+    if(!$updated->rowCount() && (int)(Database::get('SELECT firmado FROM symbio_contratos WHERE id=?',[$id])['firmado']??0)===1) Response::error('El contrato ya está firmado.',409);
     Response::success([],'Contrato actualizado');
 }
 

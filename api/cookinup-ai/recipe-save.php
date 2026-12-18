@@ -4,11 +4,11 @@ declare(strict_types=1);
 require_once __DIR__.'/../config/bootstrap.php';
 header('Cache-Control: no-store');
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') Response::error('Método no permitido.', 405);
-$auth = Auth::authenticate();
-$user = getUserWithLicense((int)($auth['id'] ?? 0));
-if (!$user || (int)($user['client_id'] ?? 0) !== 1 || (int)($auth['clientId'] ?? 0) !== 1) Response::forbidden('Piloto no disponible.');
+require_once __DIR__.'/AiEntitlement.php';
+[$clientId,$userId,$user]=AiEntitlement::actor();
+if (!AiEntitlement::get($clientId,$user)) Response::forbidden('Importador no disponible.');
 $role = $user['role'] ?? '';
-if (!in_array($role, ['admin','management','chef_ejecutivo','chef'], true) || $role !== ($auth['role'] ?? '')) Response::forbidden('Sin permiso para guardar recetas.');
+if (!in_array($role, ['admin','management','chef_ejecutivo','chef'], true)) Response::forbidden('Sin permiso para guardar recetas.');
 Auth::requireActiveLicense($user);
 Auth::requireModule($user, 'recipes');
 Auth::blockIfReadOnly($user);
@@ -54,9 +54,9 @@ if (strlen($ingredients) > 16000) Response::error('La lista de ingredientes es d
 try {
     // No asignar productos ni costes a partir de una inferencia de IA.
     if ($type === 'base') {
-        Database::run('INSERT INTO base_recipes (client_id,name,elaboration,portions,ingredients_text,notes,created_by,is_active) VALUES (?,?,?,?,?,?,?,1)', [1,$name,$steps,(int)$portions,$ingredients,$notes,$user['email']]);
+        Database::run('INSERT INTO base_recipes (client_id,name,elaboration,portions,ingredients_text,notes,created_by,is_active) VALUES (?,?,?,?,?,?,?,1)', [$clientId,$name,$steps,(int)$portions,$ingredients,$notes,$user['email']]);
     } else {
-        Database::run('INSERT INTO fichas_tecnicas (client_id,name,elaboration,portions,composition,notes,created_by,is_active) VALUES (?,?,?,?,?,?,?,1)', [1,$name,$steps,(int)$portions,$ingredients,$notes,$user['email']]);
+        Database::run('INSERT INTO fichas_tecnicas (client_id,name,elaboration,portions,composition,notes,created_by,is_active) VALUES (?,?,?,?,?,?,?,1)', [$clientId,$name,$steps,(int)$portions,$ingredients,$notes,$user['email']]);
     }
     $id = (int)Database::lastInsertId();
 } catch (Throwable $e) {
