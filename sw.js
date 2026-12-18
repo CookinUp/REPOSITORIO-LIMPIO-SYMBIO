@@ -1,4 +1,4 @@
-const CACHE_NAME = 'symbio-prod-ai-fase2-20261218-001';
+const CACHE_NAME = 'symbio-prod-inicio-licencia-20261218-001';
 const STATIC_ASSETS = ['/', '/index.html', '/manifest.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(STATIC_ASSETS)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE_NAME).map(x=>caches.delete(x)))));self.clients.claim()});

@@ -414,6 +414,16 @@ export default function SuperAdminLicenses() {
                <div className="grid grid-cols-2 gap-3">
                  <div><label className="label">Fin demo</label><input {...register('demoEndsAt')} type="date" className="input-field" /></div>
                  <div>
+                   <p className="label">Inicio del período de licencia</p>
+                   <p className="input-field bg-gray-50">{formatDate(modal.license.current_period_start)}</p>
+                   {!modal.license.current_period_start && modal.license.activated_at && (
+                     <p className="mt-1 text-xs text-gray-600">Activación registrada: {formatDate(modal.license.activated_at)}. Inicio del período no registrado.</p>
+                   )}
+                   {!modal.license.current_period_start && !modal.license.activated_at && (
+                     <p className="mt-1 text-xs text-gray-600">Inicio del período no registrado.</p>
+                   )}
+                 </div>
+                 <div>
                    <label className="label">Fin periodo</label>
                    <input {...register('currentPeriodEnd')} type="date" className="input-field" disabled={watch('isPerpetual')} />
                    <label className="flex items-center gap-2 mt-2 cursor-pointer">
