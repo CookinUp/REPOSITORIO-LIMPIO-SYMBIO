@@ -1,4 +1,4 @@
-const CACHE_NAME = 'symbio-prod-productsync-integrado-v1';
+const CACHE_NAME = 'symbio-prod-productsync-integrado-v3';
 const STATIC_ASSETS = ['/', '/index.html', '/manifest.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(STATIC_ASSETS)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("symbio-prod-productsync-")&&x!==CACHE_NAME).map(x=>caches.delete(x)))));self.clients.claim()});

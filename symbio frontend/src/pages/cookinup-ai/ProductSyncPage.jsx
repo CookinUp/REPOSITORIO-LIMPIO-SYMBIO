@@ -12,6 +12,31 @@ const priceOptions = [['', 'Sin determinar'], ['net_format', 'Por formato, sin I
 const discountOptions = [['', 'Sin determinar'], ['before_discount', 'El precio aún no incluye el descuento'], ['after_discount', 'El precio ya incluye el descuento']]
 const emptySupplier = { mode: 'none', id: '', name: '' }
 const describe = (error, fallback) => error.response?.data?.error || (error.response ? fallback : error.message || fallback)
+const jsonOptions = { headers: { 'Content-Type': 'application/json' }, timeout: 120000 }
+function rowIssues(response, rowNumbers) {
+  const entries = Array.isArray(response?.issues) ? response.issues : response?.conflict ? [{ ...response.conflict, message: response.error }] : []
+  return entries.map(issue => ({ row: issue.index == null ? null : rowNumbers[issue.index], name: issue.name, message: issue.message }))
+}
+
+function ValidationNotice({ notice, onClose, onGo }) {
+  const dialog = useRef(null)
+  useEffect(() => {
+    if (notice && !dialog.current.open) dialog.current.showModal()
+    if (!notice && dialog.current.open) dialog.current.close()
+  }, [notice])
+  return <dialog ref={dialog} aria-labelledby="productsync-aviso-titulo" className="w-[calc(100%-2rem)] max-w-xl rounded-xl border border-red-300 bg-white p-5 shadow-xl backdrop:bg-black/50" onCancel={onClose}>
+    {notice && <div className="space-y-4">
+      <h2 id="productsync-aviso-titulo" className="text-lg font-bold text-red-900">No puedes guardar el lote todavía</h2>
+      <p>{notice.message}</p>
+      {notice.issues.length > 0 && <ul className="space-y-3">{notice.issues.map((i,n) => <li key={n} className="rounded border border-red-200 bg-red-50 p-3 text-sm">
+        <p className="font-bold">{i.row != null ? `Fila ${i.row}` : 'Incidencia del lote'}{i.name && ` · ${i.name}`}</p>
+        <p>{i.message}</p>
+        {i.row != null && <button type="button" className="mt-1 font-semibold underline" onClick={() => onGo(i.row)}>Ir a corregir fila {i.row}</button>}
+      </li>)}</ul>}
+      <button type="button" className="btn-primary" autoFocus onClick={onClose}>Volver a la revisión</button>
+    </div>}
+  </dialog>
+}
 
 function CatalogSearch({ label, items, value, onChange, initial = '' }) {
   const [query, setQuery] = useState(initial)
@@ -32,9 +57,12 @@ function RowEditor({ row, catalog, onChange, errors }) {
   const product = row.action === 'update' ? catalog.find(p => String(p.id) === row.target) : null
   const preview = purchasePreview(row, product)
   const select = (key, label, options) => <label className="block text-sm">{label}<select className="input-field" value={row[key] ?? ''} onChange={e => onChange({ [key]: e.target.value })}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
-  return <article className="card space-y-3">
+  return <article id={`productsync-fila-${row.rowNumber}`} tabIndex={-1} className={`card space-y-3 scroll-mt-20 ${errors.length ? 'border-2 border-red-600 ring-1 ring-red-200' : ''}`}>
     <h3 className="font-semibold">Fila {row.rowNumber} · {row.name || 'Producto sin nombre'}</h3>
-    {errors.map((message, i) => <p key={i} className="text-sm font-semibold text-red-800" role="alert">{message}</p>)}
+    {errors.length > 0 && <div className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+      <strong>Pendiente de corregir y validar</strong>
+      <ul className="list-disc pl-5">{errors.map((message, i) => <li key={i}>{message}</li>)}</ul>
+    </div>}
     {select('action', 'Decisión', [['skip', 'Omitir'], ['create', 'Crear producto'], ['update', 'Actualizar existente']])}
     {row.action === 'update' && <CatalogSearch label="Buscar en el catálogo" items={catalog} value={row.target} initial={row.name} onChange={target => onChange({ target })} />}
     {row.action !== 'skip' && <>
@@ -66,6 +94,7 @@ export default function ProductSyncPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [issues, setIssues] = useState([])
+  const [notice, setNotice] = useState(null)
   const [result, setResult] = useState(null)
   const [review, setReview] = useState(null)
   const [uncertain, setUncertain] = useState(false)
@@ -116,12 +145,42 @@ export default function ProductSyncPage() {
     finally { active.current = false; setBusy(false); reloadQuota() }
   }
 
-  function prepare() {
-    setError(''); setIssues([])
+  function goToRow(number) {
+    setNotice(null)
+    requestAnimationFrame(() => {
+      const row = document.getElementById(`productsync-fila-${number}`)
+      if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: 'start' }) }
+    })
+  }
+
+  function showFailure(message, response, rowNumbers) {
+    const next = rowIssues(response, rowNumbers)
+    // Keep the last row markers if the server could not check the rows (e.g. connection error).
+    if (next.length) setIssues(next)
+    setError(message)
+    setNotice({ message, issues: next })
+  }
+
+  async function prepare() {
+    if (active.current || !catalog) return
+    active.current = true; setBusy(true); setError('')
+    let rowNumbers = []
     try {
-      const { payload, rowNumbers } = confirmation(rows, supplier, catalog.products)
-      setReview({ body: JSON.stringify({ operation: crypto.randomUUID(), ...payload }), rowNumbers, supplier: supplier.mode === 'new' ? supplier.name : catalog.suppliers.find(item => String(item.id) === supplier.id)?.name })
-    } catch (e) { setError(e.message) }
+      // The PHP contract validates every selected line and reports errors together.
+      const prepared = confirmation(rows, supplier, catalog.products, { serverValidation: true })
+      rowNumbers = prepared.rowNumbers
+      const body = JSON.stringify({ operation: crypto.randomUUID(), ...prepared.payload })
+      const { data } = await api.post(`${endpoint}?action=validate`, body, jsonOptions)
+      if (data?.success === false) {
+        showFailure(data.error || 'Revisa las incidencias del lote.', data, rowNumbers)
+        return
+      }
+      if (data?.success !== true || data.validated !== true) throw new Error('El servidor no confirmó la validación. Revisa que el frontend y el PHP sean de la misma versión. No se ha enviado el lote a guardar.')
+      setIssues([])
+      setReview({ body, rowNumbers, warnings: data.warnings ?? [], supplier: supplier.mode === 'new' ? supplier.name : catalog.suppliers.find(item => String(item.id) === supplier.id)?.name })
+    } catch (e) {
+      showFailure(e.response?.data?.error || (e.request || e.response ? 'No se pudo validar el lote. No se ha enviado a guardar. Reintenta o avisa al administrador si persiste.' : e.message), e.response?.data, rowNumbers)
+    } finally { active.current = false; setBusy(false) }
   }
 
   async function save() {
@@ -137,8 +196,7 @@ export default function ProductSyncPage() {
       setUncertain(!rejected)
       setError(rejected ? describe(e, 'No se guardó el lote.') : 'No se pudo confirmar el resultado. Reintenta esta misma confirmación; no crees otro lote.')
       if (rejected) {
-        const entries = Array.isArray(response.issues) ? response.issues : response.conflict ? [{ ...response.conflict, message: response.error }] : []
-        setIssues(entries.map(issue => ({ row: issue.index == null ? null : review.rowNumbers[issue.index], name: issue.name, message: issue.message })))
+        showFailure(describe(e, 'No se guardó el lote.'), response, review.rowNumbers)
         setReview(null)
       }
     } finally { active.current = false; setBusy(false) }
@@ -146,13 +204,14 @@ export default function ProductSyncPage() {
 
   const body = review ? JSON.parse(review.body) : null
   return <div className="mx-auto max-w-6xl space-y-5">
+    <ValidationNotice notice={notice} onClose={() => setNotice(null)} onGo={goToRow} />
     <header><Link className="text-sm underline" to="/cookinup-ai">← Cookin’Up AI</Link><h1 className="text-2xl font-bold">ProductSync</h1><p>Revisa y confirma los productos antes de modificar el catálogo.</p></header>
     {!roles.includes(user?.role) || !user?.mod_products ? <p className="card">No tienes permiso para usar ProductSync.</p> : !quota ? <p role="status">Comprobando licencia…</p> : quota.error ? <p role="alert">No se pudo comprobar la licencia. <button type="button" className="underline" onClick={reloadQuota}>Reintentar</button></p> : !allowed ? <p className="card">ProductSync no está disponible con la licencia actual.</p> : <>
       <section className="card text-sm" aria-label="Cuota compartida"><p><strong>{quota.month_used} de {quota.month_limit}</strong> interpretaciones mensuales usadas o en curso · {quota.month_remaining} disponibles este mes · {quota.day_remaining} hoy. Renovación: {quota.reset} (UTC).</p>{quota.warn && <p className="font-semibold">Has alcanzado al menos el 80 % del límite mensual o diario.</p>}{(!quota.day_remaining || !quota.month_remaining) && <p>Cuota agotada para nuevos análisis. Puedes revisar y guardar el lote ya interpretado.</p>}</section>
       {catalogError && <p role="alert">{catalogError} <button className="underline" type="button" onClick={() => refresh(x => x + 1)}>Recargar catálogo</button></p>}
       {!catalog && !catalogError && <p role="status">Cargando catálogo…</p>}
       {error && <p className="card text-red-800" role="alert">{error}</p>}
-      {issues.length > 0 && <section className="card text-red-800" aria-label="Incidencias del lote"><ul>{issues.map((i, n) => <li key={n}>{i.row != null ? `Fila ${i.row} · ` : ''}{i.name ? `${i.name}: ` : ''}{i.message}</li>)}</ul></section>}
+      {issues.length > 0 && <section className="card text-red-800" aria-label="Incidencias del lote"><ul>{issues.map((i, n) => <li key={n}>{i.row != null && <><button type="button" className="underline font-semibold" onClick={() => goToRow(i.row)}>Fila {i.row}</button> · </>}{i.name ? `${i.name}: ` : ''}{i.message}</li>)}</ul></section>}
       {result && <section className="card space-y-2" role="status"><h2 className="font-semibold">Resultado de la última confirmación</h2><p>{result.saved?.length ?? 0} productos guardados. {result.cascade?.bases ?? 0} recetas base y {result.cascade?.fichas ?? 0} fichas recalculadas.</p>{result.cascade?.warnings?.length > 0 && <ul className="list-disc pl-5">{result.cascade.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul>}</section>}
       <form className="card" onSubmit={analyze} aria-busy={busy}><fieldset disabled={busy || Boolean(review)} className="space-y-3">
         <legend className="font-semibold">1. Selecciona un documento</legend>
@@ -172,10 +231,13 @@ export default function ProductSyncPage() {
         </section>
         {rows.map(row => <RowEditor key={row.rowNumber} row={row} catalog={catalog.products} errors={issues.filter(i => i.row === row.rowNumber).map(i => i.message)} onChange={patch => setRows(current => current.map(other => other.rowNumber === row.rowNumber ? { ...other, ...patch } : other))} />)}
         <button type="button" className="btn-outline" onClick={() => { setError(''); refresh(x => x + 1) }}>Actualizar catálogo y sus versiones</button>{' '}
-        <button type="button" className="btn-primary" onClick={prepare}>Revisar antes de guardar</button>
+        <button type="button" className="btn-primary" onClick={prepare}>{busy ? 'Validando lote…' : 'Validar lote sin guardar'}</button>
+        {issues.length > 0 && <p className="mt-2 text-sm font-semibold text-red-900">Las filas marcadas seguirán señaladas hasta que el servidor vuelva a comprobarlas. Corrígelas y pulsa Validar lote sin guardar.</p>}
       </fieldset>}
       {body && <section className="card space-y-2" aria-label="Confirmación del lote" aria-busy={busy}>
         <h2 className="font-semibold">3. Confirma los cambios</h2>
+        <p>Validación superada. Aún no se ha guardado el lote. El servidor comprobará los datos otra vez al confirmar.</p>
+        {review.warnings.length > 0 && <section aria-label="Advertencias antes de guardar" className="rounded border border-amber-400 p-3"><h3 className="font-semibold">Advertencias: revísalas antes de confirmar</h3><ul className="list-disc pl-5">{review.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></section>}
         {review.supplier && <p>Proveedor: {review.supplier}{body.new_supplier && ' (nuevo)'}</p>}
         <ul className="list-disc pl-5">{body.products.map((p, i) => <li key={i}>Fila {review.rowNumbers[i]} · {p.action === 'create' ? 'Crear' : `Actualizar #${p.id}`} · {p.name}{p.apply_master_price && ' · Cambiar precio maestro'}</li>)}</ul>
         <button type="button" className="btn-primary" disabled={busy} onClick={save}>{busy ? 'Guardando…' : uncertain ? 'Reintentar la misma confirmación' : 'Confirmar y guardar lote'}</button>{' '}

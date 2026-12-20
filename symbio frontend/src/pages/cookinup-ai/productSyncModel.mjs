@@ -27,14 +27,16 @@ export function purchasePreview(row, product) {
   return { net: Math.round((before * (row.discount_basis === 'before_discount' ? 1 - discount / 100 : 1) + Number.EPSILON) * 10000) / 10000, unit, size }
 }
 
-export function confirmation(rows, supplier, catalog) {
+export function confirmation(rows, supplier, catalog, { serverValidation = false } = {}) {
   const selected = rows.filter(row => row.action !== 'skip')
   const products = selected.map(({ rowNumber, target, ...row }) => {
     const product = catalog.find(p => String(p.id) === target)
-    if (!String(row.name ?? '').trim()) throw new Error(`Fila ${rowNumber}: indica el nombre del producto.`)
-    if (row.action === 'update' && !product) throw new Error(`Fila ${rowNumber}: selecciona el producto existente.`)
-    if (row.apply_master_price && !purchasePreview(row, row.action === 'update' ? product : null)) throw new Error(`Fila ${rowNumber} · ${row.name}: revisa el precio por formato, el IVA, el descuento y el formato de compra.`)
-    return row.action === 'update' ? { ...row, id: product.id, version: product.version } : row
+    if (!serverValidation) {
+      if (!String(row.name ?? '').trim()) throw new Error(`Fila ${rowNumber}: indica el nombre del producto.`)
+      if (row.action === 'update' && !product) throw new Error(`Fila ${rowNumber}: selecciona el producto existente.`)
+      if (row.apply_master_price && !purchasePreview(row, row.action === 'update' ? product : null)) throw new Error(`Fila ${rowNumber} · ${row.name}: revisa el precio por formato, el IVA, el descuento y el formato de compra.`)
+    }
+    return row.action === 'update' ? { ...row, id: product?.id ?? null, version: product?.version ?? null } : row
   })
   if (!products.length) throw new Error('Selecciona al menos un producto para guardar.')
   if (supplier.mode === 'new' && !supplier.name.trim()) throw new Error('Escribe el nombre del nuevo proveedor.')

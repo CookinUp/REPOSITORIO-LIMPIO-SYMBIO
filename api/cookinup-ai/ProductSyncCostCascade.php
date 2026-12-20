@@ -46,15 +46,20 @@ final class ProductSyncCostCascade {
             $reference=$rates[$pid]??$baseRates[$bid]??null;
             [$table,$rateField,$costField]=$base?['base_recipe_ingredients','unit_price','cost']:['ficha_ingredients','unit_cost','line_cost'];
             if($reference===null) return (float)($line[$costField]??0);
-            if($pid && $bid) throw new DomainException('Una línea dependiente tiene dos referencias. No se guardó el lote.',422);
+            $location=($base?'Receta base #'.(int)$line['base_recipe_id']:'Ficha técnica #'.(int)$line['ficha_id']).', línea #'.(int)$line['id'];
+            if($pid && $bid) throw new DomainException($location.': la línea tiene producto y subreceta a la vez. Deja solo la referencia correcta en el escandallo.',422);
             [$from,$fromScale]=self::unit((string)($reference['unit']??''));
             [$to,$toScale]=self::unit((string)($line['unit']??''));
             $compatible=$from!=='' && $to!=='' && $from===$to;
             if(!$compatible) {
                 $warnings[]='Se actualizó el coste sin conversión en '.($base ? 'la receta base #'.(int)$line['base_recipe_id'] : 'la ficha técnica #'.(int)$line['ficha_id']).', línea #'.(int)$line['id'].': tarifa en «'.($reference['unit'] ?: 'sin indicar').'», unidad del escandallo «'.($line['unit'] ?: 'sin indicar').'».';
             }
-            $rate=self::money($reference['cost'] * ($compatible ? $toScale/$fromScale : 1));
-            $cost=self::computeLine($line,$rate);
+            try {
+                $rate=self::money($reference['cost'] * ($compatible ? $toScale/$fromScale : 1));
+                $cost=self::computeLine($line,$rate);
+            } catch(DomainException $e) {
+                throw new DomainException($location.': '.$e->getMessage(),422,$e);
+            }
             Database::run("UPDATE $table SET $rateField=?, $costField=? WHERE id=?",[$rate,$cost,(int)$line['id']]);
             ++$changed;
             return $cost;
@@ -74,7 +79,7 @@ final class ProductSyncCostCascade {
                 Database::run('UPDATE base_recipes SET total_cost=?,cost_per_portion=?,net_cost_per_unit=?,updated_at=NOW() WHERE id=? AND client_id=?',[$total,self::money($total/max(1,(int)$row['portions'])),$netCost,$id,$client]);
                 unset($pending[$id]); $progress=true;
             }
-            if(!$progress) throw new DomainException('Hay un ciclo entre recetas base afectadas. No se guardó el lote.',422);
+            if(!$progress) throw new DomainException('Hay dependencias circulares entre las recetas base pendientes: #'.implode(', #',array_keys($pending)).'. Revisa los vínculos de subrecetas antes de reintentar.',422);
         }
         $fichaLines=[]; $pivots=[];
         foreach(Database::all('SELECT i.* FROM ficha_ingredients i JOIN fichas_tecnicas f ON f.id=i.ficha_id WHERE f.client_id=? AND f.is_active=1 ORDER BY i.id FOR UPDATE',[$client]) as $line){
