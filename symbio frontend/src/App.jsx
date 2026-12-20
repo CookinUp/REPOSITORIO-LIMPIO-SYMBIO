@@ -20,7 +20,7 @@ import ProductsPage from './pages/ingredients/ProductsPage'
 import BaseRecipesPage from './pages/recipes/BaseRecipesPage'
 import FichasTecnicasPage from './pages/recipes/FichasTecnicasPage'
 import CalculadoraRecetasPage from './pages/recipes/CalculadoraRecetasPage'
-import AlbaranPage from './pages/ingredients/AlbaranPage'
+import ProductSyncPage from './pages/cookinup-ai/ProductSyncPage'
 import CartasPage from './pages/cartas/CartasPage'
 import ChatPage from './pages/chat/ChatPage'
 import MenusPage from './pages/menus/MenusPage'
@@ -77,7 +77,9 @@ function PrivateRoute({ children, roles }) {
 
 function CookinUpAITenant() {
   const [access] = useImporterEntitlement()
-  return <CookinUpAIPage showImporter={access?.enabled === true} />
+  const user = useAuthStore(state => state.user)
+  const hasAI = access?.enabled === true
+  return <CookinUpAIPage showImporter={hasAI} showProductSync={hasAI && Boolean(user?.mod_products) && ['admin', 'management', 'chef_ejecutivo'].includes(user?.role)} />
 }
 
 export default function App() {
@@ -126,7 +128,7 @@ export default function App() {
         <Route path="base-recipes" element={<BaseRecipesPage />} />
         <Route path="fichas-tecnicas" element={<FichasTecnicasPage />} />
         <Route path="calculadora" element={<CalculadoraRecetasPage />} />
-        <Route path="albaran" element={<AlbaranPage />} />
+        <Route path="albaran" element={<Navigate to="/cookinup-ai/productsync" replace />} />
         <Route path="cartas" element={<CartasPage />} />
         <Route path="chat" element={<ChatPage />} />
         <Route path="menus" element={<MenusPage />} />
@@ -148,6 +150,7 @@ export default function App() {
       <Route path="/cookinup-ai" element={<PrivateRoute roles={["superadmin","admin","chef","staff","chef_ejecutivo","management"]}><DashboardLayout /></PrivateRoute>}>
         <Route index element={user?.role === 'superadmin' ? <CookinUpAIAdminPage /> : <CookinUpAITenant />} />
         <Route path="importador-inteligente" element={<IntelligentImporterPage />} />
+        <Route path="productsync" element={<ProductSyncPage />} />
       </Route>
       <Route path="/" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />
       <Route path="*" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />

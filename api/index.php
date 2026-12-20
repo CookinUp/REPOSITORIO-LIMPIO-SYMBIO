@@ -18,6 +18,7 @@ match(true){
     $resource==='account'&&$action==='delete'        =>require __DIR__.'/account/delete.php',
     $resource==='diagnostics'&&$action==='email-self-test'=>require __DIR__.'/diagnostics/email-self-test.php',
     $resource==='cookinup-ai'&&$action==='entitlement'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/entitlement.php',
+    $resource==='cookinup-ai'&&$action==='productsync'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/productsync.php',
     $resource==='cookinup-ai'&&$action==='recipe-preview'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/recipe-preview.php',
     $resource==='cookinup-ai'&&$action==='recipe-save'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/recipe-save.php',
     $resource==='import'&&$action==='recipe-matches'&&count($segments)===2 =>require __DIR__.'/import/recipe-matches.php',

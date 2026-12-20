@@ -273,7 +273,7 @@ export default function DashboardLayout() {
       items: [
         ...(user?.mod_suppliers ? [{ to: isStaff ? '#' : '/dashboard/suppliers', icon: Truck, label: t('suppliers'), dimmed: isStaff }] : []),
         ...(user?.mod_products ? [{ to: isStaff ? '#' : '/dashboard/products', icon: Package, label: t('products'), dimmed: isStaff }] : []),
-        ...(['empresa_basic','empresa_premium'].includes(user?.plan_code) ? [{ to: '/dashboard/albaran', icon: Scan, label: 'Lector Albaranes 🔒', disabled: true }] : []),
+        ...(user?.mod_products && ['admin', 'management', 'chef_ejecutivo'].includes(user?.role) ? [{ to: '/cookinup-ai/productsync', icon: Scan, label: 'ProductSync' }] : []),
       ]
     }] : []),
     ...(user?.mod_operations ? [{

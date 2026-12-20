@@ -12,6 +12,15 @@ import ProductSearch from '../../components/shared/ProductSearch'
 import Pagination from '../../components/shared/Pagination'
 import ObtenerRecetaMenu from '../../components/shared/ObtenerRecetaMenu'
 
+// La ficha trata el PVP deseado como importe sin IVA.
+function foodCostTarjeta(ficha) {
+  const coste = Number(ficha.cost_per_portion ?? NaN)
+  const pvpDeseado = Number(ficha.pvp_deseado ?? NaN)
+  if (String(ficha.cost_per_portion ?? '').trim() === '' || !Number.isFinite(coste) || coste < 0 || !Number.isFinite(pvpDeseado) || pvpDeseado <= 0) return null
+  const porcentaje = coste / pvpDeseado * 100
+  return Number.isFinite(porcentaje) ? porcentaje : null
+}
+
 const NON_FOOD_FAMILIES = [44, 45, 46, 47]
 
 const SEASONS = ['TODO EL AÑO','PRIMAVERA','VERANO','OTOÑO','INVIERNO','VERANO-OTOÑO','OTOÑO-INVIERNO']
@@ -590,19 +599,17 @@ export default function FichasTecnicasPage() {
             {fichas.filter(f => {
               if (!filterFoodCost) return true
               const ratio = parseFloat(f.ratio_cost_income) || 0
-              const pvpRefFilter = parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)
-              const realRatio = f.cost_per_portion > 0 && pvpRefFilter > 0 ? (parseFloat(f.cost_per_portion) / pvpRefFilter * 100) : 0
-              if (filterFoodCost === 'nodata') return realRatio === 0
-              if (filterFoodCost === 'ok') return realRatio > 0 && ratio > 0 && realRatio <= ratio
-              if (filterFoodCost === 'warning') return realRatio > 0 && ratio > 0 && realRatio > ratio && realRatio <= ratio * 1.2
-              if (filterFoodCost === 'alert') return realRatio > 0 && ratio > 0 && realRatio > ratio * 1.2
+              const realRatio = foodCostTarjeta(f)
+              if (filterFoodCost === 'nodata') return realRatio === null
+              if (filterFoodCost === 'ok') return realRatio !== null && ratio > 0 && realRatio <= ratio
+              if (filterFoodCost === 'warning') return realRatio !== null && ratio > 0 && realRatio > ratio && realRatio <= ratio * 1.2
+              if (filterFoodCost === 'alert') return realRatio !== null && ratio > 0 && realRatio > ratio * 1.2
               return true
             }).map(f => (
               <div key={f.id} className={`bg-white rounded-xl shadow-symbio overflow-hidden hover:shadow-symbio-lg transition-shadow border-t-4 ${(() => {
                   const r = parseFloat(f.ratio_cost_income) || 0
-                  const pvpR = parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)
-                  const fc = f.cost_per_portion > 0 && pvpR > 0 ? (parseFloat(f.cost_per_portion) / pvpR * 100) : 0
-                  if (fc === 0 || r === 0) return 'border-gray-200'
+                  const fc = foodCostTarjeta(f)
+                  if (fc === null || r === 0) return 'border-gray-200'
                   if (fc > r * 1.2) return 'border-red-400'
                   if (fc > r) return 'border-amber-400'
                   return 'border-green-400'
@@ -634,19 +641,17 @@ export default function FichasTecnicasPage() {
                       <p className="text-xs text-gray-400">Ratio</p>
                       {(() => {
                         const ratio = parseFloat(f.ratio_cost_income) || 0
-                        // Usar PVP deseado si existe, si no usar PVP calculado por ratio
-                        const pvpRef = parseFloat(f.pvp_deseado) > 0 ? parseFloat(f.pvp_deseado) : parseFloat(f.pvp)
-                        const realRatio = f.cost_per_portion > 0 && pvpRef > 0 ? (parseFloat(f.cost_per_portion) / pvpRef * 100) : 0
+                        const realRatio = foodCostTarjeta(f)
                         const overTarget = realRatio > 0 && ratio > 0 && realRatio > ratio
                         const highAlert = realRatio > 0 && ratio > 0 && realRatio > ratio * 1.2
                         return (
                           <div className="flex flex-col gap-0.5">
-                            {realRatio > 0 ? (
+                            {realRatio !== null ? (
                               <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full text-center ${highAlert ? 'bg-red-100 text-red-700' : overTarget ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}`}>
                                 FC {realRatio.toFixed(1)}% {highAlert ? '⚠️' : overTarget ? '↑' : '✓'}
                               </span>
                             ) : (
-                              <span className="text-xs text-gray-400 px-1">Sin PVP</span>
+                              <span className="text-xs text-gray-400 px-1">No calculable</span>
                             )}
                             <p className="text-xs text-gray-400 text-center">Obj: {ratio > 0 ? `${ratio}%` : '—'}</p>
                             {parseFloat(f.pvp_deseado) > 0 && <p className="text-xs text-gray-400 text-center">PVP: {parseFloat(f.pvp_deseado).toFixed(2)}€</p>}

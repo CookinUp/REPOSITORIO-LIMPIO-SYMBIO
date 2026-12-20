@@ -22,7 +22,7 @@ export function useImporterEntitlement() {
 const sources = [['file', 'Subir archivo'], ['camera', 'Capturar fotografía'], ['text', 'Pegar texto']]
 const CAMERA_BYTES = 900 * 1024
 
-async function prepareCameraImage(file) {
+export async function prepareCameraImage(file, filename = 'captura-receta.jpg') {
   if (!/^image\//.test(file.type) || file.size > 32 * 1024 * 1024) throw new Error('La cámara debe entregar una imagen de hasta 32 MiB.')
   const url = URL.createObjectURL(file)
   try {
@@ -41,7 +41,7 @@ async function prepareCameraImage(file) {
       context.fillRect(0, 0, canvas.width, canvas.height)
       context.drawImage(image, 0, 0, canvas.width, canvas.height)
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality))
-      if (blob?.type === 'image/jpeg' && blob.size <= CAMERA_BYTES) return new File([blob], 'captura-receta.jpg', { type: 'image/jpeg' })
+      if (blob?.type === 'image/jpeg' && blob.size <= CAMERA_BYTES) return new File([blob], filename, { type: 'image/jpeg' })
     }
     throw new Error('No se pudo reducir la foto manteniendo una resolución útil. Prueba a fotografiar solo la zona del texto.')
   } finally { URL.revokeObjectURL(url) }
