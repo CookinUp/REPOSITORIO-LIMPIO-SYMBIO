@@ -51,15 +51,19 @@ foreach ($items as $i => $item) {
 }
 $ingredients = implode("\n", $lines);
 if (strlen($ingredients) > 16000) Response::error('La lista de ingredientes es demasiado larga.', 422);
+require_once __DIR__.'/../import/RecipeImportWrite.php';
 try {
+    $result = RecipeImportWrite::create($clientId,$userId,$type,'ai',$name,$body['operation'] ?? null,$r,static function () use ($clientId,$type,$name,$steps,$portions,$ingredients,$notes,$user): int {
     // No asignar productos ni costes a partir de una inferencia de IA.
     if ($type === 'base') {
         Database::run('INSERT INTO base_recipes (client_id,name,elaboration,portions,ingredients_text,notes,created_by,is_active) VALUES (?,?,?,?,?,?,?,1)', [$clientId,$name,$steps,(int)$portions,$ingredients,$notes,$user['email']]);
     } else {
         Database::run('INSERT INTO fichas_tecnicas (client_id,name,elaboration,portions,composition,notes,created_by,is_active) VALUES (?,?,?,?,?,?,?,1)', [$clientId,$name,$steps,(int)$portions,$ingredients,$notes,$user['email']]);
     }
-    $id = (int)Database::lastInsertId();
-} catch (Throwable $e) {
+    return (int)Database::lastInsertId();
+    });
+} catch (DomainException $e) { Response::error($e->getMessage(), $e->getCode()); }
+ catch (Throwable $e) {
     Response::error('No se pudo confirmar el guardado. Revisa el listado antes de intentarlo de nuevo.', 500);
 }
-Response::success(['id'=>$id,'type'=>$type], 'Receta guardada.', 201);
+Response::success($result, 'Receta guardada.', 201);

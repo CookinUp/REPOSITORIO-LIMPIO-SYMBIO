@@ -4,6 +4,7 @@ import { Plus, Search, Edit2, Trash2, X, ChevronLeft, ChevronRight, FileText, Co
 import { useForm, Controller } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
+import ImportRecipeDecision, { importedRecipes } from '../../components/shared/ImportRecipeDecision'
 import APPCCTab from '../../components/shared/APPCCTab'
 import useAuthStore from '../../hooks/useAuthStore'
 import { AllergenPanel } from '../../components/shared/AllergenBadge'
@@ -92,7 +93,8 @@ export default function FichasTecnicasPage() {
   const [importModal, setImportModal] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importedRecipe, setImportedRecipe] = useState(null)
-  const [importSaving, setImportSaving] = useState(false)
+  const [decisionType, setDecisionType] = useState(null)
+  const [finishedImports, setFinishedImports] = useState([])
   const [allRecipes, setAllRecipes] = useState([])
   const [selectedRecipeIdx, setSelectedRecipeIdx] = useState(0)
 
@@ -464,30 +466,22 @@ export default function FichasTecnicasPage() {
       if (!text) throw new Error('Respuesta vacía del servidor')
       const data = JSON.parse(text)
       if (!res.ok) throw new Error(data.error || 'Error al procesar')
-      const recipe = data.recipe
-      if (recipe.all_recipes && recipe.all_recipes.length > 1) {
-        setAllRecipes(recipe.all_recipes)
-        setSelectedRecipeIdx(0)
-        setImportedRecipe(recipe.all_recipes[0])
-        toast.success(`${recipe.total_recipes} recetas detectadas en el documento`)
-      } else {
-        setAllRecipes([])
-        setImportedRecipe(recipe)
-        toast.success(`Receta extraída: ${recipe.name || 'Sin nombre'}`)
-      }
+      const recipes = importedRecipes(data)
+      if (!recipes.length) throw new Error('No se pudo extraer la receta')
+      setAllRecipes(recipes); setImportedRecipe(recipes[0]); setSelectedRecipeIdx(0)
+      setFinishedImports([]); setDecisionType(null)
     } catch (err) { toast.error(err.message || 'Error al procesar el archivo') }
     finally { setImporting(false) }
   }
 
-  const handleImportSave = async (type) => {
-    if (!importedRecipe) return
-    setImportSaving(true)
-    try {
-      await api.post('/import/recipes-v2?action=save', { recipe: importedRecipe, type })
-      toast.success(type === 'ficha' ? 'Ficha técnica creada' : 'Receta base creada')
-      setImportModal(false); setImportedRecipe(null); load()
-    } catch (err) { toast.error(err.response?.data?.error || 'Error al guardar') }
-    finally { setImportSaving(false) }
+  const finishImport = () => {
+    setFinishedImports(prev => [...prev, selectedRecipeIdx]); setDecisionType(null); load()
+    if (allRecipes.length <= 1) { setImportModal(false); setImportedRecipe(null) }
+  }
+
+  const createImportedRecipe = async (name, operation) => {
+    await api.post('/import/recipes-v2?action=save', { recipe: { ...importedRecipe, name }, type: decisionType, operation })
+    toast.success('Receta creada correctamente'); finishImport()
   }
 
   const uploadPhoto = async (fichaId, file) => {
@@ -1182,7 +1176,7 @@ export default function FichasTecnicasPage() {
                       <p className="text-sm text-blue-700 font-medium mb-2">📚 {allRecipes.length} recetas detectadas — selecciona cuál importar:</p>
                       <div className="flex flex-wrap gap-2">
                         {allRecipes.map((r, i) => (
-                          <button key={i} onClick={() => { setSelectedRecipeIdx(i); setImportedRecipe(allRecipes[i]) }}
+                          <button key={i} onClick={() => { setAllRecipes(prev => prev.map((item, index) => index === selectedRecipeIdx ? importedRecipe : item)); setSelectedRecipeIdx(i); setImportedRecipe(allRecipes[i]); setDecisionType(null) }}
                             className={`text-xs px-3 py-1 rounded-full border ${i === selectedRecipeIdx ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-blue-600 border-blue-300 hover:bg-blue-50'}`}>
                             {r.name || `Receta ${i+1}`}
                           </button>
@@ -1257,9 +1251,15 @@ export default function FichasTecnicasPage() {
                   </div>
                   <div className="flex gap-3 pt-2 border-t">
                     <button onClick={() => { setImportedRecipe(null); setAllRecipes([]) }} className="btn-outline flex-1">← Volver</button>
-                    <button onClick={() => handleImportSave('base')} disabled={importSaving} className="btn-secondary flex-1">{importSaving ? 'Guardando...' : '💾 Receta Base'}</button>
-                    <button onClick={() => handleImportSave('ficha')} disabled={importSaving} className="btn-primary flex-1">{importSaving ? 'Guardando...' : '💾 Ficha Técnica'}</button>
+                    <button onClick={() => setDecisionType('base')} disabled={finishedImports.includes(selectedRecipeIdx)} className="btn-primary flex-1">Revisar guardado como receta base</button>
+                    <button onClick={() => setDecisionType('ficha')} disabled={finishedImports.includes(selectedRecipeIdx)} className="btn-primary flex-1">Revisar guardado como ficha técnica</button>
                   </div>
+                  {decisionType && !finishedImports.includes(selectedRecipeIdx) && <ImportRecipeDecision
+                    key={`${decisionType}:${selectedRecipeIdx}:${importedRecipe.name}`} source="standard" type={decisionType} name={importedRecipe.name} names={allRecipes.map(item => item.name)} position={selectedRecipeIdx}
+                    imported={importedRecipe.ingredients || []} proposed={{ name: importedRecipe.name, elaboration: importedRecipe.elaboration, description: importedRecipe.description, notes: importedRecipe.notes,
+                      ...(decisionType === 'base' ? { ingredients_text: importedRecipe.ingredients_text } : { composition: importedRecipe.ingredients_text }) }}
+                    onCreate={createImportedRecipe} onUpdated={() => { toast.success('Receta actualizada'); finishImport() }} onCancel={() => setDecisionType(null)} />}
+                  {finishedImports.includes(selectedRecipeIdx) && <p role="status">Esta receta ya se ha guardado.</p>}
                 </div>
               )}
             </div>

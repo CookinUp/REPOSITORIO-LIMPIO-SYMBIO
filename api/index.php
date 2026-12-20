@@ -20,6 +20,7 @@ match(true){
     $resource==='cookinup-ai'&&$action==='entitlement'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/entitlement.php',
     $resource==='cookinup-ai'&&$action==='recipe-preview'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/recipe-preview.php',
     $resource==='cookinup-ai'&&$action==='recipe-save'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/recipe-save.php',
+    $resource==='import'&&$action==='recipe-matches'&&count($segments)===2 =>require __DIR__.'/import/recipe-matches.php',
     $resource==='import'&&$action==='recipes-v2'    =>require __DIR__.'/import/recipes-v2.php',
     $resource==='licenses'&&$action==='plans'       =>require __DIR__.'/licenses/plans.php',
     $resource==='licenses'&&$action==='client-detail'=>require __DIR__.'/licenses/client-detail.php',

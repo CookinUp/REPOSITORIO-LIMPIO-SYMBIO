@@ -12,13 +12,19 @@ function sendError($msg, $code=500) {
     exit;
 }
 
-register_shutdown_function(function(){
+$recipeImportBufferLevel = ob_get_level();
+register_shutdown_function(static function () use ($recipeImportBufferLevel): void {
     $err = error_get_last();
-    if ($err) {
-        ob_end_clean();
+    if (!$err || !in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR], true)) {
+        return;
+    }
+    error_log('[RECIPES-V2] '.$err['message'].' en '.basename($err['file']).':'.$err['line']);
+    while (ob_get_level() >= $recipeImportBufferLevel) {
+        if (!ob_end_clean()) break;
+    }
+    if (!headers_sent()) {
         http_response_code(500);
-        header('Content-Type: application/json');
-        error_log('[RECIPES-V2] '.$err['message']);
+        header('Content-Type: application/json; charset=UTF-8');
         echo json_encode(['error'=>'Error interno al procesar la receta']);
     }
 });
@@ -739,8 +745,11 @@ function extractTextFromFile(string $tmpPath, string $mime, string $ext): string
     if ($ext === 'pdf') {
         // Primero intentar pdftotext si está disponible (más rápido)
         $output = [];
-        exec("pdftotext -layout " . escapeshellarg($tmpPath) . " - 2>/dev/null", $output, $ret);
-        if ($ret === 0 && !empty($output)) {
+        $ret = 1;
+        if (function_exists('exec')) {
+            exec("pdftotext -layout " . escapeshellarg($tmpPath) . " - 2>/dev/null", $output, $ret);
+        }
+        if ($ret === 0 && trim(implode("\n", $output)) !== '') {
             return implode("\n", $output);
         }
         // Fallback: Google Vision files:annotate (soporta PDFs nativamente)
@@ -953,7 +962,12 @@ if ($method === 'POST') {
         $isOCR = in_array($ext, ['jpg','jpeg','png','webp','pdf','gif','tiff']);
         // Para OCR (PDF/imagen): usar parseOCRMultiRecipe
         if ($isOCR) {
-            $allOcrRecipes = parseOCRMultiRecipe($text);
+            $allOcrRecipes = [];
+            if ($ext === 'pdf') {
+                require_once __DIR__.'/StandardPdfRecipe.php';
+                $allOcrRecipes = parseStandardLayoutPdf($text);
+            }
+            if (!$allOcrRecipes) $allOcrRecipes = parseOCRMultiRecipe($text);
             if (count($allOcrRecipes) > 1) {
                 foreach ($allOcrRecipes as &$r) {
                     $r['ingredients'] = matchProducts($r['ingredients'], $clientId);
@@ -981,6 +995,12 @@ if ($method === 'POST') {
 
         if (empty($recipe['name'])) Response::error('El nombre de la receta es obligatorio', 400);
 
+        require_once __DIR__.'/RecipeImportWrite.php';
+        Auth::requireModule($user,'recipes'); Auth::blockIfReadOnly($user);
+        if (!in_array($type,['base','ficha'],true)) Response::error('Destino no válido.',422);
+        if (!in_array($user['role'], $type === 'base' ? ['admin','management','chef_ejecutivo','chef'] : ['admin','management','chef_ejecutivo'],true)) Response::forbidden('No puedes crear este tipo de receta.');
+        try {
+            $result = RecipeImportWrite::create($clientId,(int)$user['id'],$type,'standard',trim($recipe['name']),$body['operation'] ?? null,$recipe,static function () use ($type,$recipe,$clientId,$user): int {
         if ($type === 'base') {
             // Guardar como Receta Base
             // Generar ingredients_text con los nombres de ingredientes
@@ -998,14 +1018,16 @@ if ($method === 'POST') {
             foreach ($recipe['ingredients'] ?? [] as $i => $ing) {
                 if (empty($ing['name']) || ($ing['quantity'] ?? 0) == 0) continue;
                 $productId = !empty($ing['product_id']) ? (int)$ing['product_id'] : null;
-                $unitCost = $productId ? (float)($ing['unit_cost'] ?? 0) : 0;
+                $product = $productId ? Database::get('SELECT real_unit_cost FROM products WHERE id=? AND (client_id=? OR client_id IS NULL) AND is_active=1 FOR UPDATE',[$productId,$clientId]) : null;
+                if ($productId && !$product) throw new DomainException('Producto no disponible.',422);
+                $unitCost = (float)($product['real_unit_cost'] ?? 0);
                 $lineCost = $unitCost * (float)($ing['quantity'] ?? 0);
                 Database::run(
                     "INSERT INTO base_recipe_ingredients (base_recipe_id,product_id,sub_recipe_id,quantity,unit,unit_price,cost,waste_percent,sort_order) VALUES (?,?,?,?,?,?,?,0,?)",
                     [$recipeId, $productId, null, (float)($ing['quantity'] ?? 0), sanitize($ing['unit'] ?? 'Kg.'), $unitCost, $lineCost, $i + 1]
                 );
             }
-            Response::success(['id' => $recipeId, 'type' => 'base'], 'Receta base guardada correctamente', 201);
+            return $recipeId;
         } else {
             // Guardar como Ficha Técnica
             // Generar ingredients_text con los nombres de ingredientes
@@ -1029,15 +1051,21 @@ if ($method === 'POST') {
             foreach ($recipe['ingredients'] ?? [] as $i => $ing) {
                 if (empty($ing['name']) || ($ing['quantity'] ?? 0) == 0) continue;
                 $productId = !empty($ing['product_id']) ? (int)$ing['product_id'] : null;
-                $unitCost = $productId ? (float)($ing['unit_cost'] ?? 0) : 0;
+                $product = $productId ? Database::get('SELECT real_unit_cost FROM products WHERE id=? AND (client_id=? OR client_id IS NULL) AND is_active=1 FOR UPDATE',[$productId,$clientId]) : null;
+                if ($productId && !$product) throw new DomainException('Producto no disponible.',422);
+                $unitCost = (float)($product['real_unit_cost'] ?? 0);
                 $lineCost = $unitCost * (float)($ing['quantity'] ?? 0);
                 Database::run(
                     "INSERT INTO ficha_ingredients (ficha_id,product_id,quantity,unit,unit_cost,line_cost,waste_percent,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,0,?,NOW(),NOW())",
                     [$fichaId, $productId, (float)($ing['quantity'] ?? 0), sanitize($ing['unit'] ?? 'Kg.'), $unitCost, $lineCost, $i + 1]
                 );
             }
-            Response::success(['id' => $fichaId, 'type' => 'ficha'], 'Ficha técnica guardada correctamente', 201);
+            return $fichaId;
         }
+            });
+            Response::success($result,'Receta guardada.',201);
+        } catch (DomainException $e) { Response::error($e->getMessage(),$e->getCode()); }
+        catch (Throwable $e) { Response::error('No se pudo confirmar el alta.',500); }
     }
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import useAuthStore from '../../hooks/useAuthStore'
 import api from '../../utils/api'
+import ImportRecipeDecision from '../../components/shared/ImportRecipeDecision'
 
 export function useImporterEntitlement() {
   const user = useAuthStore(state => state.user)
@@ -50,7 +51,7 @@ function OmitLine({ checked, onChange, label = 'No guardar esta línea' }) {
   return <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={Boolean(checked)} onChange={e => onChange(e.target.checked)} />{label}</label>
 }
 
-function RecipeEditor({ original, index, user, photos }) {
+function RecipeEditor({ original, index, user, photos, names }) {
   const [draft, setDraft] = useState(() => ({ ...original,
     nombre_receta: original.nombre_receta ?? '', rendimiento: original.rendimiento ?? '',
     porciones: original.rendimiento?.match(/^([1-9][0-9]{0,5})\s+(?:porciones?|raciones?|personas?)$/i)?.[1] ?? '',
@@ -61,6 +62,7 @@ function RecipeEditor({ original, index, user, photos }) {
   const [omitYield, setOmitYield] = useState(false)
   const updateLine = (key, i, property, value) => setDraft(prev => ({ ...prev, [key]: prev[key].map((line,j) => i === j ? { ...line, [property]: value } : line) }))
   const [status, setStatus] = useState({})
+  const [decision, setDecision] = useState(null)
   const role = user?.role
   const canBase = ['admin','management','chef_ejecutivo','chef'].includes(role) && Boolean(Number(user?.mod_recipes)) && (user?.license_status ?? user?.licenseStatus) !== 'grace_period'
   const canFicha = canBase && role !== 'chef'
@@ -77,11 +79,16 @@ function RecipeEditor({ original, index, user, photos }) {
       setStatus({ error: missing >= 0 ? `Revisa el nombre y la cantidad del ingrediente ${ingredients[missing].i + 1}. Usa una cantidad positiva con hasta cuatro decimales.` : 'Indica el número entero de porciones.' })
       return
     }
-    setStatus({ busy: true })
-    try {
+    {
       const includedText = lines => lines.filter(line => !line.omit).map(line => line.text).join('\n')
       const recipe = { ...draft, rendimiento: omitYield ? '' : draft.rendimiento, ingredientes: ingredients.map(({ item }) => item), elaboracion: includedText(draft.elaboracion), observaciones: includedText(draft.observaciones) }
-      const { data } = await api.post('/cookinup-ai/recipe-save', { type, recipe })
+      setDecision({ type, recipe }); setStatus({})
+    }
+  }
+  async function create(name, operation) {
+    const { type, recipe } = decision
+    try {
+      const { data } = await api.post('/cookinup-ai/recipe-save', { type, recipe: { ...recipe, nombre_receta: name }, operation })
       if (!data?.success || !data.id) throw new Error('Sin confirmación')
       let photoError = ''
       if (type === 'ficha' && photo !== '') {
@@ -94,15 +101,15 @@ function RecipeEditor({ original, index, user, photos }) {
           if (!uploaded.data?.success) throw new Error('Sin confirmación de foto')
         } catch { photoError = 'La ficha ya está guardada, pero no se pudo confirmar la foto. Puedes añadirla desde Fichas Técnicas sin duplicar la ficha.' }
       }
+      setDecision(null)
       setStatus({ error: photoError, saved: `${type === 'base' ? 'Receta base' : 'Ficha técnica'} guardada (#${data.id}).` })
     } catch (e) {
-      const unknown = !e.response || e.response.status >= 500
-      setStatus({ unknown, error: unknown ? 'No se pudo confirmar el guardado. Revisa el listado antes de volver a procesar el documento para evitar duplicados.' : (e.response?.data?.error || 'No se pudo guardar esta receta.') })
+      throw e
     }
   }
   return <form className="card space-y-4" onSubmit={save} aria-label={`Receta ${index + 1}`}>
     <h2 className="text-lg font-bold">{index + 1}. {original.nombre_receta || 'Receta sin nombre'}</h2>
-    <fieldset disabled={!canBase || status.busy || Boolean(status.saved) || status.unknown} className="space-y-4">
+    <fieldset disabled={Boolean(decision) || !canBase || status.busy || Boolean(status.saved) || status.unknown} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <label>Nombre<input className="input-field" value={draft.nombre_receta} onChange={e => field('nombre_receta',e.target.value)} required maxLength={150} /></label>
         <div className="space-y-1"><label>Rendimiento<input className="input-field" value={draft.rendimiento} onChange={e => field('rendimiento',e.target.value)} maxLength={120} disabled={omitYield} /></label><OmitLine checked={omitYield} onChange={setOmitYield} label="No guardar el rendimiento" /></div>
@@ -134,6 +141,10 @@ function RecipeEditor({ original, index, user, photos }) {
         {canFicha && <button type="submit" value="ficha" className="btn-primary">Guardar como Ficha Técnica</button>}
       </div>}
     </fieldset>
+    {decision && !status.saved && !status.unknown && <ImportRecipeDecision key={decision.type} source="ai" type={decision.type} name={decision.recipe.nombre_receta} names={names} position={index}
+      imported={decision.recipe.ingredientes.map(i=>({name:i.nombre,quantity:i.cantidad,unit:i.unidad}))} proposed={{ name: decision.recipe.nombre_receta, elaboration: decision.recipe.elaboracion, notes: decision.recipe.observaciones,
+        [decision.type === 'base' ? 'ingredients_text' : 'composition']: decision.recipe.ingredientes.map(item => [item.cantidad, item.unidad, item.nombre].filter(Boolean).join(' ')).join('\n') }}
+      onCreate={create} onCancel={() => setDecision(null)} onUpdated={data => { setDecision(null); setStatus({ saved: `Receta actualizada (#${data.id}).` }) }} />}
     {canBase ? <p className="text-sm text-gray-600">Los ingredientes se guardan como texto revisado, sin vincular productos ni calcular costes. Comprueba la receta con el original antes de guardar.</p> : <p className="text-sm">Vista de lectura: tu cuenta no tiene permiso de guardado.</p>}
     {status.busy && <p role="status">Guardando…</p>}
     {status.saved && <p role="status" className="text-green-800">{status.saved}</p>}
@@ -273,7 +284,7 @@ export default function IntelligentImporterPage() {
         const isNear = ({ line }) => start != null && Number.isInteger(line) && line >= start && line < end
         const ordered = photos.map((photo, i) => ({ ...photo, sourceIndex: i, near: isNear(photo) }))
         ordered.sort((a,b) => Number(b.near) - Number(a.near))
-        return <RecipeEditor key={index} original={recipe} index={index} user={user} photos={ordered} />
+        return <RecipeEditor key={index} original={recipe} index={index} user={user} photos={ordered} names={recipes.map(item => item.recipe.nombre_receta)} />
       })}
     </section>}
   </div>

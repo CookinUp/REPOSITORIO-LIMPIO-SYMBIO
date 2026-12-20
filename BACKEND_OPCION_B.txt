@@ -1,0 +1,1367 @@
+﻿=== BACKEND ORIGINAL ===
+
+===== api/index.php =====
+<?php
+require_once __DIR__.'/config/bootstrap.php';
+$requestUri=$_SERVER['REQUEST_URI']??'/';$scriptName=dirname($_SERVER['SCRIPT_NAME']);$path=str_replace($scriptName,'',parse_url($requestUri,PHP_URL_PATH));$path=trim($path,'/');$segments=explode('/',$path);$method=$_SERVER['REQUEST_METHOD'];
+if(isset($segments[0])&&$segments[0]==='api')array_shift($segments);
+$resource=$segments[0]??'';$action=$segments[1]??'';
+match(true){
+    $resource==='auth'&&$action==='register'        =>require __DIR__.'/auth/register.php',
+    $resource==='auth'&&$action==='verify-email'    =>require __DIR__.'/auth/verify-email.php',
+    $resource==='auth'&&$action==='resend-verification'=>require __DIR__.'/auth/resend-verification.php',
+    $resource==='auth'&&$action==='login'           =>require __DIR__.'/auth/login.php',
+    $resource==='auth'&&$action==='logout'          =>require __DIR__.'/auth/logout.php',
+    $resource==='auth'&&$action==='refresh-token'   =>require __DIR__.'/auth/refresh-token.php',
+    $resource==='auth'&&$action==='forgot-password' =>require __DIR__.'/auth/forgot-password.php',
+    $resource==='auth'&&$action==='reset-password'  =>require __DIR__.'/auth/reset-password.php',
+    $resource==='auth'&&$action==='me'              =>require __DIR__.'/auth/me.php',
+    $resource==='account'&&$action==='preflight'     =>require __DIR__.'/account/preflight.php',
+    $resource==='account'&&$action==='export'        =>require __DIR__.'/account/export.php',
+    $resource==='account'&&$action==='delete'        =>require __DIR__.'/account/delete.php',
+    $resource==='diagnostics'&&$action==='email-self-test'=>require __DIR__.'/diagnostics/email-self-test.php',
+    $resource==='cookinup-ai'&&$action==='entitlement'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/entitlement.php',
+    $resource==='cookinup-ai'&&$action==='recipe-preview'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/recipe-preview.php',
+    $resource==='cookinup-ai'&&$action==='recipe-save'&&count($segments)===2 =>require __DIR__.'/cookinup-ai/recipe-save.php',
+    $resource==='import'&&$action==='recipes-v2'    =>require __DIR__.'/import/recipes-v2.php',
+    $resource==='licenses'&&$action==='plans'       =>require __DIR__.'/licenses/plans.php',
+    $resource==='licenses'&&$action==='client-detail'=>require __DIR__.'/licenses/client-detail.php',
+    $resource==='licenses'&&$action==='my-license'  =>require __DIR__.'/licenses/my-license.php',
+    $resource==='licenses'&&$action==='request-activation'=>require __DIR__.'/licenses/request-activation.php',
+    $resource==='licenses'&&$action==='activate'    =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/licenses/activate.php';})(),
+    $resource==='licenses'&&$action==='suspend'     =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/licenses/suspend.php';})(),
+    $resource==='licenses'&&$action==='delete'      =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/licenses/delete.php';})(),
+    $resource==='licenses'&&is_numeric($action)&&$method==='DELETE'=>(function()use($action){$_GET['id']=$action;require __DIR__.'/licenses/delete.php';})(),
+    $resource==='licenses'&&is_numeric($action)&&$method==='PUT'   =>(function()use($action){$_GET['id']=$action;require __DIR__.'/licenses/manage.php';})(),
+    $resource==='licenses'                          =>require __DIR__.'/licenses/index.php',
+    $resource==='users'&&$action==='all'            =>require __DIR__.'/users/all.php',
+    $resource==='users'&&$action==='my-devices'     =>(function()use($segments){if(isset($segments[2]))$_GET['deviceId']=$segments[2];require __DIR__.'/users/devices.php';})(),
+    $resource==='users'&&$action==='change-password'=>require __DIR__.'/users/change-password.php',
+    $resource==='users'&&$action==='upload-avatar'   =>require __DIR__.'/users/upload-avatar.php',
+    $resource==='users'&&$action==='update-profile'  =>require __DIR__.'/users/update-profile.php',
+    $resource==='users'&&$action==='profile'         =>require __DIR__.'/users/profile.php',
+    $resource==='users'&&is_numeric($action)        =>(function()use($action){$_GET['id']=$action;require __DIR__.'/users/manage.php';})(),
+    $resource==='users'                             =>require __DIR__.'/users/index.php',
+    $resource==='suppliers'&&$action==='template'   =>require __DIR__.'/suppliers/template.php',
+    $resource==='suppliers'&&$action==='export'     =>require __DIR__.'/suppliers/export.php',
+    $resource==='suppliers'&&$action==='import'     =>require __DIR__.'/suppliers/import.php',
+    $resource==='suppliers'&&$action==='clone-batch'  =>require __DIR__.'/suppliers/clone-batch.php',
+    $resource==='suppliers'&&$action==='upload-logo'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/suppliers/upload-logo.php';})(),
+    $resource==='suppliers'&&$action==='clone'      =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/suppliers/clone.php';})(),
+    $resource==='suppliers'&&is_numeric($action)    =>(function()use($action){$_GET['id']=$action;require __DIR__.'/suppliers/manage.php';})(),
+    $resource==='suppliers'                         =>require __DIR__.'/suppliers/index.php',
+    $resource==='products'&&$action==='families'    =>require __DIR__.'/products/families.php',
+    $resource==='products'&&$action==='clone-batch'   =>require __DIR__.'/products/clone-batch.php',
+    $resource==='products'&&$action==='template'    =>require __DIR__.'/products/template.php',
+    $resource==='products'&&$action==='export'      =>require __DIR__.'/products/export.php',
+    $resource==='products'&&$action==='import'      =>require __DIR__.'/products/import.php',
+    $resource==='products'&&$action==='allergens'   =>(function()use($segments){if(isset($segments[2]))$_GET['productId']=$segments[2];require __DIR__.'/products/allergens.php';})(),
+    $resource==='products'&&$action==='clone'       =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/products/clone.php';})(),
+    $resource==='products'&&is_numeric($action)     =>(function()use($action){$_GET['id']=$action;require __DIR__.'/products/manage.php';})(),
+    $resource==='products'                          =>require __DIR__.'/products/index.php',
+    $resource==='base-recipes'&&$action==='recalculate-all'=>require __DIR__.'/base-recipes/recalculate-all.php',
+    $resource==='fichas'&&$action==='recalculate-all'=>require __DIR__.'/fichas/recalculate-all.php',
+    $resource==='fichas'&&$action==='by-base-recipe'   =>require __DIR__.'/fichas/by-base-recipe.php',
+    $resource==='base-recipes'&&$action==='meta'    =>require __DIR__.'/base-recipes/meta.php',
+    $resource==='base-recipes'&&$action==='calculate'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/base-recipes/calculate.php';})(),
+    $resource==='base-recipes'&&$action==='to-product'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/base-recipes/to-product.php';})(),
+    $resource==='base-recipes'&&$action==='pdf'     =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/base-recipes/pdf.php';})(),
+    $resource==='base-recipes'&&$action==='allergens'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/base-recipes/allergens.php';})(),
+    $resource==='base-recipes'&&is_numeric($action) =>(function()use($action){$_GET['id']=$action;require __DIR__.'/base-recipes/manage.php';})(),
+    $resource==='base-recipes'                      =>require __DIR__.'/base-recipes/index.php',
+    $resource==='restaurants'&&$action==='upload'   =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/restaurants/upload.php';})(),
+    $resource==='restaurants'&&is_numeric($action)  =>(function()use($action){$_GET['id']=$action;require __DIR__.'/restaurants/manage.php';})(),
+    $resource==='restaurants'                       =>require __DIR__.'/restaurants/index.php',
+    $resource==='business-clients'&&$action==='upload-logo'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/business-clients/upload-logo.php';})(),
+    $resource==='business-clients'&&is_numeric($action)=>(function()use($action){$_GET['id']=$action;require __DIR__.'/business-clients/manage.php';})(),
+    $resource==='business-clients'                  =>require __DIR__.'/business-clients/index.php',
+    $resource==='fichas'&&$action==='meta'          =>require __DIR__.'/fichas/meta.php',
+    $resource==='fichas'&&$action==='calculate'     =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/fichas/calculate.php';})(),
+    $resource==='fichas'&&$action==='duplicate'     =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/fichas/duplicate.php';})(),
+    $resource==='fichas'&&$action==='upload-photo'  =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/fichas/upload-photo.php';})(),
+    $resource==='fichas'&&$action==='pdf'           =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/fichas/pdf.php';})(),
+    $resource==='fichas'&&is_numeric($action)&&($segments[2]??'')==='historial-costes'=>(function()use($action){$_GET['id']=$action;require __DIR__.'/fichas/historial-costes.php';})(),
+    $resource==='fichas'&&is_numeric($action)       =>(function()use($action){$_GET['id']=$action;require __DIR__.'/fichas/manage.php';})(),
+    $resource==='fichas'                            =>require __DIR__.'/fichas/index.php',
+    $resource==='albaran'&&$action==='scan'        =>require __DIR__.'/albaran/scan.php',
+    $resource==='albaran'&&$action==='process'      =>require __DIR__.'/albaran/process.php',
+    $resource==='cartas'&&$action==='meta'          =>require __DIR__.'/cartas/meta.php',
+    $resource==='cartas'&&$action==='fichas'         =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;if(isset($segments[3]))$_GET['ficha_id']=$segments[3];require __DIR__.'/cartas/fichas.php';})(),
+    $resource==='cartas'&&$action==='secciones'      =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;if(isset($segments[3]))$_GET['id']=$segments[3];require __DIR__.'/cartas/secciones.php';})(),
+    $resource==='cartas'&&$action==='revisiones'&&isset($segments[4])&&$segments[4]==='pdf'=>(function()use($segments){$_GET['carta_id']=$segments[2]??0;$_GET['revision_id']=$segments[3]??0;require __DIR__.'/cartas/revision-pdf.php';})(),
+    $resource==='cartas'&&$action==='revisiones'     =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;if(isset($segments[3]))$_GET['revision_id']=$segments[3];require __DIR__.'/cartas/revisiones.php';})(),
+    $resource==='cartas'&&$action==='ingredientes'   =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/ingredientes.php';})(),
+    $resource==='cartas'&&$action==='staff'          =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/staff.php';})(),
+    $resource==='cartas'&&$action==='staff-pdf'      =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/staff-pdf.php';})(),
+    $resource==='cartas'&&$action==='staff-revisiones'=>(function()use($segments){$_GET['carta_id']=$segments[2]??0;if(isset($segments[3]))$_GET['id']=$segments[3];require __DIR__.'/cartas/staff-revisiones.php';})(),
+    $resource==='cartas'&&$action==='staff-revision-pdf'=>(function()use($segments){$_GET['carta_id']=$segments[2]??0;$_GET['revision_id']=$segments[3]??0;require __DIR__.'/cartas/staff-revision-pdf.php';})(),
+    $resource==='cartas'&&$action==='ingredientes-pdf'=>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/ingredientes-pdf.php';})(),
+    $resource==='cartas'&&$action==='appcc-pdf'       =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/appcc-pdf.php';})(),
+    $resource==='cartas'&&$action==='listado-pdf'     =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/listado-pdf.php';})(),
+    $resource==='cartas'&&$action==='sala-pdf'         =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/sala-pdf.php';})(),
+    $resource==='cartas'&&$action==='allergens-pdf'  =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/allergens-pdf.php';})(),
+    $resource==='cartas'&&$action==='escandallo-excel'=>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/escandallo-excel.php';})(),
+    $resource==='cartas'&&$action==='pdf'            =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/pdf.php';})(),
+    $resource==='cartas'&&$action==='checklist'      =>(function()use($segments){$_GET['carta_id']=$segments[2]??0;require __DIR__.'/cartas/checklist.php';})(),
+    $resource==='cartas'&&is_numeric($action)        =>(function()use($action){$_GET['id']=$action;require __DIR__.'/cartas/manage.php';})(),
+    $resource==='cartas'                             =>require __DIR__.'/cartas/index.php',
+    $resource==='menus'&&$action==='meta'           =>require __DIR__.'/menus/meta.php',
+    $resource==='menus'&&$action==='pdf'            =>(function()use($segments){$_GET['menu_id']=$segments[2]??0;require __DIR__.'/menus/pdf.php';})(),
+    $resource==='menus'&&$action==='composicion'    =>(function()use($segments){$_GET['menu_id']=$segments[2]??0;if(isset($segments[3]))$_GET['item_id']=$segments[3];require __DIR__.'/menus/composicion.php';})(),
+    $resource==='menus'&&$action==='copa'           =>(function()use($segments){$_GET['menu_id']=$segments[2]??0;require __DIR__.'/menus/copa.php';})(),
+    $resource==='menus'&&$action==='ingredientes'   =>(function()use($segments){$_GET['menu_id']=$segments[2]??0;require __DIR__.'/menus/ingredientes.php';})(),
+    $resource==='menus'&&$action==='ingredientes-pdf'=>(function()use($segments){$_GET['menu_id']=$segments[2]??0;require __DIR__.'/menus/ingredientes-pdf.php';})(),
+    $resource==='menus'&&$action==='produccion'     =>(function()use($segments){$_GET['menu_id']=$segments[2]??0;require __DIR__.'/menus/produccion.php';})(),
+    $resource==='menus'&&$action==='presupuesto-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/menus/presupuesto-pdf.php';})(),
+    $resource==='menus'&&$action==='produccion-pdf' =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/menus/produccion-pdf.php';})(),
+    $resource==='menus'&&$action==='recetario-pdf'   =>(function()use($segments){$_GET['menu_id']=$segments[2]??0;require __DIR__.'/menus/recetario-pdf.php';})(),
+    $resource==='menus'&&is_numeric($action)        =>(function()use($action){$_GET['id']=$action;require __DIR__.'/menus/manage.php';})(),
+    $resource==='menus'                             =>require __DIR__.'/menus/index.php',
+    $resource==='operativas'&&$action==='meta'              =>require __DIR__.'/operativas/meta.php',
+    $resource==='operativas'&&$action==='limpiezas'          =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/operativas/limpiezas.php';})(),
+    $resource==='operativas'&&$action==='cargar-desde-carta' =>(function()use($segments){$_GET['operativa_id']=$segments[2]??($_GET['operativa_id']??0);require __DIR__.'/operativas/cargar-desde-carta.php';})(),
+    $resource==='operativas'&&$action==='cargar-desde-menu'  =>(function()use($segments){$_GET['operativa_id']=$segments[2]??($_GET['operativa_id']??0);require __DIR__.'/operativas/cargar-desde-menu.php';})(),
+    $resource==='operativas'&&$action==='tareas'             =>(function()use($segments){$_GET['operativa_id']=$segments[2]??0;if(isset($segments[3]))$_GET['tarea_id']=$segments[3];require __DIR__.'/operativas/tareas.php';})(),
+    $resource==='operativas'&&$action==='pdf'                =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/operativas/pdf.php';})(),
+    $resource==='operativas'&&$action==='etiqueta'    =>(function()use($segments){$_GET['tarea_id']=$segments[2]??0;require __DIR__.'/operativas/etiqueta.php';})(),
+    $resource==='operativas'&&$action==='etiqueta-cola' =>require __DIR__.'/operativas/etiqueta-cola.php',
+    $resource==='operativas'&&$action==='debug-etiqueta'=>(function()use($segments){require __DIR__.'/operativas/debug-etiqueta.php';})(),
+    $resource==='operativas'&&is_numeric($action)            =>(function()use($action){$_GET['id']=$action;require __DIR__.'/operativas/manage.php';})(),
+    $resource==='operativas'                                 =>require __DIR__.'/operativas/index.php',
+    $resource==='semielaborados'&&$action==='export-excel'      =>require __DIR__.'/semielaborados/export-excel.php',
+    $resource==='semielaborados'&&$action==='export-pdf'        =>require __DIR__.'/semielaborados/export-pdf.php',
+    $resource==='semielaborados'&&$action==='agenda'         =>(function()use($segments){require __DIR__.'/semielaborados/agenda.php';})(),
+    $resource==='semielaborados'&&$action==='consumo'        =>require __DIR__.'/semielaborados/consumo.php',
+    $resource==='semielaborados'&&$action==='mise-en-place'  =>require __DIR__.'/semielaborados/mise-en-place.php',
+    $resource==='semielaborados'&&$action==='producciones-carta'=>require __DIR__.'/semielaborados/producciones-carta.php',
+    $resource==='semielaborados'&&$action==='cierre'            =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/semielaborados/cierre.php';})(),
+    $resource==='semielaborados'&&$action==='cierre-pdf'        =>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/semielaborados/cierre-pdf.php';})(),
+    $resource==='semielaborados'&&is_numeric($action)        =>(function()use($action){$_GET['id']=$action;require __DIR__.'/semielaborados/manage.php';})(),
+    $resource==='semielaborados'                             =>require __DIR__.'/semielaborados/index.php',
+    $resource==='push'&&$action==='subscribe'    =>require __DIR__.'/push/subscribe.php',
+    $resource==='push'&&$action==='vapid-public' =>require __DIR__.'/push/vapid-public.php',
+    $resource==='push'&&$action==='alertas'      =>require __DIR__.'/push/alertas.php',
+    $resource==='push'&&$action==='test-alerta'  =>require __DIR__.'/push/test-alerta.php',
+    $resource==='push'&&$action==='generar-alertas'=>require __DIR__.'/push/generar-alertas-retroactivas.php',
+    $resource==='appcc'&&$action==='pdf'=>require __DIR__.'/appcc/pdf.php',
+    $resource==='appcc'&&$action==='generate'=>require __DIR__.'/appcc/generate.php',
+    $resource==='appcc'=>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/appcc/index.php';})(),
+    $resource==='appcc-registros'&&$action==='v2'&&($segments[2]??'')==='registros'=>require __DIR__.'/appcc-registros/v2/registros.php',
+    $resource==='appcc-registros'&&$action==='v2'&&($segments[2]??'')==='combined'=>require __DIR__.'/appcc-registros/v2/combined.php',
+    $resource==='appcc-registros'&&$action==='v2'&&($segments[2]??'')==='kpi'=>require __DIR__.'/appcc-registros/v2/kpi.php',
+    $resource==='appcc-registros'&&$action==='equipos'=>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/appcc-registros/equipos.php';})(),
+    $resource==='appcc-registros'&&$action==='registros'=>require __DIR__.'/appcc-registros/registros.php',
+    $resource==='appcc-registros'&&$action==='cierres'=>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/appcc-registros/cierres.php';})(),
+    $resource==='appcc-registros'&&$action==='plantillas'=>require __DIR__.'/appcc-registros/plantillas.php',
+    $resource==='appcc-registros'&&$action==='restaurantes-appcc'=>require __DIR__.'/appcc-registros/restaurantes-appcc.php',
+    $resource==='appcc-registros'&&$action==='cierre-pdf'=>require __DIR__.'/appcc-registros/cierre-pdf.php',
+    $resource==='appcc-registros'&&$action==='formacion-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/appcc-registros/formacion-pdf.php';})(),
+    $resource==='appcc-registros'&&$action==='seed-registros'=>require __DIR__.'/appcc-registros/seed-registros.php',
+    $resource==='appcc-registros'&&$action==='fix-abatidor'=>require __DIR__.'/appcc-registros/fix-abatidor.php',
+    $resource==='appcc-registros'&&$action==='diag-campos'=>require __DIR__.'/appcc-registros/diag-campos.php',
+    $resource==='diag-restore'             =>require __DIR__.'/diag-restore.php',
+    $resource==='diag-escandallos'         =>require __DIR__.'/diag-escandallos.php',
+    $resource==='restore-ingredientes-texto' =>require __DIR__.'/restore-ingredientes-texto.php',
+    $resource==='restore-subrecetas'          =>require __DIR__.'/restore-subrecetas.php',
+    $resource==='restore-nonfood'              =>require __DIR__.'/restore-nonfood.php',
+    $resource==='restore-bases'            =>require __DIR__.'/restore-bases.php',
+    $resource==='restore-fichas'           =>require __DIR__.'/restore-fichas.php',
+    $resource==='chat'&&$action==='canales'     =>(function()use($action){$_GET['action']=$action;require __DIR__.'/chat/index.php';})(),
+    $resource==='chat'&&$action==='mensajes'     =>(function()use($action){$_GET['action']=$action;require __DIR__.'/chat/index.php';})(),
+    $resource==='chat'&&$action==='no_leidos'     =>(function()use($action){$_GET['action']=$action;require __DIR__.'/chat/index.php';})(),
+    $resource==='chat'&&$action==='buscar'     =>(function()use($action){$_GET['action']=$action;require __DIR__.'/chat/index.php';})(),
+    $resource==='chat'                          =>require __DIR__.'/chat/index.php',
+    $resource==='etiqueta-publica'=>(function(){$_GET['lote']=$_GET['lote']??getParam('lote','');require __DIR__.'/etiqueta-publica.php';})(),
+    $resource==='onboarding'&&$action==='status'   =>require __DIR__.'/onboarding/status.php',
+    $resource==='onboarding'&&$action==='save'     =>require __DIR__.'/onboarding/save.php',
+    $resource==='health'=>Response::success(['status'=>'ok','app'=>APP_NAME,'version'=>APP_VERSION,'time'=>now()]),
+    $resource==='restore-escandallos'=>require __DIR__.'/restore-escandallos.php',
+    $resource==='dashboard'&&$action==='analytics'=>require __DIR__.'/dashboard/analytics.php',
+    $resource==='dashboard'&&$action==='debug-analytics'=>require __DIR__.'/dashboard/debug-analytics.php',
+    $resource==='debug-check'=>require __DIR__.'/debug-check.php',
+    $resource==='debug-billing'=>require __DIR__.'/debug-billing.php',
+    $resource==='debug-nf-families'=>require __DIR__.'/debug-nf-families.php',
+    $resource==='debug-appcc-cols'=>require __DIR__.'/debug-appcc-cols.php',
+    $resource==='appcc-registros'&&$action==='debug-resolver'=>require __DIR__.'/appcc-registros/debug-resolver.php',
+    $resource==='appcc-registros'&&$action==='check-alerts'=>require __DIR__.'/appcc-registros/check-alerts.php',
+    $resource==='debug-plantillas'=>require __DIR__.'/debug-plantillas.php',
+    $resource==='test-method'=>require __DIR__.'/test-method.php',
+    $resource==='cron'&&$action==='test-emails'=>require __DIR__.'/cron/test-emails.php',
+    $resource==='cron'&&$action==='test-all-emails'=>require __DIR__.'/cron/test-all-emails.php',
+    // SuperAdmin â€” FacturaciÃ³n SYMBIO
+    $resource==='superadmin'&&$action==='debug-factura'=>require __DIR__.'/superadmin/debug-factura.php',
+    $resource==='superadmin'&&$action==='notifications'=>require __DIR__.'/superadmin/notifications.php',
+    $resource==='superadmin'&&$action==='empresa'=>require __DIR__.'/superadmin/empresa.php',
+    $resource==='superadmin'&&$action==='debug-pdf'=>require __DIR__.'/superadmin/debug-pdf.php',
+    $resource==='superadmin'&&$action==='test-pdf-simple'=>require __DIR__.'/superadmin/test-pdf-simple.php',
+    $resource==='superadmin'&&$action==='informe-clientes-pdf'=>require __DIR__.'/superadmin/informe-clientes-pdf.php',
+    $resource==='superadmin'&&$action==='informe-cliente-individual-pdf'=>require __DIR__.'/superadmin/informe-cliente-individual-pdf.php',
+    $resource==='superadmin'&&$action==='user-notes'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/superadmin/user-notes.php';})(),
+    $resource==='superadmin'&&$action==='contratos'&&is_numeric($segments[2]??'')&&$method==='PUT'=>(function()use($segments){$_GET['id']=$segments[2];require __DIR__.'/superadmin/contratos.php';})(),
+    $resource==='superadmin'&&$action==='contratos'&&is_numeric($segments[2]??'')&&$method==='DELETE'=>(function()use($segments){$_GET['id']=$segments[2];require __DIR__.'/superadmin/contratos.php';})(),
+    $resource==='superadmin'&&$action==='contratos'=>require __DIR__.'/superadmin/contratos.php',
+    $resource==='superadmin'&&$action==='contrato-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/superadmin/contrato-pdf.php';})(),
+    $resource==='superadmin'&&$action==='cliente-pdf'=>require __DIR__.'/superadmin/cliente-pdf.php',
+    $resource==='superadmin'&&$action==='symbio-presupuestos'&&isset($segments[3])&&$segments[3]==='pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/superadmin/symbio-presupuesto-pdf.php';})(),
+    $resource==='superadmin'&&$action==='symbio-presupuestos'=>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/superadmin/symbio-presupuestos.php';})(),
+    $resource==='superadmin'&&$action==='symbio-facturas'&&isset($segments[3])&&$segments[3]==='pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/superadmin/symbio-factura-pdf.php';})(),
+    $resource==='superadmin'&&$action==='symbio-facturas'    =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/superadmin/symbio-facturas.php';})(),
+    $resource==='superadmin'&&$action==='gastos'             =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/superadmin/gastos.php';})(),
+    $resource==='superadmin'&&$action==='cookinup-ai-usage'&&count($segments)===2 =>require __DIR__.'/superadmin/cookinup-ai-usage.php',
+    $resource==='superadmin'&&$action==='balance'            =>require __DIR__.'/superadmin/balance.php',
+    $resource==='superadmin'&&$action==='balance-pdf'        =>require __DIR__.'/superadmin/balance-pdf.php',
+    $resource==='debug-assets'=>require __DIR__.'/debug-assets.php',
+    // ConsultorÃ­a
+    $resource==='consultoria'&&$action==='servicios'   =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/consultoria/servicios.php';})(),
+    $resource==='consultoria'&&$action==='presupuestos'=>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/consultoria/presupuestos.php';})(),
+    $resource==='consultoria'&&$action==='presupuesto-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/consultoria/presupuesto-pdf.php';})(),
+    $resource==='consultoria'&&$action==='informe-cliente-pdf'=>(function()use($segments){require __DIR__.'/consultoria/informe-cliente-pdf.php';})(),
+    $resource==='consultoria'&&$action==='trabajos'    =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/consultoria/trabajos.php';})(),
+    $resource==='consultoria'&&$action==='gastos'      =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/consultoria/gastos.php';})(),
+    $resource==='consultoria'&&$action==='visita-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/consultoria/visita-pdf.php';})(),
+    $resource==='consultoria'&&$action==='visitas'     =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/consultoria/visitas.php';})(),
+    $resource==='consultoria'&&$action==='albaran-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/consultoria/albaran-pdf.php';})(),
+    $resource==='consultoria'&&$action==='albaranes'   =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/consultoria/albaranes.php';})(),
+    $resource==='consultoria'&&$action==='factura-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/consultoria/factura-pdf.php';})(),
+    $resource==='consultoria'&&$action==='facturas'    =>(function()use($segments){if(isset($segments[2]))$_GET['id']=$segments[2];require __DIR__.'/consultoria/facturas.php';})(),
+    $resource==='consultoria'&&$action==='historial'   =>require __DIR__.'/consultoria/historial.php',
+    $resource==='debug-smtp'=>require __DIR__.'/debug-smtp-live.php',
+    $resource==='debug-socket'=>require __DIR__.'/debug-socket.php',
+    $resource==='debug-email-send'=>require __DIR__.'/debug-email-send.php',
+    default=>Response::notFound("Ruta no encontrada: $method /$path"),
+};
+
+===== api/import/recipes-v2.php =====
+<?php
+// Capturar TODO
+ini_set('display_errors', 0);
+error_reporting(E_ALL);
+ob_start();
+
+function sendError($msg, $code=500) {
+    ob_end_clean();
+    http_response_code($code);
+    header('Content-Type: application/json');
+    echo json_encode(['error' => $msg]);
+    exit;
+}
+
+register_shutdown_function(function(){
+    $err = error_get_last();
+    if ($err) {
+        ob_end_clean();
+        http_response_code(500);
+        header('Content-Type: application/json');
+        error_log('[RECIPES-V2] '.$err['message']);
+        echo json_encode(['error'=>'Error interno al procesar la receta']);
+    }
+});
+
+require_once __DIR__.'/../config/bootstrap.php';
+$user = Auth::authenticate();
+Auth::requireActiveLicense($user);
+$clientId = (int)($user['clientId'] ?? 0);
+$method = $_SERVER['REQUEST_METHOD'];
+
+// â”€â”€ CONSTANTES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+if (!defined('GOOGLE_VISION_KEY')) define('GOOGLE_VISION_KEY', getenv('GOOGLE_VISION_KEY') ?: '');
+if (!defined('MAX_IMPORT_SIZE')) define('MAX_IMPORT_SIZE', 10 * 1024 * 1024); // 10MB
+
+// â”€â”€ HELPERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+// â”€â”€ FUNCIONES MEJORADAS DE PARSING â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+function normalizeUnit(string $unit, float &$qty): string {
+    $u = strtolower(trim($unit));
+    if (preg_match('/^g$|^gr\.?$|^grs?\.?$|^gramos?$/', $u)) { $qty = $qty / 1000; return 'Kg.'; }
+    if (preg_match('/^kg\.?$|^kgs?\.?$|^kilogramos?$/', $u)) { return 'Kg.'; }
+    if (preg_match('/^ml\.?$|^mililitros?$/', $u)) { $qty = $qty / 1000; return 'L.'; }
+    if (preg_match('/^cl\.?$|^centilitros?$/', $u)) { $qty = $qty / 100; return 'L.'; }
+    if (preg_match('/^dl\.?$/', $u)) { $qty = $qty / 10; return 'L.'; }
+    if (preg_match('/^l\.?$|^lt\.?$|^litros?$/', $u)) { return 'L.'; }
+    if (preg_match('/^k\.?$|^kgs?\.?$/', $u)) { return 'Kg.'; }
+    if (preg_match('/^uds?\.?$|^unidades?$/', $u)) { return 'Unidad'; }
+    return ucfirst($u);
+}
+
+function parseIngredientLine(string $line): ?array {
+    // Detectar si la lÃ­nea empieza con * (formato chef en mayÃºsculas)
+    $hasBullet = preg_match('/^[\x{2022}\*\-\x{2013}\x{00b7}]+/u', trim($line));
+
+    // Limpiar bullets y asteriscos al inicio
+    $clean = preg_replace('/^[\x{2022}\*\-\x{2013}\x{00b7}\t\s]+/u', '', $line);
+    $clean = trim($clean);
+    if (strlen($clean) < 2) return null;
+
+    $unitPat = 'g|gr|grs|gramos?|kg|kgs|k|kilogramos?|l|lt|litros?|ml|mililitros?|cl|dl|oz|lb|uds?|unidades?|piezas?|cucharadas?|cdas?|cucharaditas?|cdtas?|tazas?|vasos?|ramas?|hojas?|dientes?|cabezas?|latas?|botes?|paquetes?|sobres?|filetes?|lomos?|pechugas?|porciones?';
+
+    // PatrÃ³n 1: 500 gr de aceite / 500gr aceite / 1,5 kg de X / 500 GR. DE ACEITE
+    if (preg_match('/^(\d+[\.,]?\d*)\s*(' . $unitPat . ')\.?\s+(?:de\s+|del?\s+|DE\s+|DEL?\s+)?(.+)$/i', $clean, $m)) {
+        $qty = (float)str_replace(',', '.', $m[1]);
+        $unit = normalizeUnit($m[2], $qty);
+        $name = trim($m[3]);
+        // Limpiar parÃ©ntesis de notas como (LIMPIOS), (BASE), (COCINADO)
+        $name = preg_replace('/\s*\([^)]*\)\s*$/', '', $name);
+        return ['name' => ucfirst(mb_strtolower(trim($name), 'UTF-8')), 'quantity' => $qty, 'unit' => $unit, 'raw' => $line];
+    }
+    // PatrÃ³n 2: Â½ kilo de X / 1/2 kilo de X
+    if (preg_match('/^(Â½|Â¼|Â¾|1\/2|1\/4|3\/4)\s*(' . $unitPat . ')\.?\s+(?:de\s+|DE\s+)?(.+)$/i', $clean, $m)) {
+        $fracMap = ['Â½'=>0.5,'Â¼'=>0.25,'Â¾'=>0.75,'1/2'=>0.5,'1/4'=>0.25,'3/4'=>0.75];
+        $qty = $fracMap[$m[1]] ?? 0.5;
+        $unit = normalizeUnit($m[2], $qty);
+        $name = trim($m[3]);
+        return ['name' => ucfirst(mb_strtolower($name, 'UTF-8')), 'quantity' => $qty, 'unit' => $unit, 'raw' => $line];
+    }
+    // PatrÃ³n 3: lÃ­nea con bullet/asterisco sin cantidad â†’ ingrediente sin cantidad
+    // Ej: *SAL-PIMIENTA, *TOMILLO, *LAUREL, â€¢ Sal al gusto
+    if ($hasBullet && strlen($clean) > 1) {
+        // Excluir lÃ­neas que son secciones (todo mayÃºsculas largas o con "ELABORACION")
+        if (preg_match('/^(ELABORACI[OÃ“]N|PREPARACI[OÃ“]N|PASE Y|Para (el|la|los|las))/iu', $clean)) return null;
+        // Excluir si parece una instrucciÃ³n (mÃ¡s de 60 chars y tiene verbos)
+        if (strlen($clean) > 60 && preg_match('/\b(AÃ‘ADIR|MEZCLAR|COCER|HERVIR|FREIR|CORTAR|POCHAR|TRITURAR|ENVASAR|CALENTAR|COLOCAR)/i', $clean)) return null;
+        $name = preg_replace('/\s*\([^)]*\)\s*$/', '', $clean);
+        return ['name' => ucfirst(mb_strtolower(trim($name), 'UTF-8')), 'quantity' => 0, 'unit' => 'Kg.', 'raw' => $line];
+    }
+    return null;
+}
+
+function splitIntoRecipes(string $text): array {
+    $lines = explode("\n", $text);
+    $recipes = [];
+    $currentRecipe = null;
+    $prevEmpty = true;
+
+    // Palabras que indican secciÃ³n dentro de una receta (NO son tÃ­tulos de receta nueva)
+    $sectionKeywords = '/^(INGREDIENTES?|COMPOSICI[OÃ“]N|ELABORACI[OÃ“]N|PREPARACI[OÃ“]N|PASE Y|Para\s+(el|la|los|las)\s+|OTROS\s+INGREDIENTES|CONSERVACI[OÃ“]N|TIEMPO\s+DE|PARTIDA|FAMILIA|REFERENCIA|ADMINISTRADOR|PRECIO\s+APROXIMADO|OBSERVACIONES?|SOLUCION\s+PARA|PARA\s+EL\s+MOLDE|RECETAS?\s+BASE|SYMBID|SYMBIO|by\s+Cookin|ASESOR|FECHA:|SERVINGS?:|PRECIO\s+APROX|SUBRECETAS|FICHA\s+SEGURIDAD|ESCANDALLO|AL[EÃ‰]RGENOS|ÃNDICE|INDICE)/iu';
+
+    $seenTitles = [];
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+
+        // Una lÃ­nea es tÃ­tulo de receta si:
+        // 1. EstÃ¡ en MAYÃšSCULAS completas (formato chef clÃ¡sico)
+        // 2. No empieza con * ni nÃºmero
+        // 3. No es una secciÃ³n interna (ELABORACION, INGREDIENTES, etc.)
+        // 4. Tiene longitud razonable (>5 chars, <150 chars)
+        // Verbos de elaboraciÃ³n en imperativo que NO son tÃ­tulos de receta
+        $elaborationVerbs = '/^(SALPIMENTAR|CORTAR|POCHAR|MEZCLAR|AÃ‘ADIR|HERVIR|COCER|FREIR|ENVASAR|COCINAR|TRITURAR|COLAR|ENFRIAR|TEMPLAR|CALENTAR|ATEMPERAR|REALIZAR|SACAMOS|CLAVAMOS|CUBRIMOS|MEZCLAMOS|TEMPLAMOS|REALIZAMOS|NOTA:|COLOCAMOS|REMATAMOS|CALENTAMOS|POCHAMOS|PICAMOS|CORTAMOS|INTRODUCIMOS|LLEVAMOS|MONTAMOS|TOSTAMOS|MACHACAMOS|TRITURAMOS|SALPIMENTAMOS|ENVOLVEMOS|ASAMOS|HERVIMOS|COLAMOS|PONEMOS|DEJAMOS|RESERVAMOS|SERVIMOS|EMPLATAMOS|UNTAR|ESPOLVOREAR|TAMIZAR|BATIR|LAMINAR|ESCURRIR|RENOVAR|PELAR|RACIONAMOS|REENVASAMOS|ENVASAMOS|MARCAMOS|LAMINAMOS|ESCURRIMOS|AHUMAMOS|CLAVAMOS|CUBRIMOS|MEZCLAMOS|REALIZAMOS|CALENTAMOS|REMATAMOS|COLOCAMOS|POCHAMOS|PICAMOS|CORTAMOS|TEMPLAMOS|ATEMPERAR)/iu';
+
+        $isAllCaps = strlen($trimmed) > 5
+            && strlen($trimmed) < 150
+            && mb_strtoupper($trimmed, 'UTF-8') === $trimmed
+            && !preg_match('/^[\d\*\-\x{2022}\(]/u', $trimmed)  // No empieza con parÃ©ntesis
+            && !preg_match($sectionKeywords, $trimmed)
+            && !preg_match($elaborationVerbs, $trimmed)  // No es instrucciÃ³n de elaboraciÃ³n
+            && !in_array($trimmed, $seenTitles)  // No es un tÃ­tulo ya visto (evita duplicados)
+            && preg_match('/[A-ZÃÃ‰ÃÃ“ÃšÃ‘]{3,}/u', $trimmed) // Al menos 3 letras mayÃºsculas seguidas
+            && !preg_match('/[\.:!]$/', $trimmed)  // No termina en punto, dos puntos o exclamaciÃ³n
+            && !preg_match('/^NOTA:/iu', $trimmed);  // No es una nota (es instrucciÃ³n)
+
+        // TambiÃ©n tÃ­tulo si viene despuÃ©s de lÃ­nea vacÃ­a y tiene formato tÃ­tulo normal
+        $isTitleCase = $prevEmpty
+            && strlen($trimmed) > 3
+            && strlen($trimmed) < 120
+            && !preg_match('/^[\d\*\-\x{2022}]/u', $trimmed)
+            && preg_match('/^[A-ZÃÃ‰ÃÃ“ÃšÃ‘]/', $trimmed)
+            && !preg_match($sectionKeywords, $trimmed)
+            && !preg_match('/^[A-ZÃÃ‰ÃÃ“ÃšÃ‘\s,\.]+$/', $trimmed); // No todo mayÃºsculas (eso ya lo cubre $isAllCaps)
+
+        $isTitle = $isAllCaps || $isTitleCase;
+
+        // Si ya tenemos una receta activa y encontramos un nuevo tÃ­tulo en mayÃºsculas,
+        // guardar la receta actual aunque no haya lÃ­nea vacÃ­a previa
+        if ($isTitle && $currentRecipe !== null && count($currentRecipe['lines']) > 2) {
+            $recipes[] = $currentRecipe;
+            $currentRecipe = ['title' => $trimmed, 'lines' => []];
+            $seenTitles[] = $trimmed;
+        } elseif ($isTitle && $currentRecipe === null) {
+            $currentRecipe = ['title' => $trimmed, 'lines' => []];
+            $seenTitles[] = $trimmed;
+        } elseif ($currentRecipe !== null) {
+            $currentRecipe['lines'][] = $line;
+        }
+
+        $prevEmpty = empty($trimmed);
+    }
+    if ($currentRecipe !== null && count($currentRecipe['lines']) > 2) $recipes[] = $currentRecipe;
+
+    if (empty($recipes)) {
+        $recipes[] = ['title' => '', 'lines' => $lines];
+    }
+
+    return $recipes;
+}
+
+function parseRecipeBlock(string $title, array $lines): array {
+    $recipe = [
+        'name' => ucfirst(mb_strtolower($title, 'UTF-8')),
+        'portions' => 1,
+        'elaboration' => '',
+        'ingredients' => [],
+    ];
+
+    $mode = 'header';
+    $subSection = '';
+    $elaborationLines = [];
+
+    foreach ($lines as $rawLine) {
+        $line = trim($rawLine);
+        if (empty($line)) continue;
+
+        if (preg_match('/(\d+)\s*(pax|personas|raciones|porciones|comensales)/i', $line, $m)) {
+            $recipe['portions'] = (int)$m[1];
+        }
+
+        if (preg_match('/^Para\s+(el|la|los|las)\s+(.+?):\s*$/i', $line, $m)) {
+            if ($mode !== 'elaboration') { $mode = 'ingredients'; $subSection = trim($m[2]); continue; }
+        }
+        if (preg_match('/^INGREDIENTES?\s*(PARA\s*\d+)?/i', $line)) { $mode = 'ingredients'; $subSection = ''; continue; }
+        if (preg_match('/^ELABORACI[OÃ“]N\s+DE[L]?\s+(.+)/iu', $line, $m)) { $mode = 'ingredients'; $subSection = trim($m[1]); continue; }
+        if (preg_match('/^OTROS\s+INGREDIENTES/i', $line)) { $mode = 'ingredients'; $subSection = 'Otros'; continue; }
+
+        if (preg_match('/^(Elaboraci[oÃ³]n|ELABORACI[OÃ“]N\s*$|PREPARACI[OÃ“]N|Acabado\s+y\s+Presentaci[oÃ³]n|PASE\s+Y)/iu', $line)) {
+            $mode = 'elaboration'; continue;
+        }
+        if ($mode === 'elaboration' && preg_match('/^Para\s+(el|la|los|las)\s+(.+?):\s*$/i', $line, $m)) {
+            $elaborationLines[] = "\n[" . ucfirst($m[2]) . "]";
+            continue;
+        }
+
+        if ($mode === 'elaboration') {
+            $clean = preg_replace('/^\t+/', '', $rawLine);
+            if (!empty(trim($clean))) $elaborationLines[] = trim($clean);
+            continue;
+        }
+
+        $ing = parseIngredientLine($rawLine);
+        if ($ing) {
+            if ($subSection) $ing['subsection'] = ucfirst(mb_strtolower($subSection, 'UTF-8'));
+            $recipe['ingredients'][] = $ing;
+        }
+    }
+
+    $recipe['elaboration'] = implode("\n", $elaborationLines);
+    return $recipe;
+}
+
+
+
+function callVisionOCR_PDF(string $pdfBase64): string {
+    if (!defined('GOOGLE_VISION_KEY') || empty(GOOGLE_VISION_KEY)) return '';
+
+    // Estrategia 1: files:annotate (primeras 5 pÃ¡ginas, mÃ¡s rÃ¡pido)
+    $url = 'https://vision.googleapis.com/v1/files:annotate?key=' . GOOGLE_VISION_KEY;
+    $body = json_encode([
+        'requests' => [[
+            'inputConfig' => ['content' => $pdfBase64, 'mimeType' => 'application/pdf'],
+            'features' => [['type' => 'DOCUMENT_TEXT_DETECTION']],
+            'pages' => [1, 2, 3, 4, 5]
+        ]]
+    ]);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $body,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_TIMEOUT => 45, CURLOPT_SSL_VERIFYPEER => false
+    ]);
+    $res = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    $text = '';
+    if ($httpCode === 200) {
+        $data = json_decode($res, true);
+        foreach ($data['responses'][0]['responses'] ?? [] as $pageResp) {
+            $text .= ($pageResp['fullTextAnnotation']['text'] ?? '') . "\n";
+        }
+    }
+
+    // Si hay texto suficiente, intentar pÃ¡ginas 6-9 tambiÃ©n
+    if (strlen(trim($text)) > 100) {
+        $body2 = json_encode([
+            'requests' => [[
+                'inputConfig' => ['content' => $pdfBase64, 'mimeType' => 'application/pdf'],
+                'features' => [['type' => 'DOCUMENT_TEXT_DETECTION']],
+                'pages' => [6, 7, 8, 9]
+            ]]
+        ]);
+        $ch2 = curl_init($url);
+        curl_setopt_array($ch2, [
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $body2,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_TIMEOUT => 30, CURLOPT_SSL_VERIFYPEER => false
+        ]);
+        $res2 = curl_exec($ch2);
+        $httpCode2 = curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+        curl_close($ch2);
+        if ($httpCode2 === 200) {
+            $data2 = json_decode($res2, true);
+            foreach ($data2['responses'][0]['responses'] ?? [] as $pageResp) {
+                $pageText = $pageResp['fullTextAnnotation']['text'] ?? '';
+                if (!empty(trim($pageText))) $text .= $pageText . "\n";
+            }
+        }
+    }
+
+    return trim($text);
+}
+
+
+function parseOCRMultiRecipe(string $text): array {
+    $lines = explode("\n", $text);
+    $n = count($lines);
+
+    // Buscar separadores clave en el texto completo
+    $escandalloPos = -1;
+    $subrecetasPos = -1;
+
+    for ($i = 0; $i < $n; $i++) {
+        $t = trim($lines[$i]);
+        if ($escandalloPos < 0 && preg_match('/^ESCANDALLO$/iu', $t)) $escandalloPos = $i;
+        if ($subrecetasPos < 0 && preg_match('/^FICHAS\s+DE\s+SUBRECETAS/iu', $t)) $subrecetasPos = $i;
+    }
+
+    // Si hay subrecetas (formato Symbio PDF con FICHAS DE SUBRECETAS BASE)
+    if ($subrecetasPos > 0) {
+        $recipes = [];
+
+        // Ficha principal: desde inicio hasta ESCANDALLO (o hasta FICHAS si no hay ESCANDALLO)
+        $mainEnd = $escandalloPos > 0 ? $escandalloPos : $subrecetasPos;
+        $mainText = implode("\n", array_slice($lines, 0, $mainEnd));
+        $mainRecipe = parseOCRText($mainText);
+        if (!empty($mainRecipe['name'])) $recipes[] = $mainRecipe;
+
+        // Subrecetas: desde despuÃ©s de FICHAS DE SUBRECETAS BASE
+        $subLines = array_slice($lines, $subrecetasPos + 1);
+        $subBlocks = [];
+        $currentBlock = [];
+        $currentTitle = '';
+
+        foreach ($subLines as $line) {
+            $t = trim($line);
+            if (empty($t)) continue;
+
+            // Nuevo bloque de subreceta: lÃ­nea en MAYÃšSCULAS que no es secciÃ³n
+            if (mb_strtoupper($t,'UTF-8') === $t && strlen($t) > 5
+                && !preg_match('/^(INGREDIENTES?|ELABORACI[OÃ“]N|COMPOSICI[OÃ“]N|ESCANDALLO|AL[EÃ‰]RGENOS|PASO\s+\d|MISE\s+EN\s+PLACE)/iu', $t)
+                && !preg_match('/^[\d\sâ‚¬%\/\.,]+$/', $t)
+                && preg_match('/[A-ZÃÃ‰ÃÃ“ÃšÃ‘]{3,}/u', $t)
+                && !preg_match('/^(CANTIDAD|COSTE|TOTAL|RATIO|PVP|MARGEN|Contiene|Puede)/iu', $t)) {
+                if (!empty($currentBlock) && !empty($currentTitle)) {
+                    $subBlocks[] = ['title'=>$currentTitle, 'lines'=>$currentBlock];
+                }
+                $currentTitle = $t;
+                $currentBlock = [$line];
+            } else {
+                $currentBlock[] = $line;
+            }
+        }
+        if (!empty($currentBlock) && !empty($currentTitle)) {
+            $subBlocks[] = ['title'=>$currentTitle, 'lines'=>$currentBlock];
+        }
+
+        foreach ($subBlocks as $block) {
+            $blockText = implode("\n", $block['lines']);
+            if (preg_match('/(INGREDIENTES?|COMPOSICI[OÃ“]N)/iu', $blockText)
+                && preg_match('/ELABORACI[OÃ“]N/iu', $blockText)) {
+                $r = parseOCRText($blockText);
+                $cleanTitle = preg_replace('/^\[[^\]]+\]\s*/', '', $block['title']);
+                $r['name'] = ucfirst(mb_strtolower(trim($cleanTitle),'UTF-8'));
+                if (!empty($r['name'])) $recipes[] = $r;
+            }
+        }
+
+        return empty($recipes) ? [parseOCRText($mainText)] : $recipes;
+    }
+
+    // Sin subrecetas: usar parseOCRText normal
+    // Si hay ESCANDALLO, cortar antes
+    if ($escandalloPos > 0) {
+        $mainText = implode("\n", array_slice($lines, 0, $escandalloPos));
+        return [parseOCRText($mainText)];
+    }
+
+    // Estrategia genÃ©rica: mÃºltiples bloques INGREDIENTES
+    $ingPositions = [];
+    for ($i = 0; $i < $n; $i++) {
+        $t = trim($lines[$i]);
+        if (preg_match('/^(INGREDIENTES?\s*(\(KG\.?\))?|COMPOSICI[OÃ“]N)$/iu', $t)) $ingPositions[] = $i;
+    }
+    if (count($ingPositions) <= 1) return [parseOCRText($text)];
+
+    $recipes = [];
+    for ($b = 0; $b < count($ingPositions); $b++) {
+        $ingPos = $ingPositions[$b];
+        $nextIngPos = isset($ingPositions[$b+1]) ? $ingPositions[$b+1] : $n;
+        $blockLines = array_slice($lines, max(0,$ingPos-2), $nextIngPos - max(0,$ingPos-2));
+        $blockText = implode("\n", $blockLines);
+        if (preg_match('/ELABORACI[OÃ“]N/iu', $blockText)) {
+            $r = parseOCRText($blockText);
+            if (!empty($r['name'])) $recipes[] = $r;
+        }
+    }
+    return empty($recipes) ? [parseOCRText($text)] : $recipes;
+}
+
+function parseOCRText(string $text): array {
+    // Cortar en marcadores de fin de receta
+    $cutMarkers = '/^(NON FOOD ITEMS|P[AÃ]GINA\s+\d|SYMBIO\s+by|by C Cookin|lunes,|martes,|mi[eÃ©]rcoles,|jueves,|viernes,|s[aÃ¡]bado,|domingo,)/iu';
+    $textLines = explode("\n", $text);
+    $cutAt = count($textLines);
+    foreach ($textLines as $i => $line) {
+        if (preg_match($cutMarkers, trim($line))) { $cutAt = $i; break; }
+    }
+    $text = implode("\n", array_slice($textLines, 0, $cutAt));
+
+    $lines = array_values(array_filter(array_map('trim', explode("\n", $text))));
+    $skipPatterns = '/^(SYMBID|RECETAS?\s+BASE|by\s+Cookin|REFERENCIA|FAMILIA|PARTIDA|ADMINISTRADOR|CATEGORIA|SALSAS?|P\.\s*Bruto|P\.\s*Neto|Formato|Cantidad\s+resultante|Chitec|Navarr|AL[EÃ‰]RGENOS?|Gluten|Crust[aÃ¡]ceos|F\.cascara|Apio|Mostaza|S[eÃ©]samo|Altramuces|Sulfitos|Moluscos|Huevos|Pescado|Cacahuete|Soja|Leche|FECHA:|SERVINGS?:|PRECIO\s+APROX|CONSERVACI[OÃ“]N|TIEMPO\s+DE|Asesor[iÃ­]a|By\s+Rafa|By\s+[A-Z]|Cookin|COOKIN|P[AÃ]GINA|lunes|martes|mi[eÃ©]rcoles|jueves|viernes|s[aÃ¡]bado|domingo|CANTIDAD\s+NETA|KILOS|NOTAS\s+DE|INFORMACI[OÃ“]N\s+SOBRE|FICHA\s+SEGURIDAD|NON\s+FOOD|SYMBIO|APPCC|CONTIENE:|GLUTEN|L[AÃ]CTEOS|LACTEOS|SOLUCION\s+PARA|OBSERVACIONES?:|Â©|http|TIEMPO\s+MEDIO|Tiempo\s+hombre|Tiempo\s+de\s+envasado|Tiempo\s+de\s+abatidor|Tipo\s+de\s+elaboraci|Conservaci[oÃ³]n:|P&G|HUB\b|ESCANDALLO|AL[EÃ‰]RGENOS\s+PRESENTES|Contiene:|Puede\s+contener:|FICHAS\s+DE\s+SUBRECETAS|TOTAL\s+INGREDIENTES|COSTE\s+TOTAL|COSTE\/PERSONA|RATIO\s+COSTE|PVP|MARGEN\s+BRUTO|Cantidad\s+neta\s+obtenida|Familia:|Fecha:|Cliente:|FICHA\s+T[EÃ‰]CNICA\s+COMPLETA|RECETA\s+CON\s+COSTES|metro\s+GRUPO|GRUPO\s+metro|BEACH|Looknup|SYMBIO\s+by\s+Cookin|COSTE\s+TOTAL|CANTIDAD\s+NETA|COSTE\/KG|TOTAL\s+ESCANDALLO)/iu';
+
+    $recipe = ['name'=>'','portions'=>1,'elaboration'=>'','ingredients'=>[],'raw_text'=>$text];
+
+    // Detectar formato dos columnas (INGREDIENTES y ELABORACION en lÃ­neas consecutivas)
+    $ingLineIdx = -1; $elabLineIdx = -1;
+    foreach ($lines as $i => $line) {
+        if (preg_match('/^(INGREDIENTES?|COMPOSICI[OÃ“]N)$/iu', $line)) $ingLineIdx = $i;
+        if (preg_match('/^ELABORACI[OÃ“]N$/iu', $line)) $elabLineIdx = $i;
+    }
+    $twoColumns = ($ingLineIdx >= 0 && $elabLineIdx >= 0 && abs($ingLineIdx - $elabLineIdx) <= 2);
+
+    // Nombre: primera lÃ­nea en MAYÃšSCULAS que no sea metadata
+    foreach ($lines as $line) {
+        if (strlen($line) > 5 && !preg_match($skipPatterns, $line)
+            && !preg_match('/^(Ingredientes?|Composici[oÃ³]n|Elaboraci[oÃ³]n|INGREDIENTES?|COMPOSICI[OÃ“]N|ELABORACI[OÃ“]N)/iu', $line)
+            && mb_strtoupper($line, 'UTF-8') === $line
+            && preg_match('/[A-ZÃÃ‰ÃÃ“ÃšÃ‘]{3,}/u', $line)) {
+            $recipe['name'] = ucfirst(mb_strtolower($line, 'UTF-8')); break;
+        }
+    }
+    if (empty($recipe['name'])) {
+        foreach ($lines as $line) {
+            if (strlen($line) > 5 && !preg_match($skipPatterns, $line)
+                && !preg_match('/^(Ingredientes?|Elaboraci[oÃ³]n)/iu', $line)) {
+                $recipe['name'] = ucfirst(mb_strtolower($line, 'UTF-8')); break;
+            }
+        }
+    }
+
+    // Porciones
+    foreach ($lines as $line) {
+        if (preg_match('/(\d+)\s*(pax|personas|raciones|porciones|comensales)/i', $line, $m)) {
+            $recipe['portions'] = (int)$m[1]; break;
+        }
+    }
+
+    $mode = 'header'; $ingNames = []; $quantities = []; $elaborationLines = [];
+    $unitWords = ['gramos','mililitros','litros','kilos','kg','gr','g','ml','l','unidades','piezas','cucharadas','tazas'];
+
+    foreach ($lines as $line) {
+        if (preg_match('/^(Ingredientes?|Composici[oÃ³]n)$/i', $line)) { $mode = 'ingredients'; continue; }
+        if (preg_match('/^Elaboraci[oÃ³]n$/i', $line)) { $mode = 'elaboration'; continue; }
+        if (preg_match('/^(INGREDIENTES?\s*(\(KG\.?\))?|COMPOSICI[OÃ“]N|ELABORACI[OÃ“]N)$/iu', $line)) {
+            $mode = preg_match('/INGREDIENTES?/iu', $line) ? 'ingredients' : 'elaboration'; continue;
+        }
+        // PASO N: â†’ siempre elaboraciÃ³n (ANTES del skip para que no se filtre)
+        if (preg_match('/^PASO\s+\d+[:\.]?/iu', $line)) {
+            $elaborationLines[] = $line; $mode = 'elaboration'; continue;
+        }
+        // Paso numerado con texto â†’ elaboraciÃ³n
+        if (preg_match('/^\d+[\)\.]\s+\S/i', $line)) {
+            $elaborationLines[] = $line; $mode = 'elaboration'; continue;
+        }
+        // Paso solo sin texto â†’ no cambia modo en ingredients
+        if (preg_match('/^\d+[\)\.]\s*$/i', $line)) {
+            if ($mode === 'elaboration') { $elaborationLines[] = $line; }
+            continue;
+        }
+
+        if (preg_match($skipPatterns, $line)) continue;
+        if (preg_match('/^[A-Z]\s*$/', $line)) continue;
+        // Filtrar lÃ­neas de metadata con guiÃ³n o bullet en modo header
+        if ($mode === 'header' && preg_match('/^[-\x{2022}\x{25aa}\x{25cf}\x{2013}]/u', $line)) continue;
+
+        // Formato dos columnas: ingrediente con cantidad decimal + nombre sin unidad en elaboraciÃ³n
+        if ($mode === 'elaboration' && preg_match('/^(\d+[\.,]\d+)\s+([A-Za-zÃ¡Ã©Ã­Ã³ÃºÃ±ÃÃ‰ÃÃ“ÃšÃ‘][^\d]{2,})$/u', $line, $im2)) {
+            $qty2 = (float)str_replace(',', '.', $im2[1]);
+            $ingName2 = trim($im2[2]);
+            if ($qty2 > 0 && $qty2 < 100 && strlen($ingName2) > 2) {
+                $recipe['ingredients'][] = ['name'=>ucfirst(mb_strtolower($ingName2,'UTF-8')),'quantity'=>$qty2,'unit'=>'Kg.','matched'=>false];
+                continue;
+            }
+        }
+
+        if ($mode === 'elaboration') {
+            // Si es una cantidad sola en modo elaboraciÃ³n (formato dos columnas), aÃ±adir a quantities
+            if (preg_match('/^(\d+[\.,]?\d*)\s*(kg|gr|g|ml|l|lt|kilos?|gramos?|litros?|mililitros?)\.?$/i', $line, $qm)) {
+                $qty2 = (float)str_replace(',', '.', $qm[1]);
+                $unit2 = strtolower($qm[2]);
+                if (in_array($unit2,['g','gr','gramos'])) { $qty2/=1000; $unit2='Kg.'; }
+                elseif (in_array($unit2,['kg','kilos'])) { $unit2='Kg.'; }
+                elseif (in_array($unit2,['ml','mililitros'])) { $qty2/=1000; $unit2='L.'; }
+                elseif (in_array($unit2,['l','lt','litros'])) { $unit2='L.'; }
+                else { $unit2='Kg.'; }
+                $quantities[] = ['value'=>$qty2,'unit'=>$unit2];
+                continue;
+            }
+            // ContinuaciÃ³n de elaboraciÃ³n
+            if (!empty($elaborationLines) && !preg_match('/^\d+[\.,]?\d*$/', $line) && !in_array(strtolower($line), $unitWords)) {
+                $elaborationLines[count($elaborationLines)-1] .= ' ' . $line;
+            }
+            continue;
+        }
+
+        // PatrÃ³n 1: cantidad + unidad + nombre (ej: "0,070 KG HUEVO", "1,5 L AGUA")
+        if (preg_match('/^(\d+[\.,]?\d*)\s*(kg|gr|g|ml|l|lt|kilos?|gramos?|litros?|mililitros?)\.?\s+(.+)$/i', $line, $m) && !empty(trim($m[3]))) {
+            $qty = (float)str_replace(',', '.', $m[1]);
+            $unit = strtolower($m[2]);
+            $ingName = trim($m[3]);
+            if (in_array($unit,['g','gr','gramos','gramo'])) { $qty/=1000; $unit='Kg.'; }
+            elseif (in_array($unit,['kg','kilos','kilo'])) { $unit='Kg.'; }
+            elseif (in_array($unit,['ml','mililitros','mililitro'])) { $qty/=1000; $unit='L.'; }
+            elseif (in_array($unit,['l','lt','litros','litro'])) { $unit='L.'; }
+            else { $unit='Kg.'; }
+            // Limpiar parÃ©ntesis del nombre
+            $ingName = preg_replace('/\s*\([^)]*\)\s*$/', '', $ingName);
+            if (mb_strtolower($ingName,'UTF-8') !== mb_strtolower($recipe['name'],'UTF-8')) {
+                $recipe['ingredients'][] = ['name'=>ucfirst(mb_strtolower(trim($ingName),'UTF-8')),'quantity'=>$qty,'unit'=>$unit,'raw'=>$line];
+            }
+            continue;
+        }
+        // PatrÃ³n 1b: cantidad decimal + nombre sin unidad (ej: "0,450 Aceite de oliva")
+        if (preg_match('/^(\d+[\.,]\d+)\s+([A-Za-zÃ¡Ã©Ã­Ã³ÃºÃ±ÃÃ‰ÃÃ“ÃšÃ‘][^\d]{2,})$/u', $line, $m1b)) {
+            $qty1b = (float)str_replace(',', '.', $m1b[1]);
+            $ingName1b = trim($m1b[2]);
+            if ($qty1b > 0 && $qty1b < 100 && strlen($ingName1b) > 2) {
+                $ingName1b = preg_replace('/\s*\([^)]*\)\s*$/', '', $ingName1b);
+                if (mb_strtolower($ingName1b,'UTF-8') !== mb_strtolower($recipe['name'],'UTF-8')) {
+                    $recipe['ingredients'][] = ['name'=>ucfirst(mb_strtolower(trim($ingName1b),'UTF-8')),'quantity'=>$qty1b,'unit'=>'Kg.','matched'=>false];
+                }
+                continue;
+            }
+        }
+        // PatrÃ³n 2: cantidad sola con unidad (ej: "1 Kg", "1000 ml", "60 GR")
+        if (preg_match('/^(\d+[\.,]?\d*)\s*(kg|gr|g|ml|l|lt|kilos?|gramos?|litros?|mililitros?)\.?\b(.*)$/i', $line, $m)) {
+            $qty = (float)str_replace(',', '.', $m[1]);
+            $unit = strtolower($m[2]);
+            if (in_array($unit,['g','gr','gramos','gramo'])) { $qty/=1000; $unit='Kg.'; }
+            elseif (in_array($unit,['kg','kilos','kilo'])) { $unit='Kg.'; }
+            elseif (in_array($unit,['ml','mililitros','mililitro'])) { $qty/=1000; $unit='L.'; }
+            elseif (in_array($unit,['l','lt','litros','litro'])) { $unit='L.'; }
+            else { $unit='Kg.'; }
+            $quantities[] = ['value'=>$qty,'unit'=>$unit];
+            continue;
+        }
+
+        // Nombre de ingrediente (MAYÃšSCULAS, sin nÃºmeros)
+        if (mb_strtoupper($line,'UTF-8') === $line && strlen($line) > 2 && !preg_match('/^\d/', $line)) {
+            // No aÃ±adir si es el mismo que el nombre de la receta
+            if (mb_strtolower($line,'UTF-8') !== mb_strtolower($recipe['name'],'UTF-8')) {
+                $ingNames[] = $line;
+            }
+            continue;
+        }
+    }
+
+    // Emparejar ingredientes con cantidades
+    $validQty = array_values(array_filter($quantities, fn($q) => $q['value'] > 0));
+    foreach ($ingNames as $i => $ingName) {
+        $qty = isset($validQty[$i]) ? $validQty[$i]['value'] : 0;
+        $unit = isset($validQty[$i]) ? $validQty[$i]['unit'] : 'Kg.';
+        $recipe['ingredients'][] = [
+            'name' => ucfirst(mb_strtolower($ingName, 'UTF-8')),
+            'quantity' => $qty, 'unit' => $unit, 'raw' => $ingName
+        ];
+    }
+
+    $recipe['elaboration'] = implode("\n", $elaborationLines);
+    if (empty($recipe['ingredients']) && empty(trim($recipe['elaboration']))) $recipe['elaboration'] = $text;
+    return $recipe;
+}
+
+function callVisionOCR(string $base64Image): string {
+    if (!defined('GOOGLE_VISION_KEY') || empty(GOOGLE_VISION_KEY)) return '';
+    $url = 'https://vision.googleapis.com/v1/images:annotate?key=' . GOOGLE_VISION_KEY;
+    $body = json_encode(['requests' => [['image' => ['content' => $base64Image], 'features' => [['type' => 'DOCUMENT_TEXT_DETECTION', 'maxResults' => 1]]]]]);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_TIMEOUT => 60, CURLOPT_SSL_VERIFYPEER => false]);
+    $res = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr = curl_error($ch);
+    curl_close($ch);
+    if ($curlErr) {
+        error_log("Vision curl error: $curlErr");
+        return "VISION_CURL_ERROR: $curlErr";
+    }
+    if ($httpCode !== 200) {
+        error_log("Vision HTTP $httpCode: $res");
+        $errData = json_decode($res, true);
+        $errMsg = isset($errData['error']['message']) ? $errData['error']['message'] : substr($res, 0, 300);
+        return "VISION_HTTP_ERROR: $httpCode - $errMsg";
+    }
+    $data = json_decode($res, true);
+    if (isset($data['error'])) {
+        error_log("Vision API error: " . json_encode($data['error']));
+        return "VISION_API_ERROR: " . json_encode($data['error']);
+    }
+    if (isset($data['responses'][0]['error'])) {
+        return "VISION_RESPONSE_ERROR: " . json_encode($data['responses'][0]['error']);
+    }
+    return $data['responses'][0]['fullTextAnnotation']['text']
+        ?? $data['responses'][0]['textAnnotations'][0]['description']
+        ?? '';
+}
+
+// Para PDFs: convertir primera pÃ¡gina a imagen usando GD si estÃ¡ disponible
+function pdfFirstPageToBase64(string $pdfPath): string {
+    // Intentar con Imagick si estÃ¡ disponible
+    if (class_exists('Imagick')) {
+        try {
+            $im = new Imagick();
+            $im->setResolution(150, 150);
+            $im->readImage($pdfPath . '[0]'); // Primera pÃ¡gina
+            $im->setImageFormat('jpeg');
+            $im->setImageCompressionQuality(85);
+            $jpeg = $im->getImageBlob();
+            $im->destroy();
+            if ($jpeg) return base64_encode($jpeg);
+        } catch (Exception $e) {
+            error_log("Imagick error: " . $e->getMessage());
+        }
+    }
+    // Sin Imagick: enviar el PDF directamente a Vision (soporta PDF)
+    return base64_encode(file_get_contents($pdfPath));
+}
+
+function extractTextFromFile(string $tmpPath, string $mime, string $ext): string {
+    // TXT
+    if ($mime === 'text/plain' || $ext === 'txt') return file_get_contents($tmpPath);
+
+    // DOCX â€” es un ZIP, leer word/document.xml
+    if ($ext === 'docx' || $mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+        $zip = new ZipArchive();
+        if ($zip->open($tmpPath) === true) {
+            $xml = $zip->getFromName('word/document.xml');
+            $zip->close();
+            if ($xml) {
+                $xml = preg_replace('/<w:br[^>]*\/>/', "\n", $xml);
+                $xml = preg_replace('/<\/w:p>/', "\n", $xml);
+                return strip_tags($xml);
+            }
+        }
+    }
+
+    // XLSX â€” leer xl/worksheets/sheet1.xml con soporte para celdas combinadas y formato receta
+    if ($ext === 'xlsx' || $mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+        $zip = new ZipArchive();
+        if ($zip->open($tmpPath) === true) {
+            $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
+            $sharedStrings = [];
+            if ($sharedXml) {
+                preg_match_all('/<t[^>]*>([^<]*)<\/t>/', $sharedXml, $m);
+                $sharedStrings = $m[1];
+            }
+            $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $zip->close();
+            if ($sheetXml) {
+                // Extraer todas las celdas con referencia
+                preg_match_all('/<c[^>]*\sr="([A-Z]+)(\d+)"[^>]*(?:t="([^"]*)")?[^>]*>(?:.*?<v>([^<]*)<\/v>)?<\/c>/s', $sheetXml, $cells, PREG_SET_ORDER);
+                $grid = [];
+                $maxSharedIdx = count($sharedStrings) - 1;
+                foreach ($cells as $cell) {
+                    $col = $cell[1]; $row = (int)$cell[2]; $type = $cell[3]; $val = $cell[4];
+                    if ($val === '') continue;
+                    if ($type === 's') {
+                        // Shared string explÃ­cito
+                        $idx = (int)$val;
+                        $val = $sharedStrings[$idx] ?? '';
+                    } elseif ($type === '' && is_numeric($val) && (int)$val == $val && (int)$val >= 0 && (int)$val <= $maxSharedIdx) {
+                        // Puede ser Ã­ndice de shared string (entero en rango vÃ¡lido)
+                        // Solo si el valor es entero y estÃ¡ en rango de shared strings
+                        $idx = (int)$val;
+                        $resolved = $sharedStrings[$idx] ?? null;
+                        // Si el shared string resuelto no es numÃ©rico, es un Ã­ndice
+                        if ($resolved !== null && !is_numeric($resolved)) {
+                            $val = $resolved;
+                        }
+                        // Si es numÃ©rico o no resuelve, mantener como nÃºmero
+                    }
+                    if ($val !== '') $grid[$row][$col] = $val;
+                }
+                if (empty($grid)) return '';
+
+                // Detectar cabecera con INGREDIENTES/NOMBRE/CANTIDAD
+                $headerRow = null; $nameCol = null; $qtyCol = null; $unitCol = null;
+                $elaborationRow = null;
+                foreach ($grid as $rowNum => $cols) {
+                    foreach ($cols as $col => $val) {
+                        $vUp = mb_strtoupper(trim($val), 'UTF-8');
+                        if (in_array($vUp, ['INGREDIENTES','NOMBRE','INGREDIENT','PRODUCTO'])) { $headerRow = $rowNum; $nameCol = $col; }
+                        if (in_array($vUp, ['CANTIDAD','CANT','QTY','GRAMOS','PESO'])) { $headerRow = $rowNum; $qtyCol = $col; }
+                        if (in_array($vUp, ['UD','UDS','UNIDAD','UNIDADES','UNIT'])) { $unitCol = $col; }
+                        if (in_array($vUp, ['ELABORACIÃ“N','ELABORACION','PREPARACIÃ“N','PREPARACION'])) { $elaborationRow = $rowNum; }
+                    }
+                }
+
+                // Sin cabecera estructurada â†’ texto plano
+                if ($headerRow === null) {
+                    $text = '';
+                    foreach ($grid as $rowNum => $cols) { $text .= implode("\t", $cols) . "\n"; }
+                    return $text;
+                }
+
+                // Nombre de receta: primera celda de texto antes de la cabecera
+                $recipeName = '';
+                foreach ($grid as $rowNum => $cols) {
+                    if ($rowNum >= $headerRow) break;
+                    foreach ($cols as $val) {
+                        if (strlen(trim($val)) > 3 && !is_numeric($val)) { $recipeName = trim($val); break 2; }
+                    }
+                }
+                // Fallback: primer shared string que parezca nombre
+                if (empty($recipeName)) {
+                    $skipWords = ['INGREDIENTES','CANTIDAD','UD','OBSERVACIONES','ELABORACIÃ“N','ELABORACION','NOMBRE','CANT'];
+                    foreach ($sharedStrings as $s) {
+                        if (strlen($s) > 3 && !in_array(mb_strtoupper(trim($s),'UTF-8'), $skipWords)) { $recipeName = $s; break; }
+                    }
+                }
+
+                $text = ($recipeName ? $recipeName . "\n" : '') . "INGREDIENTES\n";
+                $endRow = $elaborationRow ?? PHP_INT_MAX;
+                foreach ($grid as $rowNum => $cols) {
+                    if ($rowNum <= $headerRow) continue;
+                    if ($rowNum >= $endRow) break;
+                    $ingName = ($nameCol && isset($cols[$nameCol])) ? $cols[$nameCol] : '';
+                    if (empty($ingName)) { foreach ($cols as $col => $val) { if (!is_numeric($val) && strlen($val) > 1) { $ingName = $val; break; } } }
+                    if (empty($ingName)) continue;
+                    $qty = ($qtyCol && isset($cols[$qtyCol])) ? $cols[$qtyCol] : '';
+                    if (empty($qty)) { foreach ($cols as $col => $val) { if (is_numeric($val) && $col !== $nameCol) { $qty = $val; break; } } }
+                    $unit = ($unitCol && isset($cols[$unitCol])) ? $cols[$unitCol] : '';
+                    if ($qty && $unit) $text .= "* $qty $unit de $ingName\n";
+                    elseif ($qty) $text .= "* $qty $ingName\n";
+                    else $text .= "* $ingName\n";
+                }
+                if ($elaborationRow !== null) {
+                    $text .= "ELABORACION\n";
+                    foreach ($grid as $rowNum => $cols) {
+                        if ($rowNum <= $elaborationRow) continue;
+                        foreach ($cols as $val) { if (strlen(trim($val)) > 5) $text .= trim($val) . "\n"; }
+                    }
+                }
+                return $text;
+            }
+        }
+    }
+
+    // XLS â€” formato binario, usar Vision OCR como fallback
+    if ($ext === 'xls') {
+        // Intentar leer como texto plano (funciona para algunos XLS simples)
+        $raw = file_get_contents($tmpPath);
+        $text = '';
+        preg_match_all('/[\x20-\x7E\xC0-\xFF]{4,}/', $raw, $m);
+        $text = implode(' ', $m[0]);
+        if (strlen($text) > 50) return $text;
+    }
+
+    // ImÃ¡genes â€” Google Vision OCR (JPG, PNG, WEBP funcionan bien)
+    if (in_array($ext, ['jpg','jpeg','png','webp'])) {
+        $base64 = base64_encode(file_get_contents($tmpPath));
+        return callVisionOCR($base64);
+    }
+
+    // PDF â€” usar files:annotate de Vision API que soporta PDFs directamente
+    if ($ext === 'pdf') {
+        // Primero intentar pdftotext si estÃ¡ disponible (mÃ¡s rÃ¡pido)
+        $output = [];
+        exec("pdftotext -layout " . escapeshellarg($tmpPath) . " - 2>/dev/null", $output, $ret);
+        if ($ret === 0 && !empty($output)) {
+            return implode("\n", $output);
+        }
+        // Fallback: Google Vision files:annotate (soporta PDFs nativamente)
+        $pdfBase64 = base64_encode(file_get_contents($tmpPath));
+        return callVisionOCR_PDF($pdfBase64);
+    }
+
+    return '';
+}
+
+function parseRecipeText(string $text): array {
+    $blocks = splitIntoRecipes($text);
+
+    if (count($blocks) === 1) {
+        $block = $blocks[0];
+        $recipe = parseRecipeBlock($block['title'], $block['lines']);
+        $recipe['raw_text'] = $text;
+        $recipe['recipes_count'] = 1;
+        // Si no se detectaron ingredientes ni elaboraciÃ³n, poner el texto completo en elaboraciÃ³n
+        // para que el usuario pueda editarlo manualmente en el modal
+        if (empty($recipe['ingredients']) && empty(trim($recipe['elaboration']))) {
+            $recipe['elaboration'] = $text;
+        }
+        return $recipe;
+    }
+
+    // MÃºltiples recetas â€” devolver la primera y lista de todas
+    $recipes = [];
+    foreach ($blocks as $block) {
+        $recipes[] = parseRecipeBlock($block['title'], $block['lines']);
+    }
+    $first = $recipes[0];
+    $first['raw_text'] = $text;
+    $first['recipes_count'] = count($recipes);
+    $first['all_recipes'] = $recipes;
+    return $first;
+}
+
+function parseRecipeText_OLD(string $text): array {
+    $lines = array_filter(array_map('trim', explode("\n", $text)));
+    $lines = array_values($lines);
+
+    $recipe = [
+        'name' => '',
+        'portions' => 1,
+        'elaboration' => '',
+        'ingredients' => [],
+        'raw_text' => $text
+    ];
+
+    // Detectar nombre â€” primera lÃ­nea no vacÃ­a que no sea un ingrediente
+    foreach ($lines as $i => $line) {
+        if (strlen($line) > 3 && strlen($line) < 100 && !preg_match('/^\d/', $line)) {
+            $recipe['name'] = ucfirst(strtolower($line));
+            break;
+        }
+    }
+
+    // Detectar porciones
+    foreach ($lines as $line) {
+        if (preg_match('/(\d+)\s*(pax|personas|raciones|porciones|comensales)/i', $line, $m)) {
+            $recipe['portions'] = (int)$m[1];
+            break;
+        }
+    }
+
+    // Detectar ingredientes â€” lÃ­neas con cantidad + unidad + nombre
+    $unitPatterns = 'g|gr|gramos?|kg|kilogramos?|l|lt|litros?|ml|mililitros?|cl|dl|kg|oz|lb|unidades?|uds?|piezas?|cucharadas?|cdas?|cucharaditas?|cdtas?|tazas?|vasos?|puÃ±ados?|ramas?|hojas?|dientes?|cabezas?|latas?|botes?|paquetes?|sobres?|rebanadas?|filetes?|lomos?|pechugas?';
+    $ingredientPattern = '/^(\d+[\.,]?\d*)\s*(' . $unitPatterns . ')\.?\s+(.+)$/i';
+    $ingredientPattern2 = '/^(.+?)\s*[:\-â€“]\s*(\d+[\.,]?\d*)\s*(' . $unitPatterns . ')\.?$/i';
+
+    $elaborationLines = [];
+    $inIngredients = false;
+    $inElaboration = false;
+
+    foreach ($lines as $line) {
+        // Detectar secciÃ³n ingredientes
+        if (preg_match('/^(ingredientes?|composici[oÃ³]n|escandallo|materias?\s*primas?)/i', $line)) {
+            $inIngredients = true; $inElaboration = false; continue;
+        }
+        // Detectar secciÃ³n elaboraciÃ³n
+        if (preg_match('/^(elaboraci[oÃ³]n|preparaci[oÃ³]n|m[eÃ©]todo|procedimiento|pasos?|instrucciones?)/i', $line)) {
+            $inElaboration = true; $inIngredients = false; continue;
+        }
+
+        if ($inElaboration) {
+            $elaborationLines[] = $line;
+            continue;
+        }
+
+        // Intentar parsear como ingrediente
+        if (preg_match($ingredientPattern, $line, $m)) {
+            $qty = (float)str_replace(',', '.', $m[1]);
+            $unit = strtolower($m[2]);
+            $name = trim($m[3]);
+            // Normalizar unidad a kg/l
+            $qtyNorm = $qty;
+            $unitNorm = $unit;
+            if (preg_match('/^g$|^gr$|^gramos?$/i', $unit)) { $qtyNorm = $qty / 1000; $unitNorm = 'Kg.'; }
+            elseif (preg_match('/^kg$|^kilogramos?$/i', $unit)) { $unitNorm = 'Kg.'; }
+            elseif (preg_match('/^ml$|^mililitros?$/i', $unit)) { $qtyNorm = $qty / 1000; $unitNorm = 'L.'; }
+            elseif (preg_match('/^cl$|^centilitros?$/i', $unit)) { $qtyNorm = $qty / 100; $unitNorm = 'L.'; }
+            elseif (preg_match('/^l$|^lt$|^litros?$/i', $unit)) { $unitNorm = 'L.'; }
+            else { $unitNorm = ucfirst($unit); }
+
+            $recipe['ingredients'][] = [
+                'name' => ucfirst(strtolower($name)),
+                'quantity' => $qtyNorm,
+                'unit' => $unitNorm,
+                'raw' => $line
+            ];
+        } elseif (preg_match($ingredientPattern2, $line, $m)) {
+            $name = trim($m[1]);
+            $qty = (float)str_replace(',', '.', $m[2]);
+            $unit = strtolower($m[3]);
+            $recipe['ingredients'][] = [
+                'name' => ucfirst(strtolower($name)),
+                'quantity' => $qty,
+                'unit' => ucfirst($unit),
+                'raw' => $line
+            ];
+        } elseif ($inIngredients && strlen($line) > 2) {
+            // LÃ­nea en secciÃ³n ingredientes sin formato reconocido
+            $recipe['ingredients'][] = [
+                'name' => ucfirst(strtolower($line)),
+                'quantity' => 0,
+                'unit' => 'Kg.',
+                'raw' => $line
+            ];
+        }
+    }
+
+    $recipe['elaboration'] = implode("\n", $elaborationLines);
+
+    return $recipe;
+}
+
+function matchProducts(array $ingredients, int $clientId): array {
+    foreach ($ingredients as &$ing) {
+        if (empty($ing['name'])) continue;
+        // Buscar por palabras clave (mÃ­nimo 4 chars) para evitar falsos positivos
+        $searchName = $ing['name'];
+        // Extraer palabras significativas (>3 chars, no artÃ­culos)
+        $stopWords = ['de', 'del', 'la', 'el', 'los', 'las', 'con', 'sin', 'para', 'por', 'una', 'uno'];
+        $words = array_filter(explode(' ', mb_strtolower($searchName, 'UTF-8')),
+            fn($w) => strlen($w) > 3 && !in_array($w, $stopWords));
+
+        $product = null;
+        // Buscar por nombre completo primero
+        $product = Database::get(
+            "SELECT id, name, unit, real_unit_cost FROM products WHERE (client_id=? OR client_id IS NULL) AND is_active=1 AND LOWER(name) LIKE ? ORDER BY client_id DESC LIMIT 1",
+            [$clientId, '%' . mb_strtolower($searchName, 'UTF-8') . '%']
+        );
+        // Si no encuentra, buscar por primera palabra significativa mÃ¡s larga
+        if (!$product && !empty($words)) {
+            usort($words, fn($a,$b) => strlen($b) - strlen($a)); // Ordenar por longitud desc
+            $mainWord = reset($words);
+            if (strlen($mainWord) >= 4) {
+                $product = Database::get(
+                    "SELECT id, name, unit, real_unit_cost FROM products WHERE (client_id=? OR client_id IS NULL) AND is_active=1 AND LOWER(name) LIKE ? ORDER BY client_id DESC LIMIT 1",
+                    [$clientId, '%' . $mainWord . '%']
+                );
+                // Verificar que el match es razonable (no demasiado diferente)
+                if ($product) {
+                    $productNameLower = mb_strtolower($product['name'], 'UTF-8');
+                    $ingNameLower = mb_strtolower($searchName, 'UTF-8');
+                    // Rechazar si el nombre del producto es muy diferente al ingrediente
+                    similar_text($ingNameLower, $productNameLower, $similarity);
+                    if ($similarity < 30) $product = null; // Menos del 30% similar â†’ descartar
+                }
+            }
+        }
+        if ($product) {
+            $ing['product_id'] = $product['id'];
+            $ing['product_name'] = $product['name'];
+            $ing['unit_cost'] = $product['real_unit_cost'] ?? 0;
+            $ing['matched'] = true;
+        } else {
+            $ing['product_id'] = null;
+            $ing['matched'] = false;
+        }
+    }
+    return $ingredients;
+}
+
+
+
+// â”€â”€ ENDPOINT PRINCIPAL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+if ($method === 'GET') { Response::error('MÃ©todo no permitido',405); }
+
+if ($method === 'POST') {
+    $action = $_GET['action'] ?? 'parse';
+
+    // â”€â”€ PARSE: recibir archivo y extraer receta â”€â”€
+    if ($action === 'parse') {
+        if (empty($_FILES['file'])) Response::error('No se recibiÃ³ ningÃºn archivo', 400);
+        $file = $_FILES['file'];
+        if ($file['size'] > MAX_IMPORT_SIZE) Response::error('Archivo demasiado grande (mÃ¡x 10MB)', 400);
+
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        $mime = $file['type'];
+        $allowed = ['pdf','docx','doc','xlsx','xls','txt','jpg','jpeg','png','webp'];
+        if (!in_array($ext, $allowed)) Response::error("Formato no soportado: .$ext", 400);
+
+        // Extraer texto
+        $text = extractTextFromFile($file['tmp_name'], $mime, $ext);
+        if (empty(trim($text))) Response::error('No se pudo extraer texto del archivo. Prueba con otro formato.', 422);
+
+        // Parsear receta â€” OCR para imÃ¡genes/PDFs, parser normal para DOCX/TXT
+        $isOCR = in_array($ext, ['jpg','jpeg','png','webp','pdf','gif','tiff']);
+        // Para OCR (PDF/imagen): usar parseOCRMultiRecipe
+        if ($isOCR) {
+            $allOcrRecipes = parseOCRMultiRecipe($text);
+            if (count($allOcrRecipes) > 1) {
+                foreach ($allOcrRecipes as &$r) {
+                    $r['ingredients'] = matchProducts($r['ingredients'], $clientId);
+                }
+                unset($r);
+                Response::success(['success'=>true,'message'=>count($allOcrRecipes).' recetas extraÃ­das correctamente','recipes'=>$allOcrRecipes,'recipe'=>$allOcrRecipes[0]]);
+                exit;
+            }
+            $recipe = $allOcrRecipes[0];
+        } else {
+            $recipe = parseRecipeText($text);
+        }
+
+        // Matching con catÃ¡logo
+        $recipe['ingredients'] = matchProducts($recipe['ingredients'], $clientId);
+
+        Response::success(['recipe' => $recipe, 'text_length' => strlen($text)], 'Receta extraÃ­da correctamente');
+    }
+
+    // â”€â”€ SAVE: guardar receta revisada â”€â”€
+    if ($action === 'save') {
+        $body = getBody();
+        $type = $body['type'] ?? 'base'; // 'base' o 'ficha'
+        $recipe = $body['recipe'] ?? [];
+
+        if (empty($recipe['name'])) Response::error('El nombre de la receta es obligatorio', 400);
+
+        if ($type === 'base') {
+            // Guardar como Receta Base
+            // Generar ingredients_text con los nombres de ingredientes
+            $ingredientsText = implode("\n", array_map(fn($i) =>
+                ($i['quantity'] > 0 ? number_format($i['quantity'], 3) . ' ' . $i['unit'] . ' ' : '') . $i['name'],
+                $recipe['ingredients'] ?? []
+            ));
+            Database::run(
+                "INSERT INTO base_recipes (client_id,name,elaboration,portions,net_unit,ingredients_text,created_by,is_active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,1,NOW(),NOW())",
+                [$clientId, sanitize($recipe['name']), sanitize($recipe['elaboration'] ?? ''), (int)($recipe['portions'] ?? 1), 'Kg.', $ingredientsText, $user['email'] ?? 'import']
+            );
+            $recipeId = (int)Database::lastInsertId();
+
+            // Guardar ingredientes
+            foreach ($recipe['ingredients'] ?? [] as $i => $ing) {
+                if (empty($ing['name']) || ($ing['quantity'] ?? 0) == 0) continue;
+                $productId = !empty($ing['product_id']) ? (int)$ing['product_id'] : null;
+                $unitCost = $productId ? (float)($ing['unit_cost'] ?? 0) : 0;
+                $lineCost = $unitCost * (float)($ing['quantity'] ?? 0);
+                Database::run(
+                    "INSERT INTO base_recipe_ingredients (base_recipe_id,product_id,sub_recipe_id,quantity,unit,unit_price,cost,waste_percent,sort_order) VALUES (?,?,?,?,?,?,?,0,?)",
+                    [$recipeId, $productId, null, (float)($ing['quantity'] ?? 0), sanitize($ing['unit'] ?? 'Kg.'), $unitCost, $lineCost, $i + 1]
+                );
+            }
+            Response::success(['id' => $recipeId, 'type' => 'base'], 'Receta base guardada correctamente', 201);
+        } else {
+            // Guardar como Ficha TÃ©cnica
+            // Generar ingredients_text con los nombres de ingredientes
+            $ingredientsTextFicha = implode("\n", array_map(fn($i) =>
+                ($i['quantity'] > 0 ? number_format($i['quantity'], 3) . ' ' . $i['unit'] . ' ' : '') . $i['name'],
+                $recipe['ingredients'] ?? []
+            ));
+            // Guardar en fichas_tecnicas con campo composition (ingredientes redactados)
+            Database::run(
+                "INSERT INTO fichas_tecnicas (client_id,name,elaboration,portions,composition,created_by,is_active,created_at,updated_at) VALUES (?,?,?,?,?,?,1,NOW(),NOW())",
+                [$clientId, sanitize($recipe['name']), sanitize($recipe['elaboration'] ?? ''), (int)($recipe['portions'] ?? 1), $ingredientsTextFicha, $user['email'] ?? 'import']
+            );
+            $fichaId = (int)Database::lastInsertId();
+
+            // Actualizar composition si viene en el body
+            if (!empty($recipe['ingredients_text'])) {
+                Database::run("UPDATE fichas_tecnicas SET composition=? WHERE id=?",
+                    [sanitize($recipe['ingredients_text']), $fichaId]);
+            }
+
+            foreach ($recipe['ingredients'] ?? [] as $i => $ing) {
+                if (empty($ing['name']) || ($ing['quantity'] ?? 0) == 0) continue;
+                $productId = !empty($ing['product_id']) ? (int)$ing['product_id'] : null;
+                $unitCost = $productId ? (float)($ing['unit_cost'] ?? 0) : 0;
+                $lineCost = $unitCost * (float)($ing['quantity'] ?? 0);
+                Database::run(
+                    "INSERT INTO ficha_ingredients (ficha_id,product_id,quantity,unit,unit_cost,line_cost,waste_percent,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,0,?,NOW(),NOW())",
+                    [$fichaId, $productId, (float)($ing['quantity'] ?? 0), sanitize($ing['unit'] ?? 'Kg.'), $unitCost, $lineCost, $i + 1]
+                );
+            }
+            Response::success(['id' => $fichaId, 'type' => 'ficha'], 'Ficha tÃ©cnica guardada correctamente', 201);
+        }
+    }
+}
+
+Response::error('MÃ©todo no permitido', 405);
+
+
+===== api/cookinup-ai/recipe-save.php =====
+<?php
+
+declare(strict_types=1);
+require_once __DIR__.'/../config/bootstrap.php';
+header('Cache-Control: no-store');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') Response::error('MÃ©todo no permitido.', 405);
+require_once __DIR__.'/AiEntitlement.php';
+[$clientId,$userId,$user]=AiEntitlement::actor();
+if (!AiEntitlement::get($clientId,$user)) Response::forbidden('Importador no disponible.');
+$role = $user['role'] ?? '';
+if (!in_array($role, ['admin','management','chef_ejecutivo','chef'], true)) Response::forbidden('Sin permiso para guardar recetas.');
+Auth::requireActiveLicense($user);
+Auth::requireModule($user, 'recipes');
+Auth::blockIfReadOnly($user);
+$enabled = defined('COOKINUP_AI_IMPORT_ENABLED') ? COOKINUP_AI_IMPORT_ENABLED : getenv('COOKINUP_AI_IMPORT_ENABLED');
+if (!in_array($enabled, [true, '1', 1], true)) Response::error('El piloto no estÃ¡ habilitado.', 503);
+$input = file_get_contents('php://input', false, null, 0, 131073);
+if (!is_string($input) || strlen($input) > 131072) Response::error('La receta supera el tamaÃ±o permitido.', 413);
+$body = json_decode($input, true);
+$type = $body['type'] ?? null;
+if (!in_array($type, ['base','ficha'], true)) Response::error('Selecciona un destino vÃ¡lido.', 422);
+if ($type === 'ficha' && $role === 'chef') Response::forbidden('Sin permiso para crear fichas tÃ©cnicas.');
+$r = $body['recipe'] ?? null;
+if (!is_array($r)) Response::error('Falta la receta revisada.', 422);
+
+function aiReviewedText(mixed $value, int $limit, string $label, bool $required = false): string {
+    if (!is_string($value)) Response::error("Revisa: $label.", 422);
+    $value = trim($value);
+    if (mb_strlen($value, 'UTF-8') > $limit || ($required && $value === '')) Response::error("Revisa: $label.", 422);
+    return $value;
+}
+$name = aiReviewedText($r['nombre_receta'] ?? '', 150, 'nombre de la receta', true);
+$yield = aiReviewedText($r['rendimiento'] ?? '', 120, 'rendimiento');
+$portions = aiReviewedText($r['porciones'] ?? '', 7, 'porciones', true);
+if (!preg_match('/\A[1-9][0-9]{0,5}\z/', $portions)) Response::error('Indica el nÃºmero entero de porciones antes de guardar.', 422);
+$steps = aiReviewedText($r['elaboracion'] ?? '', 12000, 'elaboraciÃ³n');
+$notes = aiReviewedText($r['observaciones'] ?? '', 5000, 'observaciones');
+$notes = trim(($yield !== '' ? 'Rendimiento: '.$yield."\n" : '').$notes);
+$items = $r['ingredientes'] ?? null;
+if (!is_array($items) || !array_is_list($items) || count($items) > 150) Response::error('La lista de ingredientes no es vÃ¡lida.', 422);
+$lines = [];
+foreach ($items as $i => $item) {
+    if (!is_array($item)) Response::error('Ingrediente no vÃ¡lido.', 422);
+    $label = 'ingrediente '.($i + 1);
+    $ingredient = aiReviewedText($item['nombre'] ?? '', 160, $label, true);
+    $quantity = aiReviewedText($item['cantidad'] ?? '', 20, 'cantidad del '.$label, true);
+    $unit = aiReviewedText($item['unidad'] ?? '', 20, 'unidad del '.$label);
+    $decimal = str_replace(',', '.', $quantity);
+    if (!preg_match('/\A\d{1,6}(?:\.\d{1,4})?\z/', $decimal) || (float)$decimal <= 0) Response::error('Corrige la cantidad del '.$label.' con un nÃºmero positivo (hasta cuatro decimales).', 422);
+    $lines[] = implode(' ', array_filter([$quantity, $unit, $ingredient], static fn($v) => $v !== ''));
+}
+$ingredients = implode("\n", $lines);
+if (strlen($ingredients) > 16000) Response::error('La lista de ingredientes es demasiado larga.', 422);
+try {
+    // No asignar productos ni costes a partir de una inferencia de IA.
+    if ($type === 'base') {
+        Database::run('INSERT INTO base_recipes (client_id,name,elaboration,portions,ingredients_text,notes,created_by,is_active) VALUES (?,?,?,?,?,?,?,1)', [$clientId,$name,$steps,(int)$portions,$ingredients,$notes,$user['email']]);
+    } else {
+        Database::run('INSERT INTO fichas_tecnicas (client_id,name,elaboration,portions,composition,notes,created_by,is_active) VALUES (?,?,?,?,?,?,?,1)', [$clientId,$name,$steps,(int)$portions,$ingredients,$notes,$user['email']]);
+    }
+    $id = (int)Database::lastInsertId();
+} catch (Throwable $e) {
+    Response::error('No se pudo confirmar el guardado. Revisa el listado antes de intentarlo de nuevo.', 500);
+}
+Response::success(['id'=>$id,'type'=>$type], 'Receta guardada.', 201);
+
+
+===== api/config/Database.php =====
+<?php
+class Database {
+    private static ?PDO $pdo = null;
+    public static function connect(): PDO {
+        if (self::$pdo) return self::$pdo;
+        $dsn = 'mysql:host='.DB_HOST.';port='.DB_PORT.';dbname='.DB_NAME.';charset=utf8mb4';
+        self::$pdo = new PDO($dsn, DB_USER, DB_PASS, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false,PDO::MYSQL_ATTR_INIT_COMMAND=>"SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci"]);
+        return self::$pdo;
+    }
+    public static function get(string $sql, array $params=[]): ?array { $s=self::connect()->prepare($sql);$s->execute($params);$r=$s->fetch();return $r?:null; }
+    public static function all(string $sql, array $params=[]): array { $s=self::connect()->prepare($sql);$s->execute($params);return $s->fetchAll(); }
+    public static function run(string $sql, array $params=[]): \PDOStatement { $s=self::connect()->prepare($sql);$s->execute($params);return $s; }
+    public static function lastInsertId(): string { return self::connect()->lastInsertId(); }
+    public static function beginTransaction(): void { self::connect()->beginTransaction(); }
+    public static function commit(): void { self::connect()->commit(); }
+    public static function rollback(): void { if(self::connect()->inTransaction())self::connect()->rollBack(); }
+}
+

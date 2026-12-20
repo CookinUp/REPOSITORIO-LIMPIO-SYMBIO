@@ -4,6 +4,7 @@ import { Plus, Search, Edit2, Trash2, X, BookOpen, ChevronLeft, ChevronRight, Ca
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
+import ImportRecipeDecision, { importedRecipes } from '../../components/shared/ImportRecipeDecision'
 import APPCCTab from '../../components/shared/APPCCTab'
 import useAuthStore from '../../hooks/useAuthStore'
 import { AllergenPanel } from '../../components/shared/AllergenBadge'
@@ -73,7 +74,8 @@ export default function BaseRecipesPage() {
   const [importModal, setImportModal] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importedRecipe, setImportedRecipe] = useState(null)
-  const [importSaving, setImportSaving] = useState(false)
+  const [decisionType, setDecisionType] = useState(null)
+  const [finishedImports, setFinishedImports] = useState([])
   const [allRecipes, setAllRecipes] = useState([])
   const [selectedRecipeIdx, setSelectedRecipeIdx] = useState(0)
   const limit = 25
@@ -118,27 +120,22 @@ export default function BaseRecipesPage() {
     try {
       const fd = new FormData(); fd.append('file', file)
       const r = await api.post('/import/recipes-v2?action=parse', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-      const data = r.data
-      if (data.recipes && data.recipes.length > 1) {
-        setAllRecipes(data.recipes); setImportedRecipe(data.recipes[0]); setSelectedRecipeIdx(0)
-      } else if (data.recipe) {
-        setImportedRecipe(data.recipe); setAllRecipes([data.recipe])
-      } else {
-        toast.error('No se pudo extraer la receta')
-      }
+      const recipes = importedRecipes(r.data)
+      if (!recipes.length) throw new Error('No se pudo extraer la receta')
+      setAllRecipes(recipes); setImportedRecipe(recipes[0]); setSelectedRecipeIdx(0)
+      setFinishedImports([]); setDecisionType(null)
     } catch { toast.error('Error al procesar el archivo') }
     finally { setImporting(false); e.target.value = '' }
   }
 
-  const handleImportSaveBase = async () => {
-    if (!importedRecipe) return
-    setImportSaving(true)
-    try {
-      await api.post('/import/recipes-v2?action=save', { recipe: importedRecipe, type: 'base' })
-      toast.success('Receta base importada correctamente')
-      setImportModal(false); setImportedRecipe(null); setAllRecipes([]); load()
-    } catch { toast.error('Error al guardar la receta') }
-    finally { setImportSaving(false) }
+  const finishImport = () => {
+    setFinishedImports(prev => [...prev, selectedRecipeIdx]); setDecisionType(null); load()
+    if (allRecipes.length <= 1) { setImportModal(false); setImportedRecipe(null) }
+  }
+
+  const createImportedRecipe = async (name, operation) => {
+    await api.post('/import/recipes-v2?action=save', { recipe: { ...importedRecipe, name }, type: decisionType, operation })
+    toast.success('Receta creada correctamente'); finishImport()
   }
 
   const handleCreateProductImport = (name) => {
@@ -815,7 +812,7 @@ export default function BaseRecipesPage() {
                       <p className="text-sm text-blue-700 font-medium mb-2">📚 {allRecipes.length} recetas detectadas — selecciona cuál importar:</p>
                       <div className="flex flex-wrap gap-2">
                         {allRecipes.map((r, i) => (
-                          <button key={i} onClick={() => { setSelectedRecipeIdx(i); setImportedRecipe(allRecipes[i]) }}
+                          <button key={i} onClick={() => { setAllRecipes(prev => prev.map((item, index) => index === selectedRecipeIdx ? importedRecipe : item)); setSelectedRecipeIdx(i); setImportedRecipe(allRecipes[i]); setDecisionType(null) }}
                             className={`text-xs px-3 py-1 rounded-full border ${i === selectedRecipeIdx ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-blue-600 border-blue-300 hover:bg-blue-50'}`}>
                             {r.name || `Receta ${i+1}`}
                           </button>
@@ -890,8 +887,14 @@ export default function BaseRecipesPage() {
                   </div>
                   <div className="flex gap-3 pt-2 border-t">
                     <button onClick={() => { setImportedRecipe(null); setAllRecipes([]) }} className="btn-outline flex-1">← Volver</button>
-                    <button onClick={handleImportSaveBase} disabled={importSaving} className="btn-primary flex-1">{importSaving ? 'Guardando...' : '💾 Guardar como Receta Base'}</button>
+                    <button onClick={() => setDecisionType('base')} disabled={finishedImports.includes(selectedRecipeIdx)} className="btn-primary flex-1">Revisar guardado como receta base</button>
                   </div>
+                  {decisionType && !finishedImports.includes(selectedRecipeIdx) && <ImportRecipeDecision
+                    key={`${decisionType}:${selectedRecipeIdx}:${importedRecipe.name}`} source="standard" type={decisionType} name={importedRecipe.name} names={allRecipes.map(item => item.name)} position={selectedRecipeIdx}
+                    imported={importedRecipe.ingredients || []} proposed={{ name: importedRecipe.name, elaboration: importedRecipe.elaboration, description: importedRecipe.description, notes: importedRecipe.notes,
+                      ...(decisionType === 'base' ? { ingredients_text: importedRecipe.ingredients_text } : { composition: importedRecipe.ingredients_text }) }}
+                    onCreate={createImportedRecipe} onUpdated={() => { toast.success('Receta actualizada'); finishImport() }} onCancel={() => setDecisionType(null)} />}
+                  {finishedImports.includes(selectedRecipeIdx) && <p role="status">Esta receta ya se ha guardado.</p>}
                 </div>
               )}
             </div>
