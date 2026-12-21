@@ -7,7 +7,7 @@ final class AiDocument {
         if (!$row || $row['status']==='not_contracted') return null;
         $today=gmdate('Y-m-d');
         $row['mode']=$client===1?'test':$row['mode'];
-        $row['tool']='Importador Inteligente';
+        $row['tool']='Importador Inteligente de Recetas y ProductSync';
         $row['effective']=$row['status']==='active' && $row['starts_on'] && $row['starts_on'] <= $today && (!$row['ends_on'] || $row['ends_on'] >= $today);
         $row['payable_monthly_eur']=$row['mode']==='test' || !$row['effective']?'0.00':$row['monthly_price_eur'];
         return $row;
@@ -20,11 +20,14 @@ final class AiDocument {
         if (!$row || !$row['effective']) throw new InvalidArgumentException('El cliente no tiene Cookin’Up AI activo y vigente para copiar al contrato.');
         return json_encode($row,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
     }
-    public static function describe(array $row): string {
+    public static function describe(array $row, mixed $vat=null): string {
+        // El texto histórico permanece intacto; solo las condiciones nuevas incluyen ambas herramientas.
+        $new=($row['tool']??null)==='Importador Inteligente de Recetas y ProductSync';
         $status=['active'=>'Activo','suspended'=>'Suspendido','cancelled'=>'Cancelado'];
         return ($row['tool']??'Importador Inteligente').' · '.($row['mode']==='test'?'Pruebas':'Comercial').' · '.($status[$row['status']]??'No disponible')
             .' · '.($row['effective']?'Vigente':'No vigente').' · '.number_format((float)$row['monthly_price_eur'],2,',','.').' €/mes de referencia sin IVA'
-            .' · '.number_format((float)$row['payable_monthly_eur'],2,',','.').' €/mes de complemento sin IVA'
+            .' · '.number_format((float)$row['payable_monthly_eur'],2,',','.').' €/mes de complemento sin IVA'.($new?' · Bolsa compartida':'')
+            .($new && is_numeric($vat) ? ' · '.number_format(round((float)$row['monthly_price_eur']*(1+(float)$vat/100),2),2,',','.').' €/mes de referencia con IVA · '.number_format(round((float)$row['payable_monthly_eur']*(1+(float)$vat/100),2),2,',','.').' €/mes de complemento con IVA' : '')
             .' · '.$row['monthly_limit'].' interpretaciones/mes · '.$row['daily_limit'].'/día · '.$row['concurrency_limit'].' simultáneas'
             .' · '.($row['starts_on']??'Inicio no indicado').' → '.($row['ends_on']??'Sin fecha de fin');
     }

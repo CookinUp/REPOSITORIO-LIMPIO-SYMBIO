@@ -24,7 +24,7 @@ if($method==='GET'){
     if($estado){$where.=' AND f.estado=?';$params[]=$estado;}
     $facturas=Database::all("SELECT f.*,c.company_name FROM symbio_facturas f JOIN clients c ON f.client_id=c.id $where ORDER BY f.fecha DESC",$params);
     // Totales
-    $totales=Database::get("SELECT SUM(total) as total_facturado,SUM(CASE WHEN estado='pagada' THEN total ELSE 0 END) as total_cobrado,SUM(CASE WHEN estado='pendiente' THEN total ELSE 0 END) as total_pendiente FROM symbio_facturas WHERE is_active=1".($clientId?" AND client_id=$clientId":''));
+    $totales=Database::get("SELECT SUM(CASE WHEN estado NOT IN ('borrador','anulada','cancelada') THEN total ELSE 0 END) as total_facturado,SUM(CASE WHEN estado IN ('pagada','cerrada') THEN total ELSE 0 END) as total_cobrado,SUM(CASE WHEN estado='pendiente' THEN total ELSE 0 END) as total_pendiente FROM symbio_facturas f $where",$params);
     Response::success(['facturas'=>$facturas,'totales'=>$totales]);
 }
 if($method==='POST'){
@@ -54,9 +54,13 @@ if($method==='PUT'){
     $uri=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
     if(strpos($uri,'cerrar-periodo')!==false){
         $body=getBody();
-        $fechaHasta=$body['fechaHasta']??date('Y-m-d');
-        Database::run("UPDATE symbio_facturas SET estado='cerrada',updated_at=NOW() WHERE estado='pagada' AND fecha<=? AND is_active=1",[$fechaHasta]);
-        Response::success([],'Período cerrado correctamente');
+        $fechaHasta=$body['fechaHasta']??'';
+        if (!is_string($fechaHasta)||!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D',$fechaHasta,$m)||!checkdate((int)$m[2],(int)$m[3],(int)$m[1])) Response::error('Indica una fecha de cierre válida.',422);
+        $client=$body['clientId']??null;
+        if ($client!==null && !filter_var($client,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])) Response::error('Cliente no válido.',422);
+        $params=[$fechaHasta]; if($client!==null)$params[]=(int)$client;
+        $count=Database::run("UPDATE symbio_facturas SET estado='cerrada',updated_at=NOW() WHERE estado='pagada' AND fecha<=? AND is_active=1".($client===null?'':' AND client_id=?'),$params)->rowCount();
+        Response::success(['closed_count'=>$count],'Período cerrado correctamente');
     }
     $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
     $body=getBody();

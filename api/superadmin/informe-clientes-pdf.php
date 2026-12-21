@@ -3,6 +3,7 @@ require_once __DIR__.'/../config/bootstrap.php';
 $tokenFromGet=$_GET['token']??getParam('token','');
 if($tokenFromGet){$payload=JWT::decode($tokenFromGet,JWT_SECRET);if(!$payload||isset($payload['_expired']))Response::unauthorized('Token invalido');$user=$payload;}
 else{$user=Auth::requireSuperAdmin();}
+if (($user['role']??null)!=='superadmin' || !Database::get("SELECT id FROM users WHERE id=? AND role='superadmin' AND is_active=1",[(int)($user['id']??0)])) Response::forbidden('Solo SuperAdmin.');
 
 $clientId=getParam('client_id','');
 $fechaDesde=getParam('fecha_desde','');
@@ -18,9 +19,24 @@ if($clientId){$whereF.=' AND f.client_id=?';$paramsF[]=$clientId;}
 if($fechaDesde){$whereF.=' AND f.fecha>=?';$paramsF[]=$fechaDesde;}
 if($fechaHasta){$whereF.=' AND f.fecha<=?';$paramsF[]=$fechaHasta;}
 
-$facturas=Database::all("SELECT f.*,c.company_name,c.email as client_email FROM symbio_facturas f JOIN clients c ON f.client_id=c.id $whereF ORDER BY c.company_name,f.fecha DESC",$paramsF);
+$licenseSearch=getParam('search','');
+$licenseStatus=getParam('status','');
+$licensePlan=getParam('plan','');
+if($licenseSearch!=='') {
+    $whereF.=' AND (c.company_name LIKE ? OR c.email LIKE ?)';
+    $paramsF[]='%'.$licenseSearch.'%';$paramsF[]='%'.$licenseSearch.'%';
+}
+if($licenseStatus!=='' || $licensePlan!=='') {
+    $whereF.=' AND EXISTS (SELECT 1 FROM licenses li JOIN plans p ON p.id=li.plan_id WHERE li.client_id=f.client_id';
+    if($licenseStatus!==''){$whereF.=' AND li.status=?';$paramsF[]=$licenseStatus;}
+    if($licensePlan!==''){$whereF.=' AND p.code=?';$paramsF[]=$licensePlan;}
+    $whereF.=')';
+}
 
-$totalFacturado=array_sum(array_column($facturas,'total'));
+$facturas=Database::all("SELECT f.*,c.company_name,c.email as client_email,(SELECT GROUP_CONCAT(l.descripcion ORDER BY l.sort_order SEPARATOR ' | ') FROM symbio_factura_lineas l WHERE l.factura_id=f.id) AS detalle_guardado FROM symbio_facturas f JOIN clients c ON f.client_id=c.id $whereF ORDER BY c.company_name,f.fecha DESC",$paramsF);
+
+$isIssued=static fn(array $f): bool => !in_array($f['estado'],['borrador','anulada','cancelada'],true);
+$totalFacturado=array_sum(array_map(static fn($f)=>$isIssued($f)?(float)$f['total']:0,$facturas));
 $totalCobrado=array_sum(array_map(fn($f)=>in_array($f['estado'],['pagada','cerrada'])?(float)$f['total']:0,$facturas));
 $totalPendiente=array_sum(array_map(fn($f)=>$f['estado']==='pendiente'?(float)$f['total']:0,$facturas));
 $totalVencido=array_sum(array_map(fn($f)=>$f['estado']==='vencida'?(float)$f['total']:0,$facturas));
@@ -33,7 +49,7 @@ foreach($facturas as $f){
         $porCliente[$cid]=['nombre'=>$f['company_name'],'email'=>$f['client_email'],'facturas'=>[],'total'=>0,'cobrado'=>0,'pendiente'=>0,'vencido'=>0];
     }
     $porCliente[$cid]['facturas'][]=$f;
-    $porCliente[$cid]['total']+=(float)$f['total'];
+    if($isIssued($f)) $porCliente[$cid]['total']+=(float)$f['total'];
     if(in_array($f['estado'],['pagada','cerrada'])) $porCliente[$cid]['cobrado']+=(float)$f['total'];
     if($f['estado']==='pendiente') $porCliente[$cid]['pendiente']+=(float)$f['total'];
     if($f['estado']==='vencida') $porCliente[$cid]['vencido']+=(float)$f['total'];
@@ -152,7 +168,7 @@ td{padding:4px 8px;border-bottom:1px solid #f0f0f0;}
           <td style="font-family:monospace;font-size:9px;color:#888;"><?=xe($f['numero'])?></td>
           <td><?=fDate($f['fecha'])?></td>
           <td><?=fDate($f['fecha_vencimiento'])?></td>
-          <td><?=xe(substr($f['descripcion']??'',0,50))?></td>
+          <td><?=xe($f['descripcion']??'')?><?php if($f['detalle_guardado']): ?><div><?=xe($f['detalle_guardado'])?></div><?php endif; ?></td>
           <td style="text-align:right;font-weight:700;color:#c0392b;"><?=fMoney($f['total'])?></td>
           <td><span class="badge <?=$ec?>"><?=xe($f['estado'])?></span></td>
           <td style="font-size:9px;color:#888;"><?=xe($f['metodo_pago']??'')?></td>

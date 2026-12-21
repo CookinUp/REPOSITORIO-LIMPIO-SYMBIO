@@ -143,7 +143,7 @@ export default function App() {
         <Route path="clients" element={<BusinessClientsPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="devices" element={<DevicesPage />} />
-        <Route path="license" element={<LicensePage />} />
+        <Route path="license" element={<PrivateRoute roles={['admin']}><LicensePage /></PrivateRoute>} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="consultoria" element={<ConsultoriaPage />} />
       </Route>

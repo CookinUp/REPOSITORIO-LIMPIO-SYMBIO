@@ -199,6 +199,7 @@ match(true){
     $resource==='superadmin'&&$action==='contratos'&&is_numeric($segments[2]??'')&&$method==='PUT'=>(function()use($segments){$_GET['id']=$segments[2];require __DIR__.'/superadmin/contratos.php';})(),
     $resource==='superadmin'&&$action==='contratos'&&is_numeric($segments[2]??'')&&$method==='DELETE'=>(function()use($segments){$_GET['id']=$segments[2];require __DIR__.'/superadmin/contratos.php';})(),
     $resource==='superadmin'&&$action==='contratos'=>require __DIR__.'/superadmin/contratos.php',
+    $resource==='superadmin'&&$action==='contrato-firmado'&&count($segments)===2=>require __DIR__.'/superadmin/contrato-firmado.php',
     $resource==='superadmin'&&$action==='contrato-pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/superadmin/contrato-pdf.php';})(),
     $resource==='superadmin'&&$action==='cliente-pdf'=>require __DIR__.'/superadmin/cliente-pdf.php',
     $resource==='superadmin'&&$action==='symbio-presupuestos'&&isset($segments[3])&&$segments[3]==='pdf'=>(function()use($segments){$_GET['id']=$segments[2]??0;require __DIR__.'/superadmin/symbio-presupuesto-pdf.php';})(),

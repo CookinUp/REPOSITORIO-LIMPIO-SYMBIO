@@ -9,7 +9,14 @@ $clientId=(int)($user['clientId']??$user['client_id']??0);
 
 $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
 
-if($isSA){
+if (($_GET['view']??'')==='tenant-admin') {
+    $session=Auth::authenticate();
+    $clientId=(int)($session['clientId']??$session['client_id']??0);
+    if (($session['role']??null)!=='admin' || !$clientId) Response::forbidden('Solo el administrador de este cliente puede descargar sus documentos.');
+    if (!Database::get("SELECT id FROM users WHERE id=? AND client_id=? AND role='admin' AND is_active=1",[(int)($session['id']??0),$clientId])) Response::forbidden('No tienes acceso a este documento.');
+    header('Cache-Control: private, no-store');
+    $c=Database::get("SELECT sc.*,c.company_name,c.nombre_comercial,c.tax_id,c.address,c.city,c.province,c.postal_code,c.country,c.phone,c.email,c.logo_url FROM symbio_contratos sc JOIN clients c ON sc.client_id=c.id WHERE sc.id=? AND sc.client_id=? AND sc.firmado=1",[$id,$clientId]);
+}elseif($isSA){
     $c=Database::get("SELECT sc.*,c.company_name,c.nombre_comercial,c.tax_id,c.address,c.city,c.province,c.postal_code,c.country,c.phone,c.email,c.logo_url FROM symbio_contratos sc LEFT JOIN clients c ON sc.client_id=c.id WHERE sc.id=?",[$id]);
 }else{
     $c=Database::get("SELECT sc.*,c.company_name,c.nombre_comercial,c.tax_id,c.address,c.city,c.province,c.postal_code,c.country,c.phone,c.email,c.logo_url FROM symbio_contratos sc LEFT JOIN clients c ON sc.client_id=c.id WHERE sc.id=? AND sc.client_id=?",[$id,$clientId]);
@@ -210,7 +217,7 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
         <?php if($precioBase): ?><div>Plan base: <strong><?=fE($precioBase)?>/mes</strong></div><?php endif; ?>
         <?php if($precioAppcc): ?><div>Módulo APPCC: <strong>+<?=fE($precioAppcc)?>/restaurante/mes</strong></div><?php endif; ?>
         <?php if($precioConsultoria): ?><div>Módulo Consultoría: <strong>+<?=fE($precioConsultoria)?>/mes</strong></div><?php endif; ?>
-        <?php if($aiSnapshot): ?><div><strong>Cookin’Up AI Esencial:</strong> <?=xec(AiDocument::describe($aiSnapshot))?></div><?php endif; ?>
+        <?php if($aiSnapshot): ?><div><strong>Cookin’Up AI Esencial:</strong> <?=xec(AiDocument::describe($aiSnapshot,$iva))?></div><?php endif; ?>
         <div>Subtotal pactado sin IA: <strong><?=fE($c['precio_mensual'])?>/mes</strong> · incluye APPCC y Consultoría cuando figuran contratados.</div>
         <div style="border-top:1px solid #f39c12;margin-top:4px;padding-top:4px;">
           <div>Base imponible mensual: <strong><?=fE($mensualBase)?>/mes</strong></div>
@@ -284,7 +291,7 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
   <?php endif; ?>
 </div>
 
-<?php if($c['notas']??''): ?>
+<?php if(($_GET['view']??'')!=='tenant-admin' && ($c['notas']??'')): ?>
 <div class="section">
   <div class="section-title">Notas adicionales</div>
   <div class="clausulas"><?=xec($c['notas'])?></div>

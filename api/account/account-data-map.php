@@ -51,6 +51,15 @@ final class AccountDataMap {
         return ['symbio_contratos','symbio_facturas','symbio_presupuestos','consultoria_facturas'];
     }
 
+    public static function signedCopiesExist(): bool {
+        return self::tableExists('symbio_contrato_copias') && self::tableExists('symbio_contratos');
+    }
+
+    public static function signedCopiesCount(int $clientId): int {
+        if (!self::signedCopiesExist()) return 0;
+        return (int)(Database::get('SELECT COUNT(*) AS n FROM symbio_contrato_copias cp JOIN symbio_contratos co ON co.id=cp.contrato_id WHERE co.client_id=?',[$clientId])['n']??0);
+    }
+
     public static function bucket(int $value,array $limits,array $labels): string {
         foreach($limits as $i=>$limit)if($value<=$limit)return $labels[$i];
         return $labels[count($labels)-1];

@@ -4,6 +4,7 @@ import { Plus, Search, Edit2, Trash2, X, FileText, CheckCircle, Clock, Download,
 import AiLicenseSummary, { aiSnapshot } from '../cookinup-ai/AiLicenseSummary'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
+import ContratoCopiaFirmada from './ContratoCopiaFirmada'
 
 const FORMA_PAGO = ['Transferencia bancaria', 'Domiciliación bancaria', 'Tarjeta de crédito', 'PayPal', 'Otro']
 
@@ -21,6 +22,7 @@ function Badge({ firmado }) {
 }
 
 export default function SuperAdminContratos() {
+  const [copia, setCopia] = useState(null)
   const [contratos, setContratos] = useState([])
   const [clients, setClients] = useState([])
   const [licenses, setLicenses] = useState([])
@@ -186,6 +188,7 @@ export default function SuperAdminContratos() {
         <button onClick={openCreate} className="btn-primary flex items-center gap-2"><Plus size={16} />Nuevo contrato</button>
       </div>
 
+      {copia && <ContratoCopiaFirmada item={copia} close={() => setCopia(null)} />}
       {/* Filtros */}
       <div className="flex gap-3 mb-4 flex-wrap">
         <div className="relative flex-1 min-w-48">
@@ -231,6 +234,7 @@ export default function SuperAdminContratos() {
                     <div className="flex items-center justify-end gap-1">
                       <button onClick={() => openPdf(c)} className="p-1.5 text-gray-400 hover:text-symbio-red" title="Ver PDF"><FileText size={15} /></button>
                       {Number(c.firmado) === 1 && <button type="button" onClick={async()=>{ try { const data=await api.get(`/superadmin/contratos?id=${c.id}`); const document=data.data.contrato; if(document) openEdit(document, Number(document.parent_contract_id || document.id)) } catch { toast.error('No se pudo preparar el anexo') } }} className="btn-secondary btn-sm">Crear anexo</button>}
+                      {Number(c.firmado) === 1 && <button type="button" className="btn-secondary btn-sm" onClick={() => setCopia(c)}>Copia firmada</button>}
                       <button disabled={Number(c.firmado) === 1} onClick={() => openEdit(c)} className="p-1.5 text-gray-400 hover:text-blue-600" title="Editar"><Edit2 size={15} /></button>
                       <button onClick={() => onDelete(c)} className="p-1.5 text-gray-400 hover:text-red-600" title="Eliminar"><Trash2 size={15} /></button>
                     </div>
@@ -376,9 +380,9 @@ export default function SuperAdminContratos() {
                 </label> : <span className="text-sm text-gray-600">Consultoría: solo con licencia Enterprise vinculada.</span>}
               </div>
 
-              <AiLicenseSummary ai={aiSnapshot(modal.contrato?.cookinup_ai_snapshot)} title="Cookin’Up AI Esencial · Condiciones guardadas" />
+              <AiLicenseSummary ai={aiSnapshot(modal.contrato?.cookinup_ai_snapshot)} vat={historicalVat} title="Cookin’Up AI Esencial · Condiciones guardadas" />
               <label className="label">Cookin’Up AI en el contrato<select {...register('cookinupAiAction')} className="input-field"><option value="keep">{modal.contrato?.cookinup_ai_snapshot ? 'Conservar condiciones guardadas' : 'Sin cambios / No incluir'}</option><option value="include">Copiar condiciones de la licencia vigente</option><option value="remove">No incluir complemento</option></select></label>
-              <p className="text-sm text-gray-600">Subtotal sin IA: {Number(watch('precioMensual') || 0).toFixed(2)} € · IA: {extraAI.toFixed(2)} € · Total mensual sin IVA: {(Number(watch('precioMensual') || 0) + extraAI).toFixed(2)} €. El total con IVA incluye el complemento una sola vez. Guarda y revisa antes de firmar.</p>
+              <p className="text-sm text-gray-600">Esencial incluye Importador Inteligente de Recetas y ProductSync para las condiciones nuevas. Subtotal sin IA: {Number(watch('precioMensual') || 0).toFixed(2)} € · IA: {extraAI.toFixed(2)} € · Total mensual sin IVA: {(Number(watch('precioMensual') || 0) + extraAI).toFixed(2)} €. El total con IVA incluye el complemento una sola vez. Guarda y revisa antes de firmar.</p>
               {/* Firma */}
               <div className="bg-gray-50 rounded-lg p-4 space-y-3">
                 <label className="flex items-center gap-2 cursor-pointer">

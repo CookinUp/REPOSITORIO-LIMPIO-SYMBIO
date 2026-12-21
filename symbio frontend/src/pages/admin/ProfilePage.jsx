@@ -147,7 +147,7 @@ export default function ProfilePage() {
 
   const deleteAccount = async () => {
     if (preflight?.blockedByLegalRetention) {
-      const labels = { symbio_contratos: 'contratos', symbio_facturas: 'facturas', symbio_presupuestos: 'presupuestos', consultoria_facturas: 'facturas de consultoría' }
+      const labels = { symbio_contratos: 'contratos', symbio_contrato_copias: 'copias firmadas', symbio_facturas: 'facturas', symbio_presupuestos: 'presupuestos', consultoria_facturas: 'facturas de consultoría' }
       const details = Object.entries(preflight.legalRetention || {}).filter(([, count]) => Number(count) > 0).map(([key, count]) => `${count} ${labels[key] || key}`).join(', ')
       toast.error(`No se puede eliminar todavía: existen documentos sujetos a conservación legal${details ? ` (${details})` : ''}.`)
       return
@@ -384,7 +384,7 @@ export default function ProfilePage() {
             <label className="label">Comentarios opcionales</label>
             <textarea maxLength={500} value={deleteForm.comment} onChange={e => setDeleteForm(p => ({...p, comment:e.target.value}))} className="input-field mb-1" rows={4}/>
             <p className="text-xs text-gray-500 mb-5">No incluyas nombres, emails, teléfonos, direcciones ni datos fiscales.</p>
-            {preflight?.blockedByLegalRetention && <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 mb-4 text-sm text-amber-800"><p className="font-bold">Supresión automática bloqueada</p><p>Existen contratos, facturas o presupuestos sujetos a revisión de conservación legal. Puedes pulsar el botón para ver el detalle exacto.</p></div>}
+            {preflight?.blockedByLegalRetention && <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 mb-4 text-sm text-amber-800"><p className="font-bold">Supresión automática bloqueada</p><p>Existen contratos, copias firmadas, facturas o presupuestos sujetos a revisión de conservación legal. Puedes pulsar el botón para ver el detalle exacto.</p></div>}
             <div className="flex gap-3"><button className="btn-secondary flex-1" onClick={() => setDeleteStep(2)}>Atrás</button><button disabled={!deleteForm.reason || deleteLoading} className="btn-danger flex-1" onClick={deleteAccount}>{deleteLoading ? 'Eliminando...' : 'Eliminar definitivamente'}</button></div>
           </>}
         </div>

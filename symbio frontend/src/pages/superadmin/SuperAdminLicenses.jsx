@@ -32,6 +32,7 @@ export default function SuperAdminLicenses() {
   const [modal, setModal] = useState(null); const [saving, setSaving] = useState(false)
   const [detailModal, setDetailModal] = useState(null); const [detailData, setDetailData] = useState(null); const [loadingDetail, setLoadingDetail] = useState(false)
   const [aiAvailable, setAiAvailable] = useState(false)
+  const [aiSaveError, setAiSaveError] = useState('')
   const limit = 20
   const { register, handleSubmit, reset, watch, formState: { errors } } = useForm()
 
@@ -53,11 +54,11 @@ export default function SuperAdminLicenses() {
 
   const openActivate = (lic) => { reset({ planCode: lic.plan_code || 'basic', billingCycle: 'monthly', notes: '' }); setModal({ type: 'activate', license: lic }) }
   
-  const openEdit = (lic) => { reset({ planCode: lic.plan_code, status: lic.status, billingCycle: lic.billing_cycle || 'monthly', notes: lic.notes || '', demoEndsAt: lic.demo_ends_at ? lic.demo_ends_at.substring(0,10) : '', currentPeriodEnd: lic.current_period_end ? lic.current_period_end.substring(0,10) : '', isPerpetual: !lic.current_period_end && lic.status === 'active', maxRestaurants: lic.max_restaurants ?? '', modConsultoria: !!lic.mod_consultoria, precioConsultoria: lic.precio_consultoria || 18, modAppccRegistros: !!lic.mod_appcc_registros, precioAppccRegistros: lic.precio_appcc_registros || 25, priceMonthly: lic.price_monthly ?? '', priceYearly: lic.price_yearly ?? '', cookinupAi: { status: 'not_contracted', mode: Number(lic.client_id) === 1 ? 'test' : 'commercial', monthly_price_eur: '15.00', monthly_limit: 200, daily_limit: 30, concurrency_limit: 2, ...lic.cookinup_ai, open_ended: !lic.cookinup_ai?.ends_on, starts_on: lic.cookinup_ai?.starts_on ?? '', ends_on: lic.cookinup_ai?.ends_on ?? '' } }); setModal({ type: 'edit', license: lic }) }
+  const openEdit = (lic) => { setAiSaveError(''); reset({ planCode: lic.plan_code, status: lic.status, billingCycle: lic.billing_cycle || 'monthly', notes: lic.notes || '', demoEndsAt: lic.demo_ends_at ? lic.demo_ends_at.substring(0,10) : '', currentPeriodEnd: lic.current_period_end ? lic.current_period_end.substring(0,10) : '', isPerpetual: !lic.current_period_end && lic.status === 'active', maxRestaurants: lic.max_restaurants ?? '', modConsultoria: !!lic.mod_consultoria, precioConsultoria: lic.precio_consultoria || 18, modAppccRegistros: !!lic.mod_appcc_registros, precioAppccRegistros: lic.precio_appcc_registros || 25, priceMonthly: lic.price_monthly ?? '', priceYearly: lic.price_yearly ?? '', cookinupAi: { status: 'not_contracted', mode: Number(lic.client_id) === 1 ? 'test' : 'commercial', monthly_price_eur: '12.40', monthly_limit: 200, daily_limit: 30, concurrency_limit: 2, ...lic.cookinup_ai, gross_reference: lic.cookinup_ai ? (Number(lic.cookinup_ai.monthly_price_eur) * 1.21).toFixed(2) : '15.00', open_ended: !lic.cookinup_ai?.ends_on, starts_on: lic.cookinup_ai?.starts_on ?? '', ends_on: lic.cookinup_ai?.ends_on ?? '' } }); setModal({ type: 'edit', license: lic }) }
 
   const onActivate = async (data) => { setSaving(true); try { await api.put(`/licenses/activate/${modal.license.id}`, data); toast.success(`Licencia activada`); setModal(null); load() } catch (err) { toast.error(err.response?.data?.error || 'Error') } finally { setSaving(false) } }
   const onEdit = async (data) => {
-    setSaving(true)
+    setAiSaveError(''); setSaving(true)
     try {
       const payload = {
         ...data,
@@ -72,10 +73,23 @@ export default function SuperAdminLicenses() {
         priceYearly: data.priceYearly === '' ? null : Number(data.priceYearly),
       }
       if (!aiAvailable || (!modal.license.cookinup_ai && data.cookinupAi?.status === 'not_contracted')) delete payload.cookinupAi
+      if (payload.cookinupAi) {
+        const { gross_reference, ...settings } = payload.cookinupAi
+        const existing = modal.license.cookinup_ai?.monthly_price_eur
+        if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(String(gross_reference))) throw new Error('Indica el precio mensual con IVA con un máximo de dos decimales.')
+        const gross = Number(gross_reference)
+        if (existing != null && gross === Number((Number(existing) * 1.21).toFixed(2))) settings.monthly_price_eur = String(existing)
+        else {
+          const net = (gross / 1.21).toFixed(2)
+          if (Number((Number(net) * 1.21).toFixed(2)) !== gross) throw new Error('Ese total no se puede representar exactamente con la base de dos decimales. Elige un importe cercano que sí coincida.')
+          settings.monthly_price_eur = net
+        }
+        payload.cookinupAi = settings
+      }
       if (payload.cookinupAi?.open_ended) payload.cookinupAi = { ...payload.cookinupAi, ends_on: '' }
       await api.put(`/licenses/${modal.license.id}`, payload)
       toast.success('Licencia actualizada'); setModal(null); load()
-    } catch (err) { toast.error(err.response?.data?.error || 'Error al actualizar la licencia') }
+    } catch (err) { setAiSaveError(err.response?.data?.error || err.message || 'Error al actualizar la licencia') }
     finally { setSaving(false) }
   }
   const suspend = async (id) => { if (!confirm('¿Suspender esta licencia?')) return; try { await api.put(`/licenses/suspend/${id}`, { reason: 'Suspendida por SuperAdmin' }); toast.success('Licencia suspendida'); load() } catch (err) { toast.error(err.response?.data?.error || 'Error') } }
@@ -214,8 +228,8 @@ export default function SuperAdminLicenses() {
                     {detailModal.notes && <p className="text-xs text-gray-400 mt-3 border-t border-gray-700 pt-3">{detailModal.notes}</p>}
                   </div>
 
-                  <AiLicenseSummary ai={detailData.cookinup_ai} title="Cookin’Up AI Esencial · Licencia actual" />
-                  <AiLicenseSummary ai={aiSnapshot(detailData.contract?.cookinup_ai_snapshot)} title="Cookin’Up AI Esencial · Condiciones del contrato" />
+                  <AiLicenseSummary ai={detailData.cookinup_ai} vat={detailData.contract_money?.vat} title="Cookin’Up AI Esencial · Licencia actual" />
+                  <AiLicenseSummary ai={aiSnapshot(detailData.contract?.cookinup_ai_snapshot)} vat={detailData.contract_money?.vat} title="Cookin’Up AI Esencial · Condiciones del contrato" />
                   {detailData.license_money && <section className="rounded-xl border border-symbio-beige-dark bg-symbio-beige p-4 text-sm"><p className="font-semibold">Totales de la licencia con complementos · sin IVA</p><p>{formatMoney(detailData.license_money.monthly)} / mes · {formatMoney(detailData.license_money.annual)} / año</p>{detailData.license_money.monthly_addons == null && <p>No hay un número finito de restaurantes para calcular el importe comparable.</p>}</section>}
                   {/* Contrato del cliente */}
                   {detailData.contract && (() => {
@@ -500,21 +514,22 @@ export default function SuperAdminLicenses() {
 
                <section className="rounded-xl border border-symbio-beige-dark p-3 space-y-3">
                  <h3 className="font-bold">Cookin’Up AI Esencial</h3>
+                 {aiSaveError && <p role="alert" className="rounded border border-red-200 p-2 text-sm text-red-800">{aiSaveError}</p>}
                  {!aiAvailable ? <p className="text-sm text-gray-600">Configuración no disponible: falta instalar la migración del complemento.</p> : <>
-                   <p className="text-xs text-gray-600">Este bloque guarda condiciones. Todavía no habilita el acceso ni aplica cuotas o cargos.</p>
+                   <p className="text-xs text-gray-600">La vigencia y el estado controlan el acceso. Los límites se comparten entre las dos herramientas. Guardar esta licencia no emite una factura.</p>
                    <div className="grid gap-3 sm:grid-cols-2">
                      <label className="text-sm">Contratación y estado<select className="input-field" {...register('cookinupAi.status')}><option value="not_contracted">No contratado</option><option value="active">Contratado · Activo</option><option value="suspended">Contratado · Suspendido</option><option value="cancelled">Cancelado</option></select></label>
                      <label className="text-sm">Modalidad<select className="input-field" {...register('cookinupAi.mode')}>
                        {Number(modal.license.client_id) !== 1 && <option value="commercial">Comercial</option>}<option value="test">Pruebas</option>
                      </select></label>
-                     <label className="text-sm">Precio de referencia (€ al mes, sin IVA)<input className="input-field" type="number" min="0" step="0.01" {...register('cookinupAi.monthly_price_eur')} /></label>
+                     <label className="text-sm">Precio de referencia por cliente (€ al mes, IVA de referencia del 21 % incluido)<input className="input-field" type="number" min="0" step="0.01" {...register('cookinupAi.gross_reference')} /></label>
                      <label className="text-sm">Interpretaciones mensuales<input className="input-field" type="number" min="1" {...register('cookinupAi.monthly_limit')} /></label>
                      <label className="text-sm">Interpretaciones diarias<input className="input-field" type="number" min="1" {...register('cookinupAi.daily_limit')} /></label>
                      <label className="text-sm">Procesos simultáneos<input className="input-field" type="number" min="1" {...register('cookinupAi.concurrency_limit')} /></label>
                      <label className="text-sm">Inicio<input className="input-field" type="date" {...register('cookinupAi.starts_on')} /></label>
                      <div className="space-y-1"><label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register('cookinupAi.open_ended')} />Sin fecha de fin</label>{!watch('cookinupAi.open_ended') && <label className="text-sm">Fin<input className="input-field" type="date" {...register('cookinupAi.ends_on', { required: !watch('cookinupAi.open_ended') })} />{errors.cookinupAi?.ends_on && <span className="text-red-700">Indica una fecha de fin.</span>}</label>}</div>
                    </div>
-                   <p className="text-sm">Importador Inteligente · Única herramienta incluida en Esencial. Las demás no se habilitan.</p>
+                   <p className="text-sm">Incluye Importador Inteligente de Recetas y ProductSync en una sola contratación. Referencia: 15 € al mes por cliente, IVA incluido; el contrato usa su propio tipo de IVA.</p>
                    {watch('cookinupAi.mode') === 'test' && <p className="text-sm font-semibold">Modalidad de pruebas: sin importe facturable. El precio de referencia se conserva.</p>}
                  </>}
                </section>

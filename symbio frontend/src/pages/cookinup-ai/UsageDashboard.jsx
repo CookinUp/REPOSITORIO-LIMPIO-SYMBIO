@@ -17,6 +17,10 @@ const fmt = new Intl.NumberFormat('es-ES')
 const n = value => value == null ? unavailable : fmt.format(BigInt(value))
 const stats = (row, key, coverage) => row[key] == null ? unavailable : `${n(row[key])}${Number(row[coverage]) < Number(row.operations) ? ` (${n(row[coverage])} de ${n(row.operations)} con dato)` : ''}`
 const text = value => value == null || value === '' ? unavailable : value
+export function quotaNotice(scopes) {
+  return scopes.filter(([used, limit]) => limit > 0 && used * 5 >= limit * 4).map(([used, limit, scope]) => `${used >= limit ? '100 % · Límite alcanzado' : '80 % · Cerca del límite'} (${scope})`)
+}
+
 const fields = [['from','Fecha inicial','date'],['to','Fecha final','date'],['client_id','ID de cliente','text',10],['model','Modelo exacto','text',100],['module','Módulo exacto','text',48],['status','Estado exacto','text',24]]
 
 function Table({ caption, headers, children }) {
@@ -83,7 +87,7 @@ export default function UsageDashboard() {
       <h2 className="text-lg font-bold">Cuotas del mes por cliente</h2>
       <p className="text-sm">Interpretaciones comerciales, no llamadas al proveedor. Esta vista usa solo el filtro de cliente. Para ampliar cuotas ve a Licencias → Editar licencia.</p>
       {data.quota_clients.length === 0 ? <p>No hay cuotas para este filtro.</p> : <Table caption="Cuotas por cliente" headers={['Cliente','Completadas','En curso','Mensual','Diario','Simultáneas','Restantes','Uso','Bloqueadas']}>
-        {data.quota_clients.slice(0,20).map(r => { const used=Number(r.interpretations)+Number(r.reserved); const limit=Number(r.monthly_limit); const pct=Math.round(100*used/limit); const level=used>=limit||Number(r.today_used)>=Number(r.daily_limit)?' · Agotada':used*5>=limit*4||Number(r.today_used)*5>=Number(r.daily_limit)*4?' · Cerca del límite':''; return <tr key={r.client_id}><td>#{r.client_id} · {text(r.company_name)}</td><td>{n(r.interpretations)}</td><td>{n(r.reserved)}</td><td>{n(r.monthly_limit)}</td><td>{n(r.today_used)} / {n(r.daily_limit)}</td><td>{n(r.concurrency_limit)}</td><td>{n(Math.max(0,limit-used))}</td><td>{pct}%{level}</td><td>{n(r.blocked)}</td></tr> })}
+        {data.quota_clients.slice(0,20).map(r => { const used=Number(r.interpretations)+Number(r.reserved); const limit=Number(r.monthly_limit); const pct=limit>0?Math.round(100*used/limit):0; const level=quotaNotice([[used,limit,'mensual'],[Number(r.today_used),Number(r.daily_limit),'diaria'],[Number(r.reserved),Number(r.concurrency_limit),'simultánea']]); return <tr key={r.client_id}><td>#{r.client_id} · {text(r.company_name)}</td><td>{n(r.interpretations)}</td><td>{n(r.reserved)}</td><td>{n(r.monthly_limit)}</td><td>{n(r.today_used)} / {n(r.daily_limit)}</td><td>{n(r.concurrency_limit)}</td><td>{n(Math.max(0,limit-used))}</td><td>{pct}% mensual{level.length > 0 && <ul className="font-semibold text-red-800">{level.map(text => <li key={text}>{text}</li>)}</ul>}</td><td>{n(r.blocked)}</td></tr> })}
       </Table>}
       {data.quota_clients.length>20 && <p>Se muestran las 20 cuotas con mayor uso mensual; filtra por cliente para consultar las demás.</p>}
     </section>}

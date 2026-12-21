@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { FileText, Download, Search, Filter } from 'lucide-react'
 import api from '../../utils/api'
+import AiLicenseSummary from '../cookinup-ai/AiLicenseSummary'
 
 const STATUS_LABELS = { active:'Activa', demo:'Demo', grace_period:'Gracia', suspended:'Suspendida', pending_verification:'Pendiente', cancelled:'Cancelada', expired:'Expirada' }
 const STATUS_COLORS = { active:'badge-green', demo:'badge-yellow', grace_period:'badge-orange', suspended:'badge-red', pending_verification:'badge-blue', cancelled:'badge-gray', expired:'badge-gray' }
@@ -11,12 +12,42 @@ function fmtMoney(v) { return parseFloat(v||0).toLocaleString('es-ES',{minimumFr
 export default function SuperAdminInformeClientes() {
   const [licenses, setLicenses] = useState([])
   const [loading, setLoading] = useState(true)
+  const [selection, setSelection] = useState(null)
+  const [detail,setDetail] = useState(null)
+  const [problem,setProblem] = useState('')
+  useEffect(() => {
+    if (!selection) return
+    const ctrl=new AbortController()
+    setDetail(null);setProblem('')
+    api.get('/licenses/client-detail',{params:{clientId:selection.client_id},signal:ctrl.signal}).then(r=>{if(!ctrl.signal.aborted)setDetail(r.data)}).catch(e=>{if(!ctrl.signal.aborted)setProblem(e.response?.data?.error || 'No se pudo cargar el detalle del cliente.')})
+    return ()=>ctrl.abort()
+  },[selection])
+  async function exportIndividual() {
+    try {
+      const {data}=await api.get('/superadmin/informe-cliente-individual-pdf',{params:{client_id:selection.client_id},responseType:'blob'})
+      const url=URL.createObjectURL(data)
+      const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+    } catch { setProblem('No se pudo abrir el informe individual.') }
+  }
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterPlan, setFilterPlan] = useState('')
 
   useEffect(() => {
-    api.get('/licenses?limit=500').then(r => setLicenses(r.data.licenses || [])).catch(() => {}).finally(() => setLoading(false))
+    const ctrl=new AbortController()
+    async function load() {
+      try {
+        const licenses=[]
+        for(let page=1;;page++){
+          const {data}=await api.get('/licenses',{params:{page,limit:100},signal:ctrl.signal})
+          const items=data.licenses||[];licenses.push(...items)
+          if(!items.length || licenses.length>=Number(data.total))break
+        }
+        setLicenses(licenses)
+      } catch { if(!ctrl.signal.aborted)setProblem('No se pudo cargar el informe de clientes.') }
+      finally { if(!ctrl.signal.aborted)setLoading(false) }
+    }
+    load();return ()=>ctrl.abort()
   }, [])
 
   const filtered = licenses.filter(l => {
@@ -101,7 +132,7 @@ export default function SuperAdminInformeClientes() {
           <tbody>
             {filtered.map(l => (
               <tr key={l.id}>
-                <td className="font-medium">{l.company_name}</td>
+                <td className="font-medium"><button type="button" className="underline" onClick={()=>setSelection(l)}>{l.company_name}</button></td>
                 <td className="text-xs text-gray-500">{l.email}</td>
                 <td className="text-xs">{l.plan_name}</td>
                 <td><span className={`badge ${STATUS_COLORS[l.status]||'badge-gray'}`}>{STATUS_LABELS[l.status]||l.status}</span></td>
@@ -117,6 +148,20 @@ export default function SuperAdminInformeClientes() {
           </tbody>
         </table>
       </div>
+      {!selection && problem && <p role="alert" className="text-red-800">{problem}</p>}
+      {selection && <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-labelledby="informe-detalle" className="card w-full max-w-2xl space-y-3">
+        <h2 id="informe-detalle" className="font-bold">Informe de cliente · {selection.company_name}</h2>
+        {problem && <p role="alert" className="text-red-800">{problem}</p>}
+        {!detail && !problem && <p role="status">Cargando licencia y contrato…</p>}
+        {detail && <>
+          <p>Licencia: {detail.license?.plan_name || 'Sin licencia'} · {STATUS_LABELS[detail.license?.status] || detail.license?.status || 'No disponible'}</p>
+          <p>Contrato vigente: {detail.contract?.numero || 'No disponible'}</p>
+          {detail.license_money?.monthly != null && <p>Licencia y complementos: {fmtMoney(detail.license_money.monthly)} / mes sin IVA.</p>}
+          {detail.contract_money?.monthly_with_vat != null && <p>Total mensual contractual con IVA: {fmtMoney(detail.contract_money.monthly_with_vat)}.</p>}
+          {detail.cookinup_ai ? <AiLicenseSummary ai={detail.cookinup_ai} vat={detail.contract_money?.vat} /> : <p>Cookin’Up AI Esencial no contratado.</p>}
+        </>}
+        <div className="flex gap-2"><button type="button" className="btn-primary" onClick={exportIndividual}>Abrir PDF individual</button><button type="button" className="btn-outline" onClick={()=>{setSelection(null);setProblem('')}}>Cerrar</button></div>
+      </section></div>}
       {filtered.length === 0 && <div className="text-center py-10 text-gray-400">Sin resultados</div>}
     </div>
   )

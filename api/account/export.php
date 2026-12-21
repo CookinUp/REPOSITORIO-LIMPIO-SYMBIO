@@ -12,6 +12,7 @@ function exportRows(string $table,string $column,int $clientId): array {
     if(!AccountDataMap::tableExists($table)||!AccountDataMap::hasColumn($table,$column))return [];
     $rows=Database::all('SELECT * FROM '.AccountDataMap::safeTable($table).' WHERE '.AccountDataMap::safeTable($column).'=?',[$clientId]);
     $sensitive=AccountDataMap::sensitiveColumns();
+    if($table==='symbio_contratos')$sensitive=array_merge($sensitive,['notas','created_by']);
     if($table==='ai_usage_log')$sensitive=array_merge($sensitive,['cost','cost_estimated_eur','cost_tariff','cost_fx_usd_per_eur','cost_fx_date','cost_service_tier','cost_method','cost_sample_count']);
     foreach($rows as &$row)foreach($sensitive as $key)unset($row[$key]);
     return $rows;
@@ -68,7 +69,26 @@ try{
         'etiquetas_publicas.json'=>exportRows('etiquetas_generadas','client_id',$clientId)
     ];
     foreach($derived as $filename=>$rows)$zip->addFromString($filename,json_encode($rows,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT));
-    $zip->addFromString('manifest.json',json_encode(['generatedAt'=>gmdate('c'),'format'=>'SYMBIO GDPR JSON export','productVersion'=>AccountDataMap::PRODUCT_VERSION,'files'=>array_merge(array_keys(AccountDataMap::exportGroups()),array_keys($derived))],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));
-    Database::commit();$zip->close();
-}catch(Throwable $e){Database::rollback();$zip->close();@unlink($tmp);error_log('[ACCOUNT_EXPORT] '.$e->getMessage());Response::error('No se pudo generar la exportacion',500);}
+    $copies=[];
+    if (AccountDataMap::signedCopiesExist()) {
+        // Solo metadatos en la lista: recuperar y validar un archivo cada vez.
+        $list=Database::all('SELECT cp.contrato_id,cp.mime,cp.subido_en,cp.sha256,OCTET_LENGTH(cp.contenido) AS bytes FROM symbio_contrato_copias cp JOIN symbio_contratos co ON co.id=cp.contrato_id WHERE co.client_id=? AND co.firmado=1 ORDER BY cp.contrato_id',[$clientId]);
+        $copyBytes=0;
+        foreach($list as $entry){
+            $id=(int)$entry['contrato_id']; $bytes=(int)$entry['bytes']; $copyBytes+=$bytes;
+            if ($bytes<1 || $bytes>8*1024*1024 || $copyBytes>64*1024*1024) throw new OverflowException('Las copias firmadas superan el tamaño de exportación automática. Solicita una exportación asistida.');
+            $ext=['application/pdf'=>'pdf','image/jpeg'=>'jpg','image/png'=>'png'][$entry['mime']]??null;
+            $data=Database::get('SELECT cp.contenido FROM symbio_contrato_copias cp JOIN symbio_contratos co ON co.id=cp.contrato_id WHERE co.client_id=? AND co.firmado=1 AND cp.contrato_id=?',[$clientId,$id])['contenido']??null;
+            if (!$ext || !is_string($data) || strlen($data)!==$bytes || !hash_equals($entry['sha256'],hash('sha256',$data))) throw new RuntimeException('No se pudo comprobar la integridad de una copia firmada.');
+            $path='contratos_firmados/contrato-'.$id.'.'.$ext;
+            if (!$zip->addFromString($path,$data)) throw new RuntimeException('No se pudo incluir una copia firmada en el ZIP.');
+            $copies[]=['contrato_id'=>$id,'archivo'=>$path,'mime'=>$entry['mime'],'bytes'=>$bytes,'subido_en'=>$entry['subido_en'],'sha256'=>$entry['sha256']];
+        }
+    }
+    $index='contratos_firmados/indice.json';
+    if (!$zip->addFromString($index,json_encode($copies,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR))) throw new RuntimeException('No se pudo crear el índice de copias firmadas.');
+    $zip->addFromString('manifest.json',json_encode(['generatedAt'=>gmdate('c'),'format'=>'SYMBIO GDPR JSON export','productVersion'=>AccountDataMap::PRODUCT_VERSION,'files'=>array_merge(array_keys(AccountDataMap::exportGroups()),array_keys($derived),[$index],array_column($copies,'archivo'))],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));
+    if (!$zip->close()) throw new RuntimeException('No se pudo cerrar el ZIP.');
+    Database::commit();
+}catch(Throwable $e){Database::rollback();if(isset($zip) && $zip->status===ZipArchive::ER_OK) { try { @$zip->close(); } catch(Throwable $ignored) {} } @unlink($tmp);error_log('[ACCOUNT_EXPORT] '.$e->getMessage());Response::error($e instanceof OverflowException ? $e->getMessage() : 'No se pudo generar la exportación. No se entregó un ZIP parcial.',$e instanceof OverflowException ? 413 : 500);}
 header('Content-Type: application/zip');header('Content-Disposition: attachment; filename="symbio_export_'.date('Y-m-d').'.zip"');header('Content-Length: '.filesize($tmp));header('Cache-Control: no-store, no-cache, must-revalidate');header('Pragma: no-cache');header('X-Content-Type-Options: nosniff');readfile($tmp);@unlink($tmp);exit;

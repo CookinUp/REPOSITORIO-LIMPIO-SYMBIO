@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, FileText, CreditCard, CheckCircle, XCircle, Buildi
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
 
+const AI_LINE = 'Cookin’Up AI Esencial · Importador Inteligente de Recetas y ProductSync'
 const PLANES_SYMBIO = [
   { desc: 'Plan Básico (Symbio Cocineros) — mensual', precio: 20 },
   { desc: 'Plan Básico (Symbio Cocineros) — anual', precio: 216 },
@@ -30,6 +31,8 @@ const ESTADO_COLORS = {
 export default function SuperAdminBilling() {
   const [tab, setTab] = useState('presupuestos')
   const [clients, setClients] = useState([])
+  const [billingDetails, setBillingDetails] = useState(null)
+  const [billingError, setBillingError] = useState('')
   const [presupuestos, setPresupuestos] = useState([])
   const [facturas, setFacturas] = useState([])
   const [totales, setTotales] = useState({})
@@ -41,10 +44,20 @@ export default function SuperAdminBilling() {
   const [filterClient, setFilterClient] = useState('')
 
   useEffect(() => {
-    api.get('/licenses?limit=200').then(r => {
-      const lics = r.data.licenses || []
-      setClients(lics.map(l => ({ id: l.client_id, name: l.company_name, email: l.email, licenseId: l.id, plan: l.plan_name })))
-    }).catch(() => {})
+    const ctrl = new AbortController()
+    async function loadClients() {
+      try {
+        const byClient = new Map()
+        for(let page=1, count=0;;page++){
+          const {data}=await api.get('/licenses',{params:{page,limit:100},signal:ctrl.signal})
+          const entries=data.licenses||[]; count+=entries.length
+          for (const l of entries) if(!byClient.has(l.client_id)) byClient.set(l.client_id,{id:l.client_id,name:l.company_name,licenseId:l.id,plan:l.plan_name})
+          if(!entries.length || count>=Number(data.total))break
+        }
+        setClients([...byClient.values()])
+      } catch { if(!ctrl.signal.aborted)toast.error('No se pudo cargar la lista de clientes.') }
+    }
+    loadClients(); return ()=>ctrl.abort()
   }, [])
 
   const loadPresupuestos = async () => {
@@ -64,6 +77,19 @@ export default function SuperAdminBilling() {
     setLoading(true)
     Promise.all([loadPresupuestos(), loadFacturas()]).finally(() => setLoading(false))
   }, [filterClient])
+
+  useEffect(() => {
+    setBillingDetails(null); setBillingError('')
+    if (!modal || !form.clientId) return
+    const ctrl = new AbortController()
+    const fill = modal === 'create-pres' || modal === 'create-fac'
+    api.get('/licenses/client-detail', { params:{clientId: form.clientId}, signal:ctrl.signal }).then(({ data }) => {
+      if (ctrl.signal.aborted) return
+      setBillingDetails(data)
+      if (fill) setForm(p => String(p.clientId) !== String(data.client.id) ? p : ({ ...p, licenseId: data.license?.id ?? '', clienteNombre:data.client.company_name ?? '', clienteNif:data.client.tax_id ?? '', clienteEmail:data.client.email ?? '', clienteDireccion:[data.client.address,data.client.postal_code,data.client.city].filter(Boolean).join(', ') }))
+    }).catch(e => { if (!ctrl.signal.aborted) setBillingError(e.response?.data?.error || 'No se pudo cargar la licencia del cliente.') })
+    return () => ctrl.abort()
+  }, [modal, form.clientId])
 
   // ── PRESUPUESTOS ──
   const openCreatePres = () => {
@@ -158,11 +184,11 @@ export default function SuperAdminBilling() {
 
   const cerrarPeriodo = async () => {
     if (!fechaCierre) { toast.error('Selecciona una fecha'); return }
-    if (!confirm(`¿Cerrar todas las facturas pagadas hasta el ${fechaCierre}?`)) return
+    if (!confirm(`¿Cerrar las facturas pagadas ${filterClient ? 'del cliente filtrado' : 'de todos los clientes'} hasta el ${fechaCierre}?`)) return
     setCerrando(true)
     try {
-      await api.put('/superadmin/symbio-facturas/cerrar-periodo', { fechaHasta: fechaCierre })
-      toast.success('Período cerrado correctamente')
+      const {data}=await api.put('/superadmin/symbio-facturas/cerrar-periodo', { fechaHasta: fechaCierre, clientId: filterClient || null })
+      toast.success(`Facturas cerradas: ${data.closed_count}`)
       setModalCierre(false); loadFacturas()
     } catch { toast.error('Error al cerrar período') }
     finally { setCerrando(false) }
@@ -312,7 +338,7 @@ export default function SuperAdminBilling() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="label text-xs">Cliente *</label>
-                  <select value={form.clientId||''} onChange={e=>{const c=clients.find(x=>x.id==e.target.value);setForm(p=>({...p,clientId:e.target.value,licenseId:c?.licenseId||''}))}} className="input-field text-sm">
+                  <select value={form.clientId||''} onChange={e=>{const c=clients.find(x=>x.id==e.target.value);setForm(p=>({...p,clientId:e.target.value,licenseId:c?.licenseId||'',clienteNombre:'',clienteNif:'',clienteEmail:'',clienteDireccion:''}));setDetalle(p=>p.filter(l=>!l.fromLicense))}} className="input-field text-sm">
                     <option value="">— Seleccionar cliente —</option>
                     {clients.map(c=><option key={c.id} value={c.id}>{c.name} ({c.plan})</option>)}
                   </select>
@@ -350,6 +376,12 @@ export default function SuperAdminBilling() {
 
               {isPresModal && <div><label className="label text-xs">Descripción</label><textarea value={form.descripcion||''} onChange={e=>setForm(p=>({...p,descripcion:e.target.value}))} rows={3} className="input-field text-sm resize-none" placeholder="Descripción de los servicios incluidos en el plan..." /></div>}
 
+              {billingError && <p role="alert" className="text-red-800">{billingError}</p>}
+              {billingDetails && String(billingDetails.client.id) === String(form.clientId) && <section className="rounded border p-3 text-sm" aria-label="Licencia del cliente">
+                <p>Licencia: <strong>{billingDetails.license?.plan_name ?? 'Sin licencia'}</strong> · {billingDetails.license?.status ?? 'No disponible'}</p>
+                {billingDetails.cookinup_ai ? <p>{AI_LINE} · {billingDetails.cookinup_ai.effective ? 'Vigente' : 'No vigente'} · {fmtMoney(billingDetails.cookinup_ai.payable_monthly_eur)} / mes sin IVA · {billingDetails.cookinup_ai.monthly_limit} al mes, {billingDetails.cookinup_ai.daily_limit} al día y {billingDetails.cookinup_ai.concurrency_limit} simultáneas.</p> : <p>Cookin’Up AI Esencial no contratado.</p>}
+                {billingDetails.cookinup_ai?.effective && <button type="button" className="btn-outline btn-sm" disabled={detalle.some(l=>l.descripcion===AI_LINE)} onClick={() => setDetalle(old=>[...old,{descripcion:AI_LINE,cantidad:1,precioUnitario:Number(billingDetails.cookinup_ai.payable_monthly_eur),ivaPorcentaje:form.ivaPorcentaje,fromLicense:true}])}>Añadir Esencial como línea</button>}
+              </section>}
               {/* Líneas */}
               <div>
                 <div className="flex items-center justify-between mb-2">
@@ -439,13 +471,13 @@ export default function SuperAdminBilling() {
             </div>
             <div className="p-5 space-y-4">
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
-                ⚠️ Marcará como <strong>cerradas</strong> todas las facturas <strong>pagadas</strong> hasta la fecha seleccionada. Irreversible.
+                ⚠️ Marcará como <strong>cerradas</strong> las facturas <strong>pagadas</strong> {filterClient ? 'del cliente filtrado' : 'de todos los clientes'} hasta la fecha seleccionada. Irreversible.
               </div>
               <div>
                 <label className="label text-xs">Cerrar facturas pagadas hasta:</label>
                 <input type="date" value={fechaCierre} onChange={e => setFechaCierre(e.target.value)} className="input-field text-sm" />
               </div>
-              <p className="text-xs text-gray-500">Útil para cierres trimestrales (IVA modelo 303) y anuales.</p>
+              <p className="text-xs text-gray-500">No cambia importes ni conceptos de las facturas. Los documentos cerrados siguen contando como cobrados.</p>
             </div>
             <div className="flex gap-3 p-5 border-t">
               <button onClick={() => setModalCierre(false)} className="btn-secondary flex-1">Cancelar</button>

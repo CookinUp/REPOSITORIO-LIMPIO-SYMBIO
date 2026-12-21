@@ -153,7 +153,7 @@ tr:nth-child(even) td{background:#fafafa;}
   </div>
 </div>":'')."
 
-".($aiCurrent ? '<h2>Cookin’Up AI Esencial</h2><p>'.xe(AiDocument::describe($aiCurrent)).'</p>' : '')."
+".($aiCurrent ? '<h2>Cookin’Up AI Esencial</h2><p>'.xe(AiDocument::describe($aiCurrent,$contractTotals['vat']??null)).'</p>' : '')."
 
 ".($licenseTotals ? '<h2>Totales comparables de la licencia</h2><p>Con complementos, sin IVA: '.$documentMoney($licenseTotals['monthly']).' / mes · '.$documentMoney($licenseTotals['annual']).' / año</p>' : '')."
 ".($contractTotals ? '<h2>Contrato del cliente · '.xe($contract['numero']).'</h2><p>Con complementos, sin IVA: '.$documentMoney($contractTotals['monthly']).' / mes · '.$documentMoney($contractTotals['annual']).' / año</p><p>Con IVA: '.$documentMoney($contractTotals['monthly_with_vat']).' / mes · '.$documentMoney($contractTotals['annual_with_vat']).' / año</p>'.($contractAi?'<p>Cookin’Up AI: '.xe(AiDocument::describe($contractAi)).'</p>':'') : '')."

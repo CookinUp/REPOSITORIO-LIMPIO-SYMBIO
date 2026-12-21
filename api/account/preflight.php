@@ -13,5 +13,7 @@ $retention=[];
 foreach(AccountDataMap::legalRetentionTables() as $table){
     if(AccountDataMap::tableExists($table)&&AccountDataMap::hasColumn($table,'client_id'))$retention[$table]=(int)(Database::get('SELECT COUNT(*) AS n FROM '.AccountDataMap::safeTable($table).' WHERE client_id=?',[$clientId])['n']??0);
 }
+$copies=AccountDataMap::signedCopiesCount($clientId);
+if ($copies>0) { $counts['symbio_contrato_copias']=$copies; $retention['symbio_contrato_copias']=$copies; }
 $blocking=array_sum($retention)>0;
 Response::success(['canDeleteTenant'=>!$blocking,'counts'=>$counts,'legalRetention'=>$retention,'blockedByLegalRetention'=>$blocking,'requiresPassword'=>true,'confirmation'=>'ELIMINAR']);

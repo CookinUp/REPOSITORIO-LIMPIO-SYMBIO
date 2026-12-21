@@ -16,6 +16,8 @@ if(!$dbUser||!password_verify($password,$dbUser['password_hash']))Response::erro
 $client=Database::get('SELECT * FROM clients WHERE id=?',[$clientId]);if(!$client)Response::notFound('Cliente no encontrado');
 
 $retention=[];foreach(AccountDataMap::legalRetentionTables() as $table)if(AccountDataMap::tableExists($table)&&AccountDataMap::hasColumn($table,'client_id'))$retention[$table]=(int)(Database::get('SELECT COUNT(*) AS n FROM '.AccountDataMap::safeTable($table).' WHERE client_id=?',[$clientId])['n']??0);
+$copies=AccountDataMap::signedCopiesCount($clientId);
+if ($copies>0) $retention['symbio_contrato_copias']=$copies;
 if(array_sum($retention)>0)Response::json(['success'=>false,'error'=>'La supresion automatica esta bloqueada porque existen documentos sujetos a revision de conservacion legal. Contacta con admin@cookinup.es.','code'=>'LEGAL_RETENTION_REVIEW_REQUIRED','legalRetention'=>$retention],409);
 
 $known=array_merge(AccountDataMap::directTables(),['clients']);
@@ -48,6 +50,12 @@ function delChild(string $child,string $fk,string $parent,string $parentTenant,i
 
 Database::beginTransaction();
 try{
+ // Comprobar de nuevo dentro de la transacción; no borrar ni desvincular copias.
+ Database::get('SELECT id FROM clients WHERE id=? FOR UPDATE',[$clientId]);
+ if (AccountDataMap::signedCopiesCount($clientId)>0) {
+     Database::rollback();
+     Response::json(['success'=>false,'error'=>'La cuenta tiene copias firmadas pendientes de revisión de conservación. No se ha eliminado ningún dato.','code'=>'LEGAL_RETENTION_REVIEW_REQUIRED'],409);
+ }
  if(!AccountDataMap::tableExists('account_deletion_surveys'))throw new RuntimeException('Falta ejecutar la migracion account_deletion_surveys');
  Database::run("INSERT INTO account_deletion_surveys (deletion_month,reason,comment_redacted,plan_category,product_version,usage_days_bucket,restaurants_bucket,recipes_bucket,products_bucket) VALUES (?,?,?,?,?,?,?,?,?)",[
   date('Y-m'),$reason,$comment,$license['plan_code']??null,AccountDataMap::PRODUCT_VERSION,
