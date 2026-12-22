@@ -60,14 +60,6 @@ function SidebarItem({ item, onClose }) {
       <ItemVisual /><span className="truncate">{item.label}</span>
     </div>
   )
-  if (item.locked) return (
-    <a href="mailto:admin@cookinup.es" className="sidebar-link opacity-70 text-sm group" title={item.lockMsg || 'Módulo no contratado'}>
-      <ItemVisual />
-      <span className="truncate">{item.label}</span>
-      <span className="ml-auto text-xs">🔒</span>
-      <span className="hidden group-hover:block absolute left-full ml-2 bg-symbio-black text-white text-xs rounded px-2 py-1 whitespace-nowrap z-50">{item.lockMsg}</span>
-    </a>
-  )
   return (
     <NavLink to={item.to} end={item.end}
       className={({ isActive }) => `sidebar-link text-sm ${isActive ? 'active' : ''}`}
@@ -131,11 +123,6 @@ function SidebarContent({ user, isSA, navItems, groups, onClose, onLogout, chatN
           return (
             <SidebarGroup key={gi} label={group.label} icon={group.icon} defaultOpen={isGroupActive || group.defaultOpen}>
               {group.items.map((item, ii) => <SidebarItem key={ii} item={item} onClose={onClose} />)}
-              {group.appccUpsell && <div className="mx-1 mt-2 rounded-xl border border-green-200 bg-green-50 p-3">
-                <p className="text-xs font-bold text-green-800">Control APPCC digital</p>
-                <p className="text-[11px] leading-4 text-green-700 mt-1">Digitaliza temperaturas, limpiezas, trazabilidad, incidencias y cierres por restaurante.</p>
-                <a href="mailto:admin@cookinup.es?subject=Contrataci%C3%B3n%20m%C3%B3dulo%20APPCC%20SYMBIO" className="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-green-700 px-2.5 py-2 text-[11px] font-bold text-white hover:bg-green-800 transition-colors">Solicitar contratación</a>
-              </div>}
             </SidebarGroup>
           )
         }) : navItems.map((item, i) => <SidebarItem key={i} item={item} onClose={onClose} />)}
@@ -285,12 +272,13 @@ export default function DashboardLayout() {
     }] : []),
     {
       label: 'APPCC', icon: ClipboardCheck, defaultOpen: !user?.mod_appcc_registros,
-      appccUpsell: !user?.mod_appcc_registros && user?.role === 'admin',
       items: user?.mod_appcc_registros ? [
         { to: '/dashboard/appcc-registros', icon: ClipboardCheck, label: 'Panel APPCC' },
         { to: '/dashboard/appcc-registros/equipos', icon: Settings, label: 'Equipos y plantillas' },
         { to: '/dashboard/appcc-registros/registros', icon: FileText, label: 'Registros de control' },
         { to: '/dashboard/appcc-registros/cierres', icon: ShieldCheck, label: 'Cierres e informes' },
+      ] : user?.role === 'admin' ? [
+        { to: '/dashboard/appcc-registros', icon: ClipboardCheck, label: 'Conocer módulo APPCC' },
       ] : [
         { to: '#', icon: ClipboardCheck, label: 'Módulo APPCC', dimmed: true },
       ]
@@ -313,11 +301,7 @@ export default function DashboardLayout() {
     ...((['admin','management'].includes(user?.role)) ? [{
       label: 'Consultoría', icon: Briefcase,
       items: [
-        ...(user?.mod_consultoria ? [
-          { to: '/dashboard/consultoria', icon: Briefcase, label: 'Consultoría' }
-        ] : [
-          { to: '/dashboard/consultoria', icon: Briefcase, label: 'Consultoría', locked: true, lockMsg: '18€/mes · Contacta admin@cookinup.es' }
-        ])
+        { to: '/dashboard/consultoria', icon: Briefcase, label: 'Consultoría' }
       ]
     }] : []),
     {

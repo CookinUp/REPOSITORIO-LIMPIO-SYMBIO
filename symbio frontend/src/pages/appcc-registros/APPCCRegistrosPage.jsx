@@ -1,47 +1,57 @@
 import { useState, useEffect } from 'react'
-import { ClipboardCheck, Thermometer, Plus, Settings, FileText, Lock, ChevronRight, AlertTriangle, CheckCircle, Clock } from 'lucide-react'
+import { ClipboardCheck, Thermometer, FileText, ChevronRight, AlertTriangle, CheckCircle } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import api from '../../utils/api'
 import useAuthStore from '../../hooks/useAuthStore'
-import toast from 'react-hot-toast'
+import ModuleOverview from '../../components/shared/ModuleOverview'
 
 export default function APPCCRegistrosPage() {
   const { user } = useAuthStore()
   const location = useLocation()
   const [hasAccess, setHasAccess] = useState(null)
   const [stats, setStats] = useState(null)
+  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
-    // Verificar acceso al módulo
-    api.get('/licenses/my-license')
+    const controller = new AbortController()
+    const { signal } = controller
+    api.get('/licenses/my-license', { signal })
       .then(r => {
+        if (signal.aborted) return
         const lic = r.data.license
         const access = lic?.mod_appcc_registros || user?.role === 'superadmin'
         setHasAccess(access)
         if (access) {
           const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-          api.get('/appcc-registros/v2/kpi', { params: { local_date: localDate } }).then(k => setStats(k.data)).catch(() => setStats(null))
+          api.get('/appcc-registros/v2/kpi', { params: { local_date: localDate }, signal }).then(k => { if (!signal.aborted) setStats(k.data) }).catch(() => { if (!signal.aborted) setStats(null) })
         }
       })
-      .catch(() => setHasAccess(false))
-  }, [])
+      .catch(() => { if (!signal.aborted) setHasAccess('error') })
+    return () => controller.abort()
+  }, [user, revision])
 
   if (hasAccess === null) return <div className="flex justify-center py-20"><div className="spinner w-10 h-10" /></div>
 
+  if (hasAccess === 'error') return (
+    <section className="card space-y-3">
+      <h1 className="text-xl font-bold">Registros APPCC</h1>
+      <p role="alert" className="text-sm text-gray-600">No se pudo comprobar el acceso al módulo.</p>
+      <button type="button" className="btn-primary" onClick={() => { setHasAccess(null); setRevision(value => value + 1) }}>Reintentar</button>
+    </section>
+  )
+
   if (!hasAccess) return (
-    <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
-      <div className="w-20 h-20 rounded-full bg-symbio-beige flex items-center justify-center">
-        <Lock size={36} className="text-symbio-red" />
-      </div>
-      <h2 className="text-2xl font-bold">Módulo de Registros APPCC</h2>
-      <p className="text-gray-500 max-w-md">Este módulo no está incluido en tu plan actual. Incluye registros de temperaturas, limpieza, aceites y más para cumplir con la normativa sanitaria.</p>
-      <div className="bg-symbio-beige rounded-xl p-6 max-w-sm">
-        <p className="text-2xl font-bold text-symbio-red">25 € + IVA</p>
-        <p className="text-sm text-gray-500">por restaurante / mes</p>
-        <p className="text-xs text-gray-400 mt-2">Disponible para planes Symbio One y Symbio Enterprise</p>
-      </div>
-      <a href="mailto:admin@cookinup.es" className="btn-primary">Contratar módulo</a>
-    </div>
+    <ModuleOverview
+      title="Registros APPCC"
+      icon={ClipboardCheck}
+      description="Digitaliza los controles de higiene y seguridad alimentaria de cada restaurante y consulta su seguimiento desde SYMBIO."
+      features={[
+        ['Equipos y plantillas', 'Configura los elementos que se controlan, como cámaras frigoríficas, freidoras y superficies.', Thermometer],
+        ['Controles e incidencias', 'Registra temperaturas, limpiezas y trazabilidad; consulta las incidencias y documenta su resolución.', CheckCircle],
+        ['Seguimiento y cierres', 'Revisa los días con y sin registros, realiza cierres mensuales y exporta informes en PDF.', FileText],
+      ]}
+      canRequest={user?.role === 'admin'}
+    />
   )
 
   const isRoot = location.pathname === '/dashboard/appcc-registros' || location.pathname === '/dashboard/appcc-registros/'

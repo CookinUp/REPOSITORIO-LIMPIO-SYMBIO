@@ -1,5 +1,47 @@
-const CACHE_NAME = 'symbio-prod-privacidad-publicacion-v1';
-const STATIC_ASSETS = ['/', '/index.html', '/manifest.json'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(STATIC_ASSETS)));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>(x.startsWith("symbio-prod-productsync-")||x.startsWith("symbio-prod-superadmin-"))&&x!==CACHE_NAME).map(x=>caches.delete(x)))));self.clients.claim()});
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.pathname.startsWith('/api/')||e.request.method!=='GET')return;if(e.request.mode==='navigate'){e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{if(r.ok)caches.open(CACHE_NAME).then(c=>c.put('/index.html',r.clone()));return r}).catch(()=>caches.match('/index.html')));return}if(u.pathname.startsWith('/assets/'))e.respondWith(caches.match(e.request).then(c=>c||fetch(e.request).then(r=>{if(r.ok)caches.open(CACHE_NAME).then(x=>x.put(e.request,r.clone()));return r}))) });
+const CACHE_PREFIX = 'symbio-prod-cta-ai-';
+const CACHE_NAME = `${CACHE_PREFIX}CHX0mjVg-v1`;
+const SHELL = '/index.html';
+const STATIC_ASSETS = [
+  '/assets/index-CHX0mjVg.js',
+  '/assets/index-Bn_aM6bf.css',
+  '/manifest.json',
+  '/favicon-sbo.png',
+  '/cookinup-ai-logo.png',
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll([SHELL, ...STATIC_ASSETS].map(path => new Request(path, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || request.method !== 'GET' || url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request, { cache: 'no-store' }).catch(async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return (await cache.match(SHELL)) || Response.error();
+    }));
+    return;
+  }
+
+  if (!url.search && STATIC_ASSETS.includes(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return (await cache.match(request)) || fetch(request);
+    })());
+  }
+});

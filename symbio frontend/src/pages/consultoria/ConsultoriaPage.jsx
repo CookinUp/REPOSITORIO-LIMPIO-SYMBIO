@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Briefcase, Users, FileText, ClipboardList, Receipt, CreditCard, TrendingDown, Eye, Lock, Tag, FileBarChart, X, Calendar } from 'lucide-react'
+import { Briefcase, Users, FileText, ClipboardList, Receipt, CreditCard, TrendingDown, Eye, Tag, FileBarChart, X, Calendar } from 'lucide-react'
 import useAuthStore from '../../hooks/useAuthStore'
 import PresupuestosTab from './PresupuestosTab'
 import TrabajosTab from './TrabajosTab'
@@ -10,6 +10,7 @@ import FacturasTab from './FacturasTab'
 import HistorialTab from './HistorialTab'
 import ServiciosTab from './ServiciosTab'
 import api from '../../utils/api'
+import ModuleOverview from '../../components/shared/ModuleOverview'
 
 
 const TABS = [
@@ -102,30 +103,19 @@ export default function ConsultoriaPage() {
   const isRafa = user?.email === 'rafa.dasilva@cookinup.es'
   const hasAccess = isSuperAdmin || isRafa || user?.mod_consultoria === 1
 
-  if (!hasAccess) {
-    return (
-      <div className="max-w-2xl mx-auto mt-16 text-center">
-        <div className="card p-10">
-          <div className="w-20 h-20 bg-symbio-beige rounded-full flex items-center justify-center mx-auto mb-6">
-            <Lock size={36} className="text-symbio-red" />
-          </div>
-          <h2 className="text-2xl font-bold text-symbio-black mb-3">Módulo de Consultoría</h2>
-          <p className="text-gray-500 mb-2">Este módulo permite gestionar presupuestos, trabajos, albaranes, facturas y visitas de seguimiento para tus clientes de asesoría.</p>
-          <p className="text-gray-500 mb-6">Disponible para el <strong>Plan Empresa Premium</strong> como módulo adicional por <strong>18 € + IVA/mes</strong>.</p>
-          <div className="bg-symbio-beige rounded-xl p-4 mb-6 text-sm text-left space-y-2">
-            <p className="font-semibold text-symbio-black mb-2">Incluye:</p>
-            {['Gestión de presupuestos con memoria de operaciones','Registro de trabajos y cobros','Albaranes y facturas con numeración automática','Control de gastos por cliente','Informes de visitas de seguimiento (PDF)','Historial completo por cliente'].map(f => (
-              <div key={f} className="flex items-center gap-2 text-gray-600"><div className="w-1.5 h-1.5 rounded-full bg-symbio-red flex-shrink-0" />{f}</div>
-            ))}
-          </div>
-          <a href="mailto:admin@cookinup.es?subject=Solicitud módulo Consultoría SYMBIO" className="btn-primary inline-flex items-center gap-2">
-            <Briefcase size={16} />Solicitar acceso al módulo
-          </a>
-          <p className="text-xs text-gray-400 mt-3">Requiere Plan Empresa Premium activo</p>
-        </div>
-      </div>
-    )
-  }
+  if (!hasAccess) return (
+    <ModuleOverview
+      title="Consultoría"
+      icon={Briefcase}
+      description="Organiza tus servicios de asesoría gastronómica en SYMBIO: desde el primer presupuesto hasta el cierre del período de cada cliente."
+      features={[
+        ['Presupuestos y servicios', 'Prepara propuestas, define los servicios que ofreces y consulta el historial de cada cliente.', FileText],
+        ['Trabajos, visitas y gastos', 'Registra el trabajo realizado, los gastos y las visitas de seguimiento.', ClipboardList],
+        ['Albaranes, facturas y cierres', 'Gestiona los documentos de cada servicio y genera informes de cierre en PDF por cliente y período.', Receipt],
+      ]}
+      canRequest={['admin', 'management'].includes(user?.role)}
+    />
+  )
 
   return (
     <div className="space-y-4">

@@ -76,10 +76,10 @@ function PrivateRoute({ children, roles }) {
 }
 
 function CookinUpAITenant() {
-  const [access] = useImporterEntitlement()
+  const [access, retryAccess] = useImporterEntitlement()
   const user = useAuthStore(state => state.user)
   const hasAI = access?.enabled === true
-  return <CookinUpAIPage showImporter={hasAI} showProductSync={hasAI && Boolean(user?.mod_products) && ['admin', 'management', 'chef_ejecutivo'].includes(user?.role)} />
+  return <CookinUpAIPage commercialState={hasAI || access?.contract_active === true ? 'active' : access?.can_request_contract === true ? 'available' : access?.error ? 'error' : access ? 'unavailable' : 'loading'} retryAccess={retryAccess} showImporter={hasAI} showProductSync={hasAI && Boolean(user?.mod_products) && ['admin', 'management', 'chef_ejecutivo'].includes(user?.role)} />
 }
 
 export default function App() {

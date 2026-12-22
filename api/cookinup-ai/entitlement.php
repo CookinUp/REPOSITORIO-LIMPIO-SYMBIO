@@ -8,7 +8,11 @@ if (($_SERVER['REQUEST_METHOD']??'')!=='GET') Response::error('Método no permit
 [$client,$id,$user]=AiEntitlement::actor();
 try {
     $e=AiEntitlement::get($client,$user);
-    if (!$e) Response::success(['enabled'=>false]);
+    if (!$e) {
+        $contract=Database::get('SELECT status FROM ai_entitlements WHERE client_id=?',[$client]);
+        $status=$contract['status']??'not_contracted';
+        Response::success(['enabled'=>false,'can_request_contract'=>$status==='not_contracted','contract_active'=>$status==='active']);
+    }
     $at=AiEntitlement::clock(); $c=AiEntitlement::counts($client,$at);
     $m=(int)$e['monthly_limit']; $d=(int)$e['daily_limit']; $used=(int)$c['month_used']; $day=(int)$c['day_used'];
     Response::success(['enabled'=>true,'month_used'=>$used,'month_limit'=>$m,'month_remaining'=>max(0,$m-$used),'day_remaining'=>max(0,$d-$day),'reset'=>$at->modify('first day of next month')->format('Y-m-d'),'warn'=>$used*5 >= $m*4 || $day*5 >= $d*4]);
