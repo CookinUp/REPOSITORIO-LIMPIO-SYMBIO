@@ -1,9 +1,9 @@
-const CACHE_PREFIX = 'symbio-prod-cta-ai-';
-const CACHE_NAME = `${CACHE_PREFIX}CHX0mjVg-v1`;
+const CACHE_PREFIX = 'symbio-prod-product-recipes-';
+const CACHE_NAME = `${CACHE_PREFIX}ByA-g33U-v1`;
 const SHELL = '/index.html';
 const STATIC_ASSETS = [
-  '/assets/index-CHX0mjVg.js',
-  '/assets/index-Bn_aM6bf.css',
+  '/assets/index-ByA-g33U.js',
+  '/assets/index-CcVr_Gc6.css',
   '/manifest.json',
   '/favicon-sbo.png',
   '/cookinup-ai-logo.png',

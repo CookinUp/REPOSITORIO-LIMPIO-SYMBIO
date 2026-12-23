@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/horarios-tarea.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
 $operativaId=(int)($_GET['operativa_id']??0);if(!$operativaId)Response::error('ID de operativa requerido',400);
 $clientId=(int)($user['clientId']??0);$isSA=$user['role']==='superadmin';
@@ -22,15 +23,19 @@ if($method==='POST'){
 if($method==='PUT'){
     Auth::blockIfReadOnly();
     $tareaId=(int)($_GET['tarea_id']??0);if(!$tareaId)Response::error('ID de tarea requerido',400);
-    $tarea=Database::get('SELECT * FROM operativa_tareas WHERE id=? AND operativa_id=?',[$tareaId,$operativaId]);
-    if(!$tarea)Response::notFound('Tarea no encontrada');
     $body=getBody();
-    $nuevoEstado=sanitize($body['estado']??$tarea['estado']);
-    if(!in_array($nuevoEstado,['pendiente','en_proceso','completado'],true))Response::error('Estado de tarea no válido',400);
     Database::beginTransaction();
     try{
+        $tarea=Database::get('SELECT * FROM operativa_tareas WHERE id=? AND operativa_id=? FOR UPDATE',[$tareaId,$operativaId]);
+        if(!$tarea){Database::rollback();Response::notFound('Tarea no encontrada');}
+        $nuevoEstado=sanitize($body['estado']??$tarea['estado']);
+        if(!in_array($nuevoEstado,['pendiente','en_proceso','completado'],true)){Database::rollback();Response::error('Estado de tarea no válido',400);}
+        $hora=(string)Database::get('SELECT CURRENT_TIME() AS hora')['hora'];
+        [$horaInicio,$horaFin]=horariosEstadoOperativa($tarea,$nuevoEstado,$hora);
+        $horaInicio=!empty($body['horaInicio'])?$body['horaInicio']:$horaInicio;
+        $horaFin=!empty($body['horaFin'])?$body['horaFin']:$horaFin;
         Database::run("UPDATE operativa_tareas SET nombre=?,descripcion=?,conservacion=?,cantidad=?,unidad=?,turno=?,responsable_id=?,responsable_nombre=?,estado=?,hora_inicio=?,hora_fin=?,caducidad=?,envasado_vacio=?,abatido=?,congelado=?,temperatura_objetivo=?,temperatura_real=?,es_critico=?,medida_correctora=?,notas=?,updated_at=NOW() WHERE id=?",
-            [sanitize($body['nombre']??$tarea['nombre']),sanitize($body['descripcion']??$tarea['descripcion']??''),sanitize($body['conservacion']??$tarea['conservacion']??''),isset($body['cantidad'])?(float)$body['cantidad']:$tarea['cantidad'],sanitize($body['unidad']??$tarea['unidad']??''),sanitize($body['turno']??$tarea['turno']),!empty($body['responsableId'])?(int)$body['responsableId']:$tarea['responsable_id'],sanitize($body['responsableNombre']??$tarea['responsable_nombre']??''),$nuevoEstado,!empty($body['horaInicio'])?$body['horaInicio']:$tarea['hora_inicio'],!empty($body['horaFin'])?$body['horaFin']:$tarea['hora_fin'],!empty($body['caducidad'])?$body['caducidad']:$tarea['caducidad'],isset($body['envasadoVacio'])?(int)$body['envasadoVacio']:(int)$tarea['envasado_vacio'],isset($body['abatido'])?(int)$body['abatido']:(int)$tarea['abatido'],isset($body['congelado'])?(int)$body['congelado']:(int)$tarea['congelado'],sanitize($body['temperaturaObjetivo']??$tarea['temperatura_objetivo']??''),isset($body['temperaturaReal'])?(float)$body['temperaturaReal']:$tarea['temperatura_real'],isset($body['esCritico'])?(int)$body['esCritico']:(int)$tarea['es_critico'],sanitize($body['medidaCorrectora']??$tarea['medida_correctora']??''),sanitize($body['notas']??$tarea['notas']??''),$tareaId]);
+            [sanitize($body['nombre']??$tarea['nombre']),sanitize($body['descripcion']??$tarea['descripcion']??''),sanitize($body['conservacion']??$tarea['conservacion']??''),isset($body['cantidad'])?(float)$body['cantidad']:$tarea['cantidad'],sanitize($body['unidad']??$tarea['unidad']??''),sanitize($body['turno']??$tarea['turno']),!empty($body['responsableId'])?(int)$body['responsableId']:$tarea['responsable_id'],sanitize($body['responsableNombre']??$tarea['responsable_nombre']??''),$nuevoEstado,$horaInicio,$horaFin,!empty($body['caducidad'])?$body['caducidad']:$tarea['caducidad'],isset($body['envasadoVacio'])?(int)$body['envasadoVacio']:(int)$tarea['envasado_vacio'],isset($body['abatido'])?(int)$body['abatido']:(int)$tarea['abatido'],isset($body['congelado'])?(int)$body['congelado']:(int)$tarea['congelado'],sanitize($body['temperaturaObjetivo']??$tarea['temperatura_objetivo']??''),isset($body['temperaturaReal'])?(float)$body['temperaturaReal']:$tarea['temperatura_real'],isset($body['esCritico'])?(int)$body['esCritico']:(int)$tarea['es_critico'],sanitize($body['medidaCorrectora']??$tarea['medida_correctora']??''),sanitize($body['notas']??$tarea['notas']??''),$tareaId]);
         $stockAdded=false;$stockQuantity=0.0;$stockUnit='';
         $becameCompleted=$nuevoEstado==='completado'&&($tarea['estado']??'')!=='completado';
         if($becameCompleted&&($tarea['tipo']??'')==='produccion'&&!empty($tarea['base_recipe_id'])&&(float)($tarea['cantidad']??0)>0){

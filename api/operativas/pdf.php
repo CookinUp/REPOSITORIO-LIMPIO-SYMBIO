@@ -1,13 +1,14 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
-$tokenFromGet=getParam('token','');
-if($tokenFromGet){$payload=JWT::decode($tokenFromGet,JWT_SECRET);if(!$payload||isset($payload['_expired']))Response::unauthorized('Token invalido');$user=$payload;}
-else{$user=Auth::authenticate();}
+require_once __DIR__.'/../utils/auth-print.php';
+$user=authenticatePrintRequest();
 $clientId=(int)($user['clientId']??$user['client_id']??0);$isSA=$user['role']==='superadmin';
 $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
 
 $op=$isSA?Database::get("SELECT od.*,r.name as restaurant_name,r.logo_url as restaurant_logo,c.name as carta_name FROM operativas_diarias od LEFT JOIN restaurants r ON od.restaurant_id=r.id LEFT JOIN cartas c ON od.carta_id=c.id WHERE od.id=?",[$id]):Database::get("SELECT od.*,r.name as restaurant_name,r.logo_url as restaurant_logo,c.name as carta_name FROM operativas_diarias od LEFT JOIN restaurants r ON od.restaurant_id=r.id LEFT JOIN cartas c ON od.carta_id=c.id WHERE od.id=? AND od.client_id=?",[$id,$clientId]);
 if(!$op)Response::notFound('Operativa no encontrada');
+$restaurantId=(int)($user['restaurantId']??0);
+if(in_array($user['role'],['chef','staff'],true)&&$restaurantId>0&&(int)$op['restaurant_id']!==$restaurantId)Response::notFound('Operativa no encontrada');
 
 $tareas=Database::all("SELECT ot.*,u.first_name as resp_fn,u.last_name as resp_ln FROM operativa_tareas ot LEFT JOIN users u ON ot.responsable_id=u.id WHERE ot.operativa_id=? ORDER BY ot.tipo,ot.sort_order",[$id]);
 
@@ -19,6 +20,10 @@ $turnoLabel=['manana'=>'Turno Mañana','tarde'=>'Turno Tarde','dia_completo'=>'D
 $estadoLabel=['borrador'=>'Borrador','activa'=>'Activa','cerrada'=>'Cerrada'][$op['estado']]??$op['estado'];
 $fechaStr=date('d/m/Y',strtotime($op['fecha']));
 $fechaHoy=date('d/m/Y');
+
+function horaImpresionOperativa($v): string {
+    return preg_match('/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/D', (string)$v) ? substr($v,0,5) : '—';
+}
 
 function xeop($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
 
@@ -66,8 +71,8 @@ foreach($grupos as $tipo=>$items){
             </td>
             <td style="padding:5px 8px;text-align:center;font-size:10px">'.($t['cantidad']?number_format((float)$t['cantidad'],3,',','.').' '.xeop($t['unidad']??''):'—').'</td>
             <td style="padding:5px 8px;text-align:center;font-size:9px;color:#666">'.($resp?xeop($resp):'—').'</td>
-            <td style="padding:5px 8px;text-align:center;font-size:9px">'.($t['hora_inicio']?substr($t['hora_inicio'],0,5):'__:__').'</td>
-            <td style="padding:5px 8px;text-align:center;font-size:9px">'.($t['hora_fin']?substr($t['hora_fin'],0,5):'__:__').'</td>
+            <td style="padding:5px 8px;text-align:center;font-size:9px">'.horaImpresionOperativa($t['hora_inicio']??null).'</td>
+            <td style="padding:5px 8px;text-align:center;font-size:9px">'.horaImpresionOperativa($t['hora_fin']??null).'</td>
             <td style="padding:5px 8px;width:60px;text-align:center">
                 <div style="width:16px;height:16px;border:2px solid #ccc;border-radius:3px;margin:auto;'.($estado==='completado'?'background:#27ae60;border-color:#27ae60':'').'"></div>
             </td>
@@ -90,6 +95,7 @@ foreach($grupos as $tipo=>$items){
     </div>';
 }
 
+header('Cache-Control: private, no-store');
 header('Content-Type: text/html; charset=UTF-8');
 ?>
 <!DOCTYPE html><html><head><meta charset="UTF-8">
@@ -137,6 +143,7 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:11px;color:#1a1a1a;ba
 </div>
 
 <?=$gruposHtml?>
+<p style="font-size:9px;color:#666">— Sin hora registrada.</p>
 
 <?php if($op['notas_cierre']): ?>
 <div style="background:#fffbf0;border-left:3px solid #f39c12;padding:8px 12px;border-radius:0 6px 6px 0;margin-top:10px;font-size:10px">

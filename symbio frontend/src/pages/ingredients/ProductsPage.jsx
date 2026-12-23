@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { Plus, Search, Edit2, Trash2, X, Package, ChevronLeft, ChevronRight, Leaf, Download, FileSpreadsheet, FileText, Upload, Copy, Globe, CheckSquare } from 'lucide-react'
 import { useForm, useWatch, Controller } from 'react-hook-form'
 import toast from 'react-hot-toast'
@@ -8,6 +8,7 @@ import useAuthStore from '../../hooks/useAuthStore'
 import AllergenSelector from '../../components/shared/AllergenSelector'
 import { AllergenPanel } from '../../components/shared/AllergenBadge'
 import Pagination from '../../components/shared/Pagination'
+import ProductRecipesTab from './ProductRecipesTab'
 
 async function downloadFile(url, filename) {
   const token = localStorage.getItem('accessToken')
@@ -236,6 +237,7 @@ function CostesTab({ register, setValue, getValues, control }) {
 
 export default function ProductsPage() {
   const { user } = useAuthStore()
+  const directOpen = useRef(null)
   const [products, setProducts] = useState([]); const [total, setTotal] = useState(0); const [meta, setMeta] = useState({ families: [], conservations: [], allergens: [], suppliers: [] }); const [search, setSearch] = useState(''); const [filterFamily, setFilterFamily] = useState(''); const [filterType, setFilterType] = useState('own'); const [filterSemi, setFilterSemi] = useState(''); const [page, setPage] = useState(1); const [loading, setLoading] = useState(true); const [modal, setModal] = useState(null); const [activeTab, setActiveTab] = useState('datos'); const [selectedAllergens, setSelectedAllergens] = useState([]); const [saving, setSaving] = useState(false); const [importing, setImporting] = useState(false)
   const limit = 25; const isAdmin = ['admin','chef_ejecutivo','management'].includes(user?.role); const canManage = isAdmin || user?.role === 'chef'
   const { register, handleSubmit, reset, setValue, watch, getValues, control, formState: { errors } } = useForm({ shouldUnregister: false })
@@ -257,16 +259,18 @@ export default function ProductsPage() {
   }, [])
 
   const openCreate = () => {
+    directOpen.current?.()
     reset({ unit: 'kg', vatRate: 10, wastePercent: 0, formatQuantity: '', purchaseCost: '', realUnitCost: '', unitCost: '' })
     setSelectedAllergens([]); setActiveTab('datos'); setModal('create')
   }
 
-  const openEdit = async (p) => {
+  const openEdit = async (p, loaded) => {
+    if (!loaded) directOpen.current?.()
     setActiveTab('datos')
     setSelectedAllergens([])
     setModal(p)
     try {
-      const r = await api.get(`/products/${p.id}`)
+      const r = loaded ?? await api.get(`/products/${p.id}`)
       const d = r.data.product || p
       reset({
         name: d.name || p.name || '',
@@ -291,6 +295,38 @@ export default function ProductsPage() {
       reset({ name: p.name, familyId: p.family_id || '', supplierId: p.supplier_id || '', conservationCode: p.conservation_code || '', unit: p.unit || '', formatQuantity: p.format_quantity || '', formatUnit: p.format_unit || '', purchaseCost: p.purchase_cost || '', wastePercent: p.waste_percent || 0, vatRate: p.vat_rate ?? 10, isVegan: !!p.is_vegan, isSemiProcessed: !!p.is_semi_processed, notes: p.notes || '', unitCost: p.unit_cost || '', realUnitCost: p.real_unit_cost || '', netWeight: p.net_weight || '' })
     }
   }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.has('createName')) return
+    const id = params.get('openId')
+    if (id === null) return
+    const controller = new AbortController()
+    const clearParam = () => {
+      const url = new URL(window.location.href)
+      if (url.searchParams.get('openId') !== id) return
+      url.searchParams.delete('openId')
+      window.history.replaceState(window.history.state, '', url)
+    }
+    if (!/^[1-9][0-9]*$/.test(id)) {
+      clearParam()
+      toast.error('El enlace al producto no es válido.')
+      return
+    }
+    directOpen.current = () => { controller.abort(); clearParam() }
+    api.get(`/products/${id}`, { signal: controller.signal }).then(response => {
+      if (controller.signal.aborted) return
+      const product = response.data?.product
+      if (String(product?.id) !== id) throw new Error('Producto no disponible')
+      clearParam()
+      openEdit(product, response)
+    }).catch(() => {
+      if (controller.signal.aborted) return
+      clearParam()
+      toast.error('No se pudo abrir el producto. Comprueba que sigue disponible y que tienes acceso.')
+    })
+    return () => { controller.abort(); directOpen.current = null }
+  }, [])
 
   const onSubmit = async (data) => {
     setSaving(true)
@@ -419,7 +455,7 @@ export default function ProductsPage() {
   const handleImport = async (e) => { const file = e.target.files[0]; if (!file) return; setImporting(true); const fd = new FormData(); fd.append('file', file); try { const r = await api.post('/products/import', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 900000 }); const { created = r.data.imported ?? 0, updated = 0, unchanged = 0, recalculation } = r.data; toast.success(`Importación completada: ${created} creados · ${updated} actualizados · ${unchanged} sin cambios`); if (recalculation?.success) toast.success(`Costes recalculados: ${recalculation.products} productos · ${recalculation.baseRecipes} recetas · ${recalculation.fichas} fichas`); if ((r.data.warningCount ?? r.data.warnings?.length ?? 0) > 0) toast(`⚠️ ${r.data.warningCount ?? r.data.warnings.length} avisos de importación`, { icon: '⚠️' }); if (r.data.errors?.length > 0) toast(`⚠️ ${r.data.errors.length} filas no procesadas`, { icon: '⚠️' }); setPage(1); await Promise.all([load(1), loadMeta()]) } catch (err) { toast.error(err.response?.data?.error || 'Error al importar') } finally { setImporting(false); e.target.value = '' } }
 
   const isGlobal = (p) => p.client_id === null
-  const tabs = [{ id: 'datos', label: 'Datos' }, { id: 'costes', label: 'Costes' }, { id: 'mermas', label: 'Mermas' }, { id: 'alergenos', label: 'Alérgenos' }]
+  const tabs = [{ id: 'datos', label: 'Datos' }, { id: 'costes', label: 'Costes' }, { id: 'mermas', label: 'Mermas' }, { id: 'alergenos', label: 'Alérgenos' }, { id: 'recetas', label: 'Recetas' }]
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -496,7 +532,7 @@ export default function ProductsPage() {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-2xl my-4">
             <div className="flex items-center justify-between p-6 border-b sticky top-0 bg-white rounded-t-2xl z-10"><h2 className="text-lg font-bold">{modal === 'create' ? 'Nuevo producto' : `Editar: ${modal.name}`}</h2><button onClick={() => setModal(null)}><X size={20} /></button></div>
-            <div className="flex border-b px-6">{tabs.map(t => (<button key={t.id} onClick={() => setActiveTab(t.id)} className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === t.id ? 'border-symbio-red text-symbio-red' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>{t.label}</button>))}</div>
+            <div className="flex flex-wrap border-b px-3 sm:px-6">{tabs.map(t => (<button type="button" aria-pressed={activeTab === t.id} key={t.id} onClick={() => setActiveTab(t.id)} className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === t.id ? 'border-symbio-red text-symbio-red' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>{t.label}</button>))}</div>
             <form onSubmit={handleSubmit(onSubmit)} className="p-6">
               {activeTab === 'datos' && (
                 <div className="space-y-3">
@@ -556,6 +592,9 @@ export default function ProductsPage() {
               )}
               {activeTab === 'mermas' && (
                 <MermasTab setValue={setValue} getValues={getValues} control={control} />
+              )}
+              {activeTab === 'recetas' && (
+                <ProductRecipesTab key={modal.id ?? 'nuevo'} productId={modal.id} canReadRecipes={!!user?.mod_recipes} />
               )}
               {activeTab === 'alergenos' && (
                 <div className="space-y-4">

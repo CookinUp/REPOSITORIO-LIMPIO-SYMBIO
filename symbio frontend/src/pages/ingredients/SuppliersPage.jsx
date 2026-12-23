@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import api from '../../utils/api'
 import useAuthStore from '../../hooks/useAuthStore'
 import Pagination from '../../components/shared/Pagination'
+import SupplierProductsTab from './SupplierProductsTab'
 
 async function downloadFile(url, filename) {
   const token = localStorage.getItem('accessToken')
@@ -14,14 +15,15 @@ async function downloadFile(url, filename) {
 export default function SuppliersPage() {
   const { user } = useAuthStore()
   const [suppliers, setSuppliers] = useState([]); const [total, setTotal] = useState(0); const [search, setSearch] = useState(''); const [filterType, setFilterType] = useState('own'); const [page, setPage] = useState(1); const [loading, setLoading] = useState(true); const [modal, setModal] = useState(null); const [saving, setSaving] = useState(false); const [logoFile, setLogoFile] = useState(null); const [importing, setImporting] = useState(false)
+  const [activeTab, setActiveTab] = useState('datos')
   const limit = 25; const isAdmin = ['admin','management','chef_ejecutivo'].includes(user?.role)
   const { register, handleSubmit, reset, formState: { errors } } = useForm()
 
   const load = useCallback((forcePage) => { setLoading(true); api.get('/suppliers/', { params: { search, page: forcePage ?? page, limit, type: filterType } }).then(r => { setSuppliers(r.data.suppliers || []); setTotal(r.data.total || 0) }).catch(() => {}).finally(() => setLoading(false)) }, [search, page, filterType])
   useEffect(() => { load() }, [load])
 
-  const openCreate = () => { reset({ country: 'España' }); setLogoFile(null); setModal('create') }
-  const openEdit = (s) => { reset({ name: s.name, cif: s.cif || '', productsDesc: s.products_desc || '', phone: s.phone || '', address: s.address || '', postalCode: s.postal_code || '', city: s.city || '', province: s.province || '', country: s.country || 'España', email: s.email || '', website: s.website || '', contactName: s.contact_name || '', contactPhone: s.contact_phone || '', contactEmail: s.contact_email || '', notes: s.notes || '' }); setLogoFile(null); setModal(s) }
+  const openCreate = () => { reset({ country: 'España' }); setLogoFile(null); setActiveTab('datos'); setModal('create') }
+  const openEdit = (s) => { reset({ name: s.name, cif: s.cif || '', productsDesc: s.products_desc || '', phone: s.phone || '', address: s.address || '', postalCode: s.postal_code || '', city: s.city || '', province: s.province || '', country: s.country || 'España', email: s.email || '', website: s.website || '', contactName: s.contact_name || '', contactPhone: s.contact_phone || '', contactEmail: s.contact_email || '', notes: s.notes || '' }); setLogoFile(null); setActiveTab('datos'); setModal(s) }
 
   const onSubmit = async (data) => {
     setSaving(true)
@@ -140,8 +142,15 @@ export default function SuppliersPage() {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-2xl my-4">
             <div className="flex items-center justify-between p-6 border-b sticky top-0 bg-white rounded-t-2xl z-10"><h2 className="text-lg font-bold">{modal === 'create' ? 'Nuevo proveedor' : `Editar: ${modal.name}`}</h2><button onClick={() => setModal(null)}><X size={20} /></button></div>
+            <div className="flex flex-wrap border-b px-3 sm:px-6">
+              {[['datos', 'Datos'], ['productos', 'Productos']].map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={activeTab === id} onClick={() => setActiveTab(id)}
+                  className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === id ? 'border-symbio-red text-symbio-red' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>{label}</button>
+              ))}
+            </div>
             <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {activeTab === 'productos' && <SupplierProductsTab key={modal.id ?? 'nuevo'} supplierId={modal.id} canReadProducts={!!user?.mod_products} />}
+              <div className={activeTab === 'datos' ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'hidden'}>
                 <div className="sm:col-span-2"><label className="label">Nombre *</label><input {...register('name', { required: 'Requerido' })} className={`input-field ${errors.name ? 'input-error' : ''}`} />{errors.name && <p className="error-msg">{errors.name.message}</p>}</div>
                 <div><label className="label">CIF/NIF</label><input {...register('cif')} className="input-field" /></div>
                 <div><label className="label">Productos/Descripción</label><input {...register('productsDesc')} className="input-field" /></div>
@@ -159,7 +168,7 @@ export default function SuppliersPage() {
                 <div className="sm:col-span-2"><label className="label">Notas</label><textarea {...register('notes')} rows={2} className="input-field resize-none" /></div>
                 <div className="sm:col-span-2"><label className="label">Logo del proveedor</label><div className="flex items-center gap-3">{modal !== 'create' && modal.logo_url && <img src={modal.logo_url} alt="Logo" className="w-16 h-16 object-contain rounded-lg border border-gray-100" onError={e => e.target.style.display='none'} />}<label className="btn-secondary btn-sm cursor-pointer"><Upload size={14} />Subir logo<input type="file" accept="image/*" className="hidden" onChange={e => setLogoFile(e.target.files[0])} /></label>{logoFile && <span className="text-xs text-green-600 font-medium">✓ {logoFile.name}</span>}</div></div>
               </div>
-              <div className="flex gap-3 pt-2"><button type="button" onClick={() => setModal(null)} className="btn-secondary flex-1">Cancelar</button><button type="submit" disabled={saving} className="btn-primary flex-1">{saving ? <div className="spinner w-5 h-5" /> : 'Guardar'}</button></div>
+              <div className="flex gap-3 pt-2"><button type="button" onClick={() => setModal(null)} className="btn-secondary flex-1">Cancelar</button><button type="submit" hidden={activeTab !== 'datos'} disabled={saving} className={activeTab === 'datos' ? 'btn-primary flex-1' : 'hidden'}>{saving ? <div className="spinner w-5 h-5" /> : 'Guardar'}</button></div>
             </form>
           </div>
         </div>
