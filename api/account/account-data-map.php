@@ -21,6 +21,7 @@ final class AccountDataMap {
 
     public static function directTables(): array {
         return [
+            'market_access','market_publications','market_recipients','market_imports','market_audit',
             'activity_log','ai_entitlements','ai_interpretations','ai_interpretation_steps','ai_usage_log','appcc_cierres_mes','appcc_equipos','appcc_registros','appcc_registros_v2','base_recipes','budgets','business_clients',
             'carta_secciones','carta_staff_revisiones','cartas','chat_canales','chat_mensajes','consultoria_albaranes',
             'consultoria_facturas','consultoria_gastos','consultoria_presupuestos','consultoria_servicios','consultoria_trabajos',

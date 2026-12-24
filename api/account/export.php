@@ -39,6 +39,7 @@ try{
         $zip->addFromString('entidades/'.$table.'.json',json_encode(exportRows($table,'client_id',$clientId),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT));
     }
     $derived=[
+        'market_versiones_propias.json'=>exportByParent('market_versions','publication_id','market_publications','client_id',$clientId),
         'espacios_restaurantes.json'=>exportByParent('restaurant_spaces','restaurant_id','restaurants','client_id',$clientId),
         'ingredientes_recetas_base.json'=>exportByParent('base_recipe_ingredients','base_recipe_id','base_recipes','client_id',$clientId),
         'ingredientes_fichas.json'=>exportByParent('ficha_ingredients','ficha_id','fichas_tecnicas','client_id',$clientId),

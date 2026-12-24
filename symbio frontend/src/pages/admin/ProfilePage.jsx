@@ -4,6 +4,7 @@ import { Lock, Save, User, Building2, Camera, CreditCard, Download, Trash2, X, A
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
 import useAuthStore from '../../hooks/useAuthStore'
+import MarketPreferences from '../market/MarketPreferences'
 
 export default function ProfilePage() {
   const { user, updateUser, clearDeletedAccount } = useAuthStore()
@@ -172,6 +173,8 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6 animate-fade-in w-full max-w-[1600px] mx-auto">
       <h1 className="text-2xl font-bold text-symbio-black">Mi Perfil</h1>
+
+      {user?.role === 'admin' && <MarketPreferences />}
 
       {/* Datos personales + empresa */}
       <div className="card">

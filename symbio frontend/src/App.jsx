@@ -15,6 +15,7 @@ import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 import DashboardLayout from './components/shared/DashboardLayout'
 import HomePage from './pages/dashboard/HomePage'
+import MarketPage from './pages/market/MarketPage'
 import SuppliersPage from './pages/ingredients/SuppliersPage'
 import ProductsPage from './pages/ingredients/ProductsPage'
 import BaseRecipesPage from './pages/recipes/BaseRecipesPage'
@@ -123,6 +124,7 @@ export default function App() {
       </Route>
       <Route path="/dashboard" element={<PrivateRoute roles={["admin","chef","staff","chef_ejecutivo","management"]}><DashboardLayout /></PrivateRoute>}>
         <Route index element={<HomePage />} />
+        <Route path="market" element={<MarketPage />} />
         <Route path="suppliers" element={<SuppliersPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="base-recipes" element={<BaseRecipesPage />} />

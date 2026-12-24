@@ -4,6 +4,7 @@ $requestUri=$_SERVER['REQUEST_URI']??'/';$scriptName=dirname($_SERVER['SCRIPT_NA
 if(isset($segments[0])&&$segments[0]==='api')array_shift($segments);
 $resource=$segments[0]??'';$action=$segments[1]??'';
 match(true){
+    $resource==='market'&&count($segments)===2 =>(function()use($action){$_GET['market_action']=$action;require __DIR__.'/market/index.php';})(),
     $resource==='auth'&&$action==='register'        =>require __DIR__.'/auth/register.php',
     $resource==='auth'&&$action==='verify-email'    =>require __DIR__.'/auth/verify-email.php',
     $resource==='auth'&&$action==='resend-verification'=>require __DIR__.'/auth/resend-verification.php',

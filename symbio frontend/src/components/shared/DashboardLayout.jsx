@@ -238,6 +238,7 @@ export default function DashboardLayout() {
   const adminNav = []
 
   const adminGroups = [
+    ...(user?.mod_recipes || user?.mod_products || user?.mod_suppliers ? [{ type: 'single', item: { to: '/dashboard/market', logo: '/symbio-market.webp', icon: BookOpen, label: 'Symbio Market' } }] : []),
     { type: 'single', item: { to: '/dashboard', icon: LayoutDashboard, label: t('dashboard'), end: true } },
     { type: 'single', item: { to: '/cookinup-ai', logo: '/cookinup-ai-logo.png', icon: ChefHat, label: "Cookin'Up AI" } },
     ...(user?.mod_recipes ? [{

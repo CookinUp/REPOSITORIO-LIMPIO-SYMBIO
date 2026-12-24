@@ -1,10 +1,11 @@
-const CACHE_PREFIX = 'symbio-prod-product-recipes-';
-const CACHE_NAME = `${CACHE_PREFIX}ByA-g33U-v1`;
+const CACHE_PREFIX = 'symbio-prod-market-';
+const CACHE_NAME = `${CACHE_PREFIX}bZkSj4iM-v1`;
 const SHELL = '/index.html';
 const STATIC_ASSETS = [
-  '/assets/index-ByA-g33U.js',
-  '/assets/index-CcVr_Gc6.css',
+  '/assets/index-bZkSj4iM.js',
+  '/assets/index-fSBpf0EZ.css',
   '/manifest.json',
+  '/symbio-market.webp',
   '/favicon-sbo.png',
   '/cookinup-ai-logo.png',
 ];

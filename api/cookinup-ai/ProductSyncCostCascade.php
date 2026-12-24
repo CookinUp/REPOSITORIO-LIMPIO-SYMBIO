@@ -17,7 +17,7 @@ final class ProductSyncCostCascade {
         return self::money($quantity/(1-$waste/100)*$rate);
     }
 
-    private static function unit(string $raw): array {
+    public static function unit(string $raw): array {
         $u=mb_strtolower(trim($raw),'UTF-8');
         return match(rtrim($u,'.')) {
             'kg','kgs','kilo','kilos','kilogramo','kilogramos'=>['kg',1.0],
