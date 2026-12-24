@@ -4,6 +4,7 @@ $user=Auth::authenticate();
 if($user['role']!=='superadmin')Response::forbidden('Solo superadmin');
 $method=$_SERVER['REQUEST_METHOD'];
 require_once __DIR__.'/../licenses/cookinup-ai-document.php';
+require_once __DIR__.'/../market/MarketSettings.php';
 if(in_array($method,['POST','PUT'],true) && !Database::get("SELECT id FROM users WHERE id=? AND is_active=1 AND role='superadmin'",[(int)$user['id']])) Response::forbidden('Solo SuperAdmin');
 function contractAi(array $body, ?array $old=null): ?string {
     $client=(int)($body['clientId']??0); $license=(int)($body['licenseId']??0);
@@ -20,6 +21,37 @@ function contractAi(array $body, ?array $old=null): ?string {
     catch(InvalidArgumentException $error) { Response::error($error->getMessage(),422); }
 }
 
+
+function contractMarketChange(array $body, ?array $old = null): array {
+    $action = $body['marketAction'] ?? 'keep';
+    if (!in_array($action, ['keep', 'capture', 'remove'], true)) Response::error('Selección de Market no válida.', 422);
+    if ($action === 'keep') {
+        if (($old['market_snapshot'] ?? null) !== null && (int)$old['client_id'] !== (int)$body['clientId']) {
+            Response::error('Retira la instantánea de Market antes de cambiar el cliente.', 422);
+        }
+        return [];
+    }
+    if (!empty($body['firmado'])) Response::error('Guarda y revisa el borrador con el cambio de Market antes de firmarlo.', 422);
+    try {
+        // Solo se captura la configuración de la organización. No concede acceso ni cambia el contrato económico.
+        if ($action === 'capture' && !Database::get('SELECT id FROM clients WHERE id=?', [(int)$body['clientId']])) {
+            Response::notFound('Cliente no encontrado.');
+        }
+        Database::get('SELECT market_snapshot FROM symbio_contratos WHERE 1=0');
+    } catch (PDOException $error) {
+        error_log('[MARKET] No se pudo comprobar la columna de documentos.');
+        if (($error->errorInfo[0] ?? (string)$error->getCode()) === '42S22') {
+            Response::error('Falta la migración de Market para contratos en este entorno. Puedes guardar el borrador sin incluir Market, o pedir que apliquen la migración y volver a intentarlo.', 503, 'MARKET_DOCUMENT_SCHEMA');
+        }
+        Response::error('No se pudo comprobar el almacenamiento de Market. Reintenta o guarda el borrador sin aplicar cambios de Market.', 503, 'MARKET_DOCUMENT_STORAGE');
+    }
+    try {
+        return [$action === 'capture' ? MarketSettings::capture((int)$body['clientId']) : null];
+    } catch (PDOException $error) {
+        error_log('[MARKET] No se pudo leer la configuración para el documento.');
+        Response::error('No se pudieron consultar las preferencias de Market. Reintenta o guarda el borrador sin incluir estos datos.', 503, 'MARKET_DOCUMENT_READ');
+    }
+}
 
 function contractDates(array $body): array {
     foreach (['fechaContrato','fechaInicio','fechaFin','fechaFirma'] as $key) {
@@ -82,8 +114,12 @@ if($method==='POST'){
         if (!$source) Response::error('El documento de origen del anexo no es válido.',422);
         $snapshot=$source['cookinup_ai_snapshot']??null;
     }
+    $market=contractMarketChange($body);
+    $marketColumn=$market?',market_snapshot':'';
+    $marketPlaceholder=$market?',?':'';
     $numero=nextNumero();
-    Database::run("INSERT INTO symbio_contratos (numero,client_id,license_id,fecha_contrato,fecha_inicio,fecha_fin,plan_nombre,precio_mensual_base,precio_mensual,precio_anual,iva_porcentaje,max_restaurantes,incluye_appcc,incluye_consultoria,precio_appcc,precio_consultoria_mod,permanencia_meses,forma_pago,firmado,fecha_firma,firmado_por,firmado_cargo,firmado_dni,lugar_firma,notas,clausulas_adicionales,created_by,cookinup_ai_snapshot,parent_contract_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    try {
+        Database::run("INSERT INTO symbio_contratos (numero,client_id,license_id,fecha_contrato,fecha_inicio,fecha_fin,plan_nombre,precio_mensual_base,precio_mensual,precio_anual,iva_porcentaje,max_restaurantes,incluye_appcc,incluye_consultoria,precio_appcc,precio_consultoria_mod,permanencia_meses,forma_pago,firmado,fecha_firma,firmado_por,firmado_cargo,firmado_dni,lugar_firma,notas,clausulas_adicionales,created_by,cookinup_ai_snapshot,parent_contract_id{$marketColumn}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?{$marketPlaceholder})",
         [$numero,(int)($body['clientId']??0),!empty($body['licenseId'])?(int)$body['licenseId']:null,
          $body['fechaContrato']??date('Y-m-d'),$body['fechaInicio']??null,$body['fechaFin']??null,
          sanitize($body['planNombre']??''),$body['precioMensualBase']??null,$body['precioMensual']??null,$body['precioAnual']??null,
@@ -95,7 +131,11 @@ if($method==='POST'){
          (int)($body['firmado']??0),$body['fechaFirma']??null,sanitize($body['firmadoPor']??''),
          sanitize($body['firmadoCargo']??''),sanitize($body['firmadoDni']??''),sanitize($body['lugarFirma']??''),
          sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),
-         $user['email']??'superadmin',$snapshot,$parentId?:null]);
+         $user['email']??'superadmin',$snapshot,$parentId?:null,...$market]);
+    } catch (PDOException $error) {
+        error_log('[CONTRATOS] No se pudo crear el contrato. SQLSTATE: '.($error->errorInfo[0]??$error->getCode()));
+        Response::error('No se pudo guardar el contrato. El formulario conserva tus cambios. Reintenta o comunica el código a soporte.', 503, 'CONTRACT_CREATE_FAILED');
+    }
     $newId=(int)Database::lastInsertId();
     Response::success(['id'=>$newId,'numero'=>$numero],'Contrato creado',201);
 }
@@ -103,15 +143,23 @@ if($method==='POST'){
 if($method==='PUT'){
     $id=(int)($_GET['id']??0);if(!$id)Response::error('ID requerido',400);
     $body=contractDates(getBody());
-    $old=Database::get('SELECT client_id,firmado,cookinup_ai_snapshot,parent_contract_id FROM symbio_contratos WHERE id=?',[$id]);
+    $old=Database::get('SELECT * FROM symbio_contratos WHERE id=?',[$id]);
     if(!$old)Response::notFound('Contrato no encontrado');
     if((int)$old['firmado']===1) Response::error('El contrato firmado no se puede modificar.',409);
+    if (!empty($body['firmado']) && ($old['market_snapshot']??null)!==($body['expectedMarketSnapshot']??null)) {
+        Response::error('La información de Market cambió. Vuelve a abrir el borrador y revisa el PDF antes de firmarlo.',409);
+    }
     if ($old['parent_contract_id']!==null) {
         if ((int)$old['client_id']!==(int)($body['clientId']??0)) Response::error('No se puede cambiar el cliente del anexo.',422);
         if (!empty($body['firmado']) && (!$body['fechaInicio'] || !$body['fechaFirma'])) Response::error('Indica fecha de efecto y fecha de firma del anexo.',422);
     }
     $snapshot=contractAi($body,$old);
-    $updated=Database::run("UPDATE symbio_contratos SET client_id=?,license_id=?,fecha_contrato=?,fecha_inicio=?,fecha_fin=?,plan_nombre=?,precio_mensual_base=?,precio_mensual=?,precio_anual=?,iva_porcentaje=?,max_restaurantes=?,incluye_appcc=?,incluye_consultoria=?,precio_appcc=?,precio_consultoria_mod=?,permanencia_meses=?,forma_pago=?,firmado=?,fecha_firma=?,firmado_por=?,firmado_cargo=?,firmado_dni=?,lugar_firma=?,notas=?,clausulas_adicionales=?,cookinup_ai_snapshot=?,updated_at=NOW() WHERE id=? AND COALESCE(firmado,0)=0",
+    $market=contractMarketChange($body,$old);
+    $marketSet=$market?',market_snapshot=?':'';
+    // Una actualización concurrente no puede firmar una instantánea diferente de la revisada.
+    $marketGuard=array_key_exists('market_snapshot',$old)?' AND BINARY CAST(market_snapshot AS CHAR) <=> BINARY ?':'';
+    $marketExpected=$marketGuard?[$old['market_snapshot']]:[];
+    $updated=Database::run("UPDATE symbio_contratos SET client_id=?,license_id=?,fecha_contrato=?,fecha_inicio=?,fecha_fin=?,plan_nombre=?,precio_mensual_base=?,precio_mensual=?,precio_anual=?,iva_porcentaje=?,max_restaurantes=?,incluye_appcc=?,incluye_consultoria=?,precio_appcc=?,precio_consultoria_mod=?,permanencia_meses=?,forma_pago=?,firmado=?,fecha_firma=?,firmado_por=?,firmado_cargo=?,firmado_dni=?,lugar_firma=?,notas=?,clausulas_adicionales=?,cookinup_ai_snapshot=?{$marketSet},updated_at=NOW() WHERE id=? AND COALESCE(firmado,0)=0{$marketGuard}",
         [(int)($body['clientId']??0),!empty($body['licenseId'])?(int)$body['licenseId']:null,
          $body['fechaContrato']??date('Y-m-d'),$body['fechaInicio']??null,$body['fechaFin']??null,
          sanitize($body['planNombre']??''),$body['precioMensualBase']??null,$body['precioMensual']??null,$body['precioAnual']??null,
@@ -121,8 +169,13 @@ if($method==='PUT'){
          $body['precioAppcc']??25,$body['precioConsultoriaMod']??18,
          (int)($body['permanenciaMeses']??12),sanitize($body['formaPago']??'Transferencia bancaria'),
          (int)($body['firmado']??0),$body['fechaFirma']??null,sanitize($body['firmadoPor']??''),sanitize($body['firmadoCargo']??''),sanitize($body['firmadoDni']??''),sanitize($body['lugarFirma']??''),
-         sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),$snapshot,$id]);
-    if(!$updated->rowCount() && (int)(Database::get('SELECT firmado FROM symbio_contratos WHERE id=?',[$id])['firmado']??0)===1) Response::error('El contrato ya está firmado.',409);
+         sanitize($body['notas']??''),sanitize($body['clausulasAdicionales']??''),$snapshot,...$market,$id,...$marketExpected]);
+    if (!$updated->rowCount()) {
+        $latest=Database::get('SELECT * FROM symbio_contratos WHERE id=?',[$id]);
+        if (!$latest || (int)$latest['firmado']===1 || ($latest['market_snapshot']??null)!==($old['market_snapshot']??null)) {
+            Response::error('El documento cambió. Vuelve a cargarlo antes de guardar.',409);
+        }
+    }
     Response::success([],'Contrato actualizado');
 }
 

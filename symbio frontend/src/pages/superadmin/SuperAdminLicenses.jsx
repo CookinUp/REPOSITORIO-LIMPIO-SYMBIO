@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import AiLicenseSummary, { aiSnapshot } from '../cookinup-ai/AiLicenseSummary'
 import api from '../../utils/api'
+import MarketSettingsPanel from './MarketSettingsPanel'
 import Pagination from '../../components/shared/Pagination'
 
 const PLANS = [
@@ -168,6 +169,7 @@ export default function SuperAdminLicenses() {
                 <div className="space-y-4">
                   {/* Panel negro - datos licencia */}
                   {/* Alerta demo próxima a expirar */}
+                  <MarketSettingsPanel clientId={detailModal.client_id} />
                   {detailModal.status === 'demo' && detailModal.demo_ends_at && (() => {
                     const daysLeft = Math.ceil((new Date(detailModal.demo_ends_at) - new Date()) / 86400000)
                     if (daysLeft <= 2) return (
@@ -406,6 +408,7 @@ export default function SuperAdminLicenses() {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-md">
             <div className="flex items-center justify-between p-6 border-b"><div><h2 className="text-lg font-bold">Activar licencia</h2><p className="text-sm text-gray-500">{modal.license.company_name}</p></div><button onClick={() => setModal(null)}><X size={20} /></button></div>
+            <div className="px-6 pt-4"><MarketSettingsPanel clientId={modal.license.client_id} /></div>
             <form onSubmit={handleSubmit(onActivate)} className="p-6 space-y-4">
               <div><label className="label">Plan *</label><select {...register('planCode', { required: 'Selecciona un plan' })} className={`input-field ${errors.planCode ? 'input-error' : ''}`}>{PLANS.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</select>{errors.planCode && <p className="error-msg">{errors.planCode.message}</p>}</div>
               <div><label className="label">Facturación</label><select {...register('billingCycle')} className="input-field"><option value="monthly">Mensual</option><option value="yearly">Anual (10% descuento)</option></select></div>
@@ -534,6 +537,7 @@ export default function SuperAdminLicenses() {
                  </>}
                </section>
                <div><label className="label">Notas internas</label><textarea {...register('notes')} rows={2} placeholder="Ej: Pago recibido..." className="input-field resize-none" /></div>
+               <MarketSettingsPanel clientId={modal.license.client_id} edit />
                <div className="flex gap-3 pt-2"><button type="button" onClick={() => setModal(null)} className="btn-secondary flex-1">Cancelar</button><button type="submit" disabled={saving} className="btn-primary flex-1">{saving ? <div className="spinner w-5 h-5" /> : 'Guardar cambios'}</button></div>
              </form>
            </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CreditCard, FileSignature, Download, CheckCircle, Clock, Building2, CalendarDays, MapPin, UserRound, BadgeCheck } from 'lucide-react'
+import { CreditCard, FileSignature, Download, CheckCircle, Clock, Building2, CalendarDays, MapPin, UserRound, BadgeCheck, Store } from 'lucide-react'
 import AiLicenseSummary, { aiSnapshot } from '../cookinup-ai/AiLicenseSummary'
 import api from '../../utils/api'
 
@@ -67,7 +67,8 @@ export default function LicensePage() {
   const statusMap = { demo: { label: 'Demo', cls: 'badge-yellow' }, active: { label: 'Activa', cls: 'badge-green' }, grace_period: { label: 'Gracia', cls: 'badge-orange' }, suspended: { label: 'Suspendida', cls: 'badge-red' }, pending_verification: { label: 'Pendiente', cls: 'badge-gray' } }
   const st = statusMap[license.status] || { label: license.status, cls: 'badge-gray' }
   const modules = [['Productos', license.mod_products], ['Proveedores', license.mod_suppliers], ['Recetas', license.mod_recipes], ['Cartas', license.mod_menus_carta], ['Eventos', license.mod_events], ['Operativas', license.mod_operations], ['Inventario', license.mod_inventory], ['Clientes', license.mod_clients], ['Presupuestos', license.mod_budgets], ['APPCC', license.mod_appcc_registros], ['Consultoría', license.mod_consultoria]]
-  const doc = selected || contrato || history[0]
+  const market = details?.market_current
+  const doc = history.find(item => Number(item.id) === Number(selected)) || contrato || history[0]
   const totals = doc === contrato ? contractMoney : doc?.contract_money
   const savedAi = aiSnapshot(doc?.cookinup_ai_snapshot)
   const extra = Number(savedAi?.payable_monthly_eur ?? 0)
@@ -105,9 +106,24 @@ export default function LicensePage() {
         <div className="mt-4">{ai ? <AiLicenseSummary ai={ai} vat={contractMoney?.vat} title="Cookin’Up AI Esencial · Licencia actual" /> : <p className="rounded-xl bg-symbio-beige p-4 text-sm">Cookin’Up AI Esencial no contratado.</p>}</div>
       </div>
 
+      <section className="card space-y-3" aria-labelledby="my-license-market">
+        <h2 id="my-license-market" className="font-bold flex items-center gap-2"><Store size={20} className="text-symbio-red" />Symbio Market · Estado actual</h2>
+        {market ? <>
+          <Details items={[
+            ['Acceso del administrador', !market.access.active_license ? 'No disponible · Sin licencia activa' : !market.access.available ? 'No disponible · Sin módulos compatibles' : !market.library && !market.community ? 'Sin espacios habilitados' : 'Disponible'],
+            ['Biblioteca Cookin’Up', market.library ? 'Habilitada' : 'Deshabilitada'],
+            ['Comunidad Symbio', market.community ? 'Habilitada' : 'Deshabilitada'],
+            ...(market.access.available ? [['Módulos disponibles', market.access.modules.join(', ')], ['Publicación oficial', market.can_publish_official ? 'Permitida' : 'No permitida']] : []),
+          ]}/>
+          <p className="text-sm text-gray-500">Preferencias de tu organización. Este estado no modifica lo guardado en tus contratos o anexos.</p>
+        </> : <div className="rounded-xl bg-symbio-beige p-4 text-sm space-y-2" role="status">
+          <p>No disponible. No se ha podido consultar el estado actual de Market.</p>
+          <button type="button" className="btn-secondary btn-sm" disabled={loading} onClick={() => { setProblem(''); setLoading(true); setRevision(value => value + 1) }}>Reintentar</button>
+        </div>}
+      </section>
       <section className="card space-y-3"><h2 className="font-bold">Contratos y anexos firmados</h2>
         {!history.length ? <p className="text-sm text-gray-500">No hay documentos firmados disponibles.</p> : <ul className="space-y-2">{history.map(item=><li key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
-          <button type="button" aria-pressed={Number(doc?.id)===Number(item.id)} className="btn-secondary btn-sm" onClick={()=>{setProblem('');setSelected(item)}}>{item.parent_contract_id ? 'Anexo' : 'Contrato'} · {item.numero}</button>
+          <button type="button" aria-pressed={Number(doc?.id)===Number(item.id)} className="btn-secondary btn-sm" onClick={()=>{setProblem('');setSelected(item.id)}}>{item.parent_contract_id ? 'Anexo' : 'Contrato'} · {item.numero}</button>
           <span>{dateEs(item.fecha_inicio)} → {item.fecha_fin ? dateEs(item.fecha_fin) : 'Sin fecha de fin indicada'}{Number(contrato?.id)===Number(item.id) ? ' · Documento de referencia' : ''}</span>
         </li>)}</ul>}
       </section>
@@ -153,6 +169,13 @@ export default function LicensePage() {
               ['Inicio de vigencia',dateEs(doc.fecha_inicio)],['Fin de vigencia',dateEs(doc.fecha_fin)],['Forma de pago',doc.forma_pago],['Precio unitario del plan, sin IVA',money(doc.precio_mensual_base)],['Total mensual sin IVA',money(totals?.monthly)],['Total anual sin IVA',money(totals?.annual)],['APPCC incluido',yesNo(doc.incluye_appcc)],['Precio de APPCC, sin IVA',Number(doc.incluye_appcc)===1 ? money(doc.precio_appcc) : '—'],['Consultoría incluida',yesNo(doc.incluye_consultoria)],['Precio de consultoría, sin IVA',Number(doc.incluye_consultoria)===1 ? money(doc.precio_consultoria_mod) : '—']
             ]}/>
             {doc.clausulas_adicionales && <section className="rounded-xl bg-symbio-beige p-4"><h3 className="font-semibold">Cláusulas adicionales</h3><p className="whitespace-pre-wrap break-words text-sm">{doc.clausulas_adicionales}</p></section>}
+            <section className="rounded-xl bg-symbio-beige p-4 space-y-2" aria-label="Symbio Market en el documento">
+              <h3 className="font-semibold">Symbio Market · Información del documento</h3>
+              {doc.market_document ? <ul className="text-sm">
+                <li>Biblioteca {doc.market_document.library ? 'habilitada' : 'deshabilitada'}</li>
+                <li>Comunidad {doc.market_document.community ? 'habilitada' : 'deshabilitada'}</li>
+              </ul> : <p className="text-sm text-gray-600">No consta en este documento</p>}
+            </section>
             <AiLicenseSummary ai={savedAi} vat={iva} title="Cookin’Up AI Esencial · Condiciones del contrato" />
 
             {Number(doc.firmado) === 1 && (

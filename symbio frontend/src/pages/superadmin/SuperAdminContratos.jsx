@@ -5,6 +5,7 @@ import AiLicenseSummary, { aiSnapshot } from '../cookinup-ai/AiLicenseSummary'
 import api from '../../utils/api'
 import toast from 'react-hot-toast'
 import ContratoCopiaFirmada from './ContratoCopiaFirmada'
+import MarketSettingsPanel, { MarketPreferences, marketSnapshot } from './MarketSettingsPanel'
 
 const FORMA_PAGO = ['Transferencia bancaria', 'Domiciliación bancaria', 'Tarjeta de crédito', 'PayPal', 'Otro']
 
@@ -32,6 +33,7 @@ export default function SuperAdminContratos() {
   const [filterFirmado, setFilterFirmado] = useState('')
   const [loading, setLoading] = useState(false)
   const [modal, setModal] = useState(null) // null | { type: 'create'|'edit', contrato? }
+  const [saveProblem, setSaveProblem] = useState(null)
   const [saving, setSaving] = useState(false)
   const { register, handleSubmit, reset, watch, setValue } = useForm()
 
@@ -65,14 +67,16 @@ export default function SuperAdminContratos() {
   }, [])
 
   const openCreate = () => {
-    reset({ cookinupAiAction:'keep', sinFechaFin:true, fechaContrato:new Date().toISOString().slice(0,10), permanenciaMeses: 12, formaPago: 'Transferencia bancaria', firmado: false, incluyeAppcc: false, incluyeConsultoria: false, precioMensualBase: '', precioMensual: '', precioAnual: '', lugarFirma: '', ivaPorcentaje: '21', precioMensualConIva: '', precioAnualConIva: '' })
+    setSaveProblem(null)
+    reset({ cookinupAiAction:'keep', marketAction:'keep', sinFechaFin:true, fechaContrato:new Date().toISOString().slice(0,10), permanenciaMeses: 12, formaPago: 'Transferencia bancaria', firmado: false, incluyeAppcc: false, incluyeConsultoria: false, precioMensualBase: '', precioMensual: '', precioAnual: '', lugarFirma: '', ivaPorcentaje: '21', precioMensualConIva: '', precioAnualConIva: '' })
     setModal({ type: 'create' })
   }
 
   const openEdit = async (c, annexParent = null) => {
     if (Number(c.firmado) === 1 && !annexParent) return
+    setSaveProblem(null)
     reset({
-      cookinupAiAction:'keep', sinFechaFin:!c.fecha_fin, precioMensualBase:c.precio_mensual_base ?? '', precioAppcc:c.precio_appcc ?? 25, precioConsultoriaMod:c.precio_consultoria_mod ?? 18, clientId: c.client_id, licenseId: c.license_id || '',
+      cookinupAiAction:'keep', marketAction:'keep', sinFechaFin:!c.fecha_fin, precioMensualBase:c.precio_mensual_base ?? '', precioAppcc:c.precio_appcc ?? 25, precioConsultoriaMod:c.precio_consultoria_mod ?? 18, clientId: c.client_id, licenseId: c.license_id || '',
       fechaContrato: c.fecha_contrato?.slice(0, 10) || '',
       fechaInicio: c.fecha_inicio?.slice(0, 10) || '',
       fechaFin: c.fecha_fin?.slice(0, 10) || '',
@@ -103,7 +107,8 @@ export default function SuperAdminContratos() {
     toast.success('Datos copiados al borrador. Revísalos antes de guardar.')
   }
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (data, withoutMarket = false) => {
+    setSaveProblem(null)
     setSaving(true)
     try {
       if (data.licenseId && !linkedLicense) { toast.error('Selecciona una licencia del cliente o deja el contrato sin vincular.'); return }
@@ -112,6 +117,9 @@ export default function SuperAdminContratos() {
       delete data.cookinupAiAction
       if (action === 'include') data.includeCookinupAi=true
       if (action === 'remove') data.includeCookinupAi=false
+      if (withoutMarket === true) data.marketAction = 'keep'
+      if (data.firmado && data.marketAction !== 'keep') { toast.error('Guarda y revisa el borrador con el cambio de Market antes de firmarlo.'); return }
+      if (data.firmado && modal.type === 'edit') data.expectedMarketSnapshot = modal.contrato.market_snapshot ?? null
       if (data.sinFechaFin) data.fechaFin=null
       if (modal.parent) { data.parentContractId=modal.parent; data.sourceContractId=modal.contrato.id }
       if (modal.type !== 'edit') {
@@ -123,8 +131,10 @@ export default function SuperAdminContratos() {
       }
       await load()
       setModal(null)
-    } catch (err) { toast.error(err.response?.data?.error || 'Error') }
-    finally { setSaving(false) }
+    } catch (err) {
+      const { error, code } = err.response?.data ?? {}
+      setSaveProblem({ text: error || 'No se pudo guardar el contrato. Revisa la conexión y vuelve a intentarlo.', code })
+    } finally { setSaving(false) }
   }
 
   const onDelete = async (c) => {
@@ -257,7 +267,7 @@ export default function SuperAdminContratos() {
               </div>
               <button onClick={() => setModal(null)}><X size={20} /></button>
             </div>
-            <form onSubmit={handleSubmit(onSubmit)} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+            <form onSubmit={handleSubmit(data => onSubmit(data), () => setSaveProblem({ text: 'Revisa el cliente, la fecha, el IVA y la permanencia antes de guardar.' }))} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
 
               {/* Cliente y licencia */}
               <div className="grid grid-cols-2 gap-4">
@@ -380,6 +390,20 @@ export default function SuperAdminContratos() {
                 </label> : <span className="text-sm text-gray-600">Consultoría: solo con licencia Enterprise vinculada.</span>}
               </div>
 
+              <section className="rounded-lg border p-4 space-y-3 text-sm" aria-label="Symbio Market en el documento">
+                <h3 className="font-semibold">Symbio Market · Información del documento</h3>
+                <MarketPreferences settings={modal.type === 'edit' ? marketSnapshot(modal.contrato.market_snapshot) : null} />
+                <label className="label">Información de Market en este borrador
+                  <select {...register('marketAction')} className="input-field">
+                    <option value="keep">{modal.type === 'edit' ? 'Conservar información guardada' : 'No incluir'}</option>
+                    <option value="capture">Guardar una copia de las preferencias actuales</option>
+                    {modal.type === 'edit' && <option value="remove">Retirar información del borrador</option>}
+                  </select>
+                </label>
+                {watch('marketAction') === 'capture' && <MarketSettingsPanel clientId={watch('clientId')} showEditorial={false} />}
+                <p className="text-gray-500">La copia se fija al guardar el borrador. Abre el PDF para revisarla antes de firmar. No concede permisos ni modifica las condiciones de la licencia.</p>
+                {modal.type === 'edit' && <button type="button" className="btn-secondary btn-sm" onClick={() => openPdf(modal.contrato)}>Ver PDF guardado</button>}
+              </section>
               <AiLicenseSummary ai={aiSnapshot(modal.contrato?.cookinup_ai_snapshot)} vat={historicalVat} title="Cookin’Up AI Esencial · Condiciones guardadas" />
               <label className="label">Cookin’Up AI en el contrato<select {...register('cookinupAiAction')} className="input-field"><option value="keep">{modal.contrato?.cookinup_ai_snapshot ? 'Conservar condiciones guardadas' : 'Sin cambios / No incluir'}</option><option value="include">Copiar condiciones de la licencia vigente</option><option value="remove">No incluir complemento</option></select></label>
               <p className="text-sm text-gray-600">Esencial incluye Importador Inteligente de Recetas y ProductSync para las condiciones nuevas. Subtotal sin IA: {Number(watch('precioMensual') || 0).toFixed(2)} € · IA: {extraAI.toFixed(2)} € · Total mensual sin IVA: {(Number(watch('precioMensual') || 0) + extraAI).toFixed(2)} €. El total con IVA incluye el complemento una sola vez. Guarda y revisa antes de firmar.</p>
@@ -427,6 +451,12 @@ export default function SuperAdminContratos() {
                 <textarea {...register('notas')} rows={2} placeholder="Notas solo visibles para superadmin..." className="input-field resize-none" />
               </div>
 
+              {saveProblem && <div className="rounded-xl border border-red-200 bg-red-50 p-3 space-y-2" role="alert">
+                <p className="text-sm text-red-800">{saveProblem.text}{saveProblem.code ? ` (${saveProblem.code})` : ''}</p>
+                {saveProblem.code?.startsWith('MARKET_DOCUMENT_') && <button type="button" disabled={saving} className="btn-secondary btn-sm" onClick={handleSubmit(data => onSubmit(data, true))}>
+                  {modal.type === 'edit' ? 'Guardar sin cambiar Market' : 'Guardar borrador sin Market'}
+                </button>}
+              </div>}
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setModal(null)} className="btn-outline">Cancelar</button>
                 <button type="submit" disabled={saving} className="btn-primary">

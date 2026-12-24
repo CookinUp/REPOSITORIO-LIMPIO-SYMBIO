@@ -1,15 +1,16 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
 require_once __DIR__.'/MarketContent.php';
+require_once __DIR__.'/MarketSettings.php';
 require_once __DIR__.'/MarketImport.php';
 header('Cache-Control: private, no-store');
 $token=Auth::authenticate();
 $user=getUserWithLicense((int)$token['id']);
 $client=(int)($user['client_id']??0);$actor=(int)($user['id']??0);
 if(!$client||empty($user['is_active'])||$client!==(int)($token['clientId']??0)||($user['role']??'')==='superadmin'||($user['license_status']??'')!=='active')Response::forbidden('Market requiere una licencia activa de cliente.');
-try {$access=Database::get('SELECT community_enabled,editorial,library_enabled FROM market_access WHERE client_id=?',[$client])??[];}
+try {$access=MarketSettings::read($client);}
 catch (PDOException $e) {error_log('[MARKET] No se pudo leer la configuración.');Response::error('Market no está disponible en este entorno.',503);}
-$community=!empty($access['community_enabled']);$library=(bool)($access['library_enabled']??true);$admin=$user['role']==='admin';$editor=$admin&&!empty($access['editorial']);
+$community=$access['community'];$library=$access['library'];$admin=$user['role']==='admin';$editor=$admin&&!empty($access['editorial']);
 $preferences=['community'=>$community,'library'=>$library,'editor'=>$editor,'canEdit'=>$admin];
 $action=$_GET['market_action']??'';$method=$_SERVER['REQUEST_METHOD'];
 function marketAudit(?int $client,int $actor,int $id,int $version,string $action):void {

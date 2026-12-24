@@ -24,6 +24,8 @@ if (($_GET['view']??'')==='tenant-admin') {
 if(!$c)Response::notFound('Contrato no encontrado');
 require_once __DIR__.'/../licenses/cookinup-ai-document.php';
 $aiSnapshot=AiDocument::decode($c['cookinup_ai_snapshot']??null);
+require_once __DIR__.'/../market/MarketSettings.php';
+$marketSnapshot=MarketSettings::decode($c['market_snapshot']??null);
 
 // Datos empresa SYMBIO (superadmin)
 try{$emp=Database::get('SELECT * FROM superadmin_empresa ORDER BY id LIMIT 1');}catch(Exception $e){$emp=null;}
@@ -174,6 +176,9 @@ body{font-family:'Josefin Sans',Arial,sans-serif;font-size:10.5px;color:#1a1a1a;
 <!-- CONDICIONES DEL SERVICIO -->
 <div class="section">
   <div class="section-title">Condiciones del Servicio</div>
+  <p style="margin:0 0 10px;break-inside:avoid"><strong>Symbio Market · Información del documento:</strong>
+    <?= $marketSnapshot===null ? 'No consta en este documento' : xec(MarketSettings::describe($marketSnapshot)).'. Información de preferencias; no modifica las condiciones de la licencia.' ?>
+  </p>
   <div class="data-grid">
     <div class="data-item highlight">
       <label>Plan contratado</label>

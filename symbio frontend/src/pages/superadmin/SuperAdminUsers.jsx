@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
 import Pagination from '../../components/shared/Pagination'
+import MarketSettingsPanel from './MarketSettingsPanel'
 
 export default function SuperAdminUsers() {
   const [users, setUsers] = useState([])
@@ -11,6 +12,7 @@ export default function SuperAdminUsers() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  const [marketUser, setMarketUser] = useState(null)
   const [modal, setModal] = useState(false)
   const [editModal, setEditModal] = useState(null) // {id, name, notes, costeCero}
   const [saving, setSaving] = useState(false)
@@ -91,6 +93,7 @@ export default function SuperAdminUsers() {
                   <td className="text-xs text-gray-400 max-w-32 truncate">{u.internal_notes || '—'}</td>
                   <td>
                     <div className="flex gap-1">
+                      <button type="button" onClick={() => setMarketUser(u)} className="text-gray-400 hover:text-symbio-red" title="Información de Symbio Market" aria-label="Información de Symbio Market"><Eye size={14} /></button>
                       <button onClick={() => openEdit(u)} className="text-gray-400 hover:text-symbio-red" title="Editar notas"><Edit2 size={13}/></button>
                       {u.client_id && <button onClick={() => clientePdf(u)} className="text-gray-400 hover:text-symbio-red" title="PDF cliente"><FileText size={13}/></button>}
                     </div>
@@ -102,6 +105,12 @@ export default function SuperAdminUsers() {
         </div>
       )}
 
+      {marketUser && <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="market-user-title" className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-md p-5 space-y-3 max-h-[90vh] overflow-auto">
+          <div className="flex items-center justify-between gap-3"><h2 id="market-user-title" className="font-bold">{marketUser.first_name} {marketUser.last_name} · Información</h2><button type="button" aria-label="Cerrar" onClick={() => setMarketUser(null)}><X size={20} /></button></div>
+          <MarketSettingsPanel userId={marketUser.id} showEditorial={marketUser.role === 'admin'} />
+        </div>
+      </div>}
       {/* Modal crear usuario */}
       <Pagination page={page} total={total} limit={limit} onPageChange={setPage} />
       {modal && (

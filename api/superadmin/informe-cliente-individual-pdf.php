@@ -11,6 +11,8 @@ if(!$clientId)Response::error('client_id requerido',400);
 // Datos del cliente
 $client=Database::get('SELECT * FROM clients WHERE id=?',[$clientId]);
 if(!$client)Response::notFound('Cliente no encontrado');
+require_once __DIR__.'/../market/MarketSettings.php';
+$marketText=MarketSettings::operationalText($clientId);
 
 // Licencia
 $license=Database::get("SELECT l.*,p.name as plan_name,p.code as plan_code,COALESCE(l.price_monthly,p.price_monthly) as price_monthly,COALESCE(l.price_yearly,p.price_yearly) as price_yearly FROM licenses l JOIN plans p ON l.plan_id=p.id WHERE l.client_id=? ORDER BY l.created_at DESC LIMIT 1",[$clientId]);
@@ -157,6 +159,9 @@ tr:nth-child(even) td{background:#fafafa;}
 
 ".($licenseTotals ? '<h2>Totales comparables de la licencia</h2><p>Con complementos, sin IVA: '.$documentMoney($licenseTotals['monthly']).' / mes · '.$documentMoney($licenseTotals['annual']).' / año</p>' : '')."
 ".($contractTotals ? '<h2>Contrato del cliente · '.xe($contract['numero']).'</h2><p>Con complementos, sin IVA: '.$documentMoney($contractTotals['monthly']).' / mes · '.$documentMoney($contractTotals['annual']).' / año</p><p>Con IVA: '.$documentMoney($contractTotals['monthly_with_vat']).' / mes · '.$documentMoney($contractTotals['annual_with_vat']).' / año</p>'.($contractAi?'<p>Cookin’Up AI: '.xe(AiDocument::describe($contractAi)).'</p>':'') : '')."
+
+<h2>Symbio Market · Estado actual</h2>
+<div style='break-inside:avoid'>".xe($marketText)."</div>
 
 ".($restaurants?"
 <h2>🏪 Restaurantes (".count($restaurants).")</h2>

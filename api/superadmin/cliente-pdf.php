@@ -9,6 +9,8 @@ $clientId=(int)($_GET['client_id']??0);if(!$clientId)Response::error('client_id 
 // Datos del cliente
 $client=Database::get('SELECT * FROM clients WHERE id=?',[$clientId]);
 if(!$client)Response::notFound('Cliente no encontrado');
+require_once __DIR__.'/../market/MarketSettings.php';
+$marketText=MarketSettings::operationalText($clientId);
 
 // Licencia
 $license=Database::get("SELECT l.*,p.name as plan_name,p.code as plan_code,
@@ -139,6 +141,8 @@ tr:nth-child(even) td{background:#fafafa;}
   </div>
 </div>
 
+<div class='section-title'>Symbio Market · Estado actual</div>
+<div style='break-inside:avoid'>".xe($marketText)."</div>
 <div class='section-title'>Estadísticas de uso</div>
 <div class='kpis'>
   <div class='kpi'><div class='val'>".count($restaurants)."</div><div class='lbl'>Restaurantes</div></div>

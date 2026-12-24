@@ -35,16 +35,34 @@ require_once __DIR__.'/cookinup-ai-document.php';
 [$contrato,$contractHistory]=AiDocument::contractSelection($clientId);
 $cookinupAi=AiDocument::current($clientId);
 $publicContractFields=array_flip(['id','parent_contract_id','numero','plan_nombre','precio_mensual_base','precio_mensual','precio_anual','iva_porcentaje','max_restaurantes','fecha_contrato','fecha_inicio','fecha_fin','permanencia_meses','forma_pago','firmado','firmado_por','firmado_cargo','firmado_dni','lugar_firma','fecha_firma','incluye_appcc','incluye_consultoria','precio_appcc','precio_consultoria_mod','clausulas_adicionales','cookinup_ai_snapshot']);
-$contractPayload=['contrato'=>$contrato,'contract_money'=>$contrato?AiDocument::contractMoney($contrato):null,'contract_history'=>$contractHistory];
+$legacyContract=$contrato;
+unset($legacyContract['market_snapshot']);
+$contractPayload=['contrato'=>$legacyContract,'contract_money'=>$contrato?AiDocument::contractMoney($contrato):null,'contract_history'=>$contractHistory];
 $details=[];
 if ($adminView) {
+    require_once __DIR__.'/../market/MarketSettings.php';
     header('Cache-Control: private, no-store');
-    $docs=Database::all('SELECT id, parent_contract_id, numero, plan_nombre, precio_mensual_base, precio_mensual, precio_anual, iva_porcentaje, max_restaurantes, fecha_contrato, fecha_inicio, fecha_fin, permanencia_meses, forma_pago, firmado, firmado_por, firmado_cargo, firmado_dni, lugar_firma, fecha_firma, incluye_appcc, incluye_consultoria, precio_appcc, precio_consultoria_mod, clausulas_adicionales, cookinup_ai_snapshot FROM symbio_contratos WHERE client_id=? AND firmado=1 ORDER BY fecha_inicio DESC,id DESC',[$clientId]);
+    $docs=Database::all('SELECT * FROM symbio_contratos WHERE client_id=? AND firmado=1 ORDER BY fecha_inicio DESC,id DESC',[$clientId]);
     if ($contrato && (int)$contrato['firmado']!==1) $contrato=null;
     $client=Database::get('SELECT company_name,nombre_comercial,tax_id,address,postal_code,city,province,country,email FROM clients WHERE id=?',[$clientId]);
     $effectivePlan=Database::get('SELECT COALESCE(l.price_monthly,p.price_monthly) AS effective_price_monthly, COALESCE(l.price_yearly,p.price_yearly) AS effective_price_yearly FROM licenses l JOIN plans p ON p.id=l.plan_id WHERE l.id=? AND l.client_id=?',[$license['id'],$clientId]);
-    $details=['client'=>$client,'license_money'=>AiDocument::licenseMoney($license+($effectivePlan??[]),$cookinupAi,$contrato)];
+    $details=['client'=>$client,'license_money'=>AiDocument::licenseMoney($license+($effectivePlan??[]),$cookinupAi,$contrato), 'market_current'=>null];
+    try {
+        $context=getUserWithLicense((int)$user['id']);
+        if (!$context || (int)($context['client_id']??0)!==$clientId || ($context['role']??null)!=='admin' || empty($context['is_active'])) {
+            Response::forbidden('No tienes acceso a esta licencia.');
+        }
+        $settings=MarketSettings::read($clientId);
+        $access=MarketSettings::access($context,true);
+        $details['market_current']=[
+            'library'=>$settings['library'], 'community'=>$settings['community'],
+            'can_publish_official'=>$access['active_license'] && $settings['editorial'] && $access['modules']!==[],
+            'access'=>$access,
+        ];
+    } catch (PDOException $error) {
+        error_log('[MARKET] No se pudo consultar el estado para Mi licencia.');
+    }
     $license=array_intersect_key($license,array_flip(['id','status','plan_name','plan_code','billing_cycle','created_at','current_period_start','current_period_end','demo_ends_at','max_users','max_restaurants','max_devices','current_users','current_restaurants','mod_products','mod_suppliers','mod_recipes','mod_menus_carta','mod_events','mod_operations','mod_inventory','mod_clients','mod_budgets','mod_appcc_registros','mod_consultoria']));
-    $contractPayload=['contrato'=>$contrato?array_intersect_key($contrato,$publicContractFields):null,'contract_money'=>$contrato?AiDocument::contractMoney($contrato):null,'contract_history'=>array_map(static fn($doc)=>$doc+['contract_money'=>AiDocument::contractMoney($doc)],$docs)];
+    $contractPayload=['contrato'=>$contrato?array_intersect_key($contrato,$publicContractFields)+['market_document'=>MarketSettings::decode($contrato['market_snapshot']??null)]:null,'contract_money'=>$contrato?AiDocument::contractMoney($contrato):null,'contract_history'=>array_map(static fn($doc)=>array_intersect_key($doc,$publicContractFields)+['contract_money'=>AiDocument::contractMoney($doc),'market_document'=>MarketSettings::decode($doc['market_snapshot']??null)],$docs)];
 }
 Response::success(['cookinup_ai'=>$cookinupAi,'license'=>$license,'daysLeft'=>$daysLeft]+$contractPayload+$details);
