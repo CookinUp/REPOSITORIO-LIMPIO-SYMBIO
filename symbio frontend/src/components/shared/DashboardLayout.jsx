@@ -188,10 +188,11 @@ function SidebarContent({ user, isSA, navItems, groups, onClose, onLogout, chatN
 export default function DashboardLayout() {
   const { user, logout } = useAuthStore()
   const [chatNoLeidos, setChatNoLeidos] = useState(0)
+  const isDemo = (user?.license_status ?? user?.licenseStatus) === 'demo' || (user?.plan_code ?? user?.planCode) === 'demo'
   
   // Polling de no leídos del chat (pausado cuando la pestaña está oculta)
   useEffect(() => {
-    if (!['empresa_basic','empresa_premium'].includes(user?.plan_code)) return
+    if (isDemo || !['empresa_basic','empresa_premium'].includes(user?.plan_code)) { setChatNoLeidos(0); return }
     const checkChat = async () => {
       if (document.hidden) return // No consultar si la pestaña está oculta
       try {
@@ -238,9 +239,9 @@ export default function DashboardLayout() {
   const adminNav = []
 
   const adminGroups = [
-    ...(user?.mod_recipes || user?.mod_products || user?.mod_suppliers ? [{ type: 'single', item: { to: '/dashboard/market', logo: '/symbio-market.webp', icon: BookOpen, label: 'Symbio Market' } }] : []),
     { type: 'single', item: { to: '/dashboard', icon: LayoutDashboard, label: t('dashboard'), end: true } },
     { type: 'single', item: { to: '/cookinup-ai', logo: '/cookinup-ai-logo.png', icon: ChefHat, label: "Cookin'Up AI" } },
+    { type: 'single', item: { to: '/dashboard/market', logo: '/symbio-market.webp', icon: BookOpen, label: 'Symbio Market' } },
     ...(user?.mod_recipes ? [{
       label: 'Recetario', icon: BookOpen, defaultOpen: true,
       items: [
@@ -284,21 +285,19 @@ export default function DashboardLayout() {
         { to: '#', icon: ClipboardCheck, label: 'Módulo APPCC', dimmed: true },
       ]
     },
-    // CHAT - disponible para Symbio One y Enterprise (no cocineros)
-    ...(['empresa_basic','empresa_premium'].includes(user?.plan_code) ? [{
-      label: 'Comunicación', icon: MessageCircle,
-      items: [
-        { to: '/dashboard/chat', icon: MessageCircle, label: 'Chat del equipo', badge: chatNoLeidos > 0 ? chatNoLeidos : null },
-      ]
+    ...(isDemo || ['empresa_basic','empresa_premium'].includes(user?.plan_code) ? [{
+      type: 'single', item: { to: '/dashboard/chat', icon: MessageCircle, label: 'Chat del equipo', badge: chatNoLeidos > 0 ? chatNoLeidos : null },
     }] : []),
-    ...(user?.mod_clients ? [{
+    {
       label: 'Administración', icon: Building2,
       items: [
-        { to: isStaff ? '#' : '/dashboard/restaurants', icon: Building2, label: t('restaurants'), dimmed: isStaff },
-        { to: isStaff ? '#' : '/dashboard/clients', icon: UserCheck, label: t('clients'), dimmed: isStaff },
-        ...(!isStaff ? [{ to: '/dashboard/users', icon: Users, label: t('users') }] : []),
+        ...(user?.mod_clients ? [
+          { to: isStaff ? '#' : '/dashboard/restaurants', icon: Building2, label: t('restaurants'), dimmed: isStaff },
+          { to: isStaff ? '#' : '/dashboard/clients', icon: UserCheck, label: t('clients'), dimmed: isStaff },
+        ] : []),
+        { to: '/dashboard/users', icon: Users, label: t('users') },
       ]
-    }] : []),
+    },
     ...((['admin','management'].includes(user?.role)) ? [{
       label: 'Consultoría', icon: Briefcase,
       items: [

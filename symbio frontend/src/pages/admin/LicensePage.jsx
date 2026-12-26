@@ -108,7 +108,7 @@ export default function LicensePage() {
 
       <section className="card space-y-3" aria-labelledby="my-license-market">
         <h2 id="my-license-market" className="font-bold flex items-center gap-2"><Store size={20} className="text-symbio-red" />Symbio Market · Estado actual</h2>
-        {market ? <>
+        {market?.blocked ? <p className="rounded-xl bg-symbio-beige p-4 text-sm">Acceso bloqueado por SuperAdmin. Contacta con <a className="underline" href="mailto:admin@cookinup.es">admin@cookinup.es</a> para solicitar la reactivación.</p> : market ? <>
           <Details items={[
             ['Acceso del administrador', !market.access.active_license ? 'No disponible · Sin licencia activa' : !market.access.available ? 'No disponible · Sin módulos compatibles' : !market.library && !market.community ? 'Sin espacios habilitados' : 'Disponible'],
             ['Biblioteca Cookin’Up', market.library ? 'Habilitada' : 'Deshabilitada'],

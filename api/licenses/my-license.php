@@ -55,8 +55,8 @@ if ($adminView) {
         $settings=MarketSettings::read($clientId);
         $access=MarketSettings::access($context,true);
         $details['market_current']=[
-            'library'=>$settings['library'], 'community'=>$settings['community'],
-            'can_publish_official'=>$access['active_license'] && $settings['editorial'] && $access['modules']!==[],
+            'library'=>$settings['library'], 'community'=>$settings['community'], 'blocked'=>$settings['blocked'],
+            'can_publish_official'=>!$settings['blocked'] && $access['active_license'] && $settings['editorial'] && $access['modules']!==[],
             'access'=>$access,
         ];
     } catch (PDOException $error) {

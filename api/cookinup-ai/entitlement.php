@@ -6,6 +6,7 @@ require_once __DIR__.'/AiEntitlement.php';
 header('Cache-Control: private, no-store');
 if (($_SERVER['REQUEST_METHOD']??'')!=='GET') Response::error('Método no permitido.',405);
 [$client,$id,$user]=AiEntitlement::actor();
+if (Auth::isDemoLicense($user)) Response::success(['enabled'=>false,'can_request_contract'=>false,'contract_active'=>false,'demo'=>true]);
 try {
     $e=AiEntitlement::get($client,$user);
     if (!$e) {

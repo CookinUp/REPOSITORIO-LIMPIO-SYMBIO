@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
 
-const fields = { library: 'Biblioteca', community: 'Comunidad', editorial: 'Permiso editorial' }
+const fields = { blocked: 'Bloquear Symbio Market para esta organización', library: 'Biblioteca', community: 'Comunidad', editorial: 'Permiso editorial' }
 
 export function marketSnapshot(raw) {
   try {
@@ -67,8 +67,9 @@ function MarketSettingsContent({ clientId, userId, edit = false, showEditorial =
       : data.assigned === false ? <p>Usuario sin cliente asignado. No aplica.</p>
       : <>
         <p className="text-gray-500">Preferencias de la organización. Son las mismas para todas sus licencias.</p>
+        {data.settings.blocked && <p className="rounded bg-amber-50 p-2 text-amber-900" role="status">Bloqueado por SuperAdmin. Las preferencias guardadas se conservan.</p>}
         <MarketPreferences settings={data.settings} editorial={showEditorial} />
-        <p><strong>{userId ? 'Acceso del usuario' : 'Licencia y módulos'}:</strong> {data.access.available ? 'Disponible' : 'No disponible'}.
+        <p><strong>{userId ? 'Acceso del usuario' : 'Licencia y módulos'}:</strong> {data.settings.blocked ? 'Bloqueado' : data.access.available ? 'Disponible' : 'No disponible'}.
           {' '}{!data.access.eligible_user ? 'El usuario no puede participar.' : !data.access.active_license ? 'Sin licencia activa.' : data.access.modules.length ? `Módulos: ${data.access.modules.join(', ')}.` : 'Sin módulos compatibles.'}</p>
         <p className="text-gray-500">Los espacios dependen de las preferencias; publicar requiere el rol y los permisos correspondientes.</p>
         {edit && data.editable && draft && <fieldset className="border-t pt-2 space-y-2" disabled={saving}>
@@ -76,6 +77,7 @@ function MarketSettingsContent({ clientId, userId, edit = false, showEditorial =
           {Object.entries(fields).map(([field, label]) => <label key={field} className="flex items-center gap-2">
             <input type="checkbox" checked={draft[field]} onChange={e => setDraft({ ...draft, [field]: e.target.checked })} /> {label}
           </label>)}
+          <p className="text-gray-500">Solo SuperAdmin puede levantar el bloqueo. No se borran publicaciones ni copias importadas.</p>
           {saveError && <p role="alert" className="text-red-700">{saveError}</p>}
           {conflict ? <button type="button" className="btn-secondary btn-sm" onClick={() => setAttempt(n => n + 1)}>Recargar configuración</button>
             : <button type="button" className="btn-secondary btn-sm" disabled={Object.keys(fields).every(key => draft[key] === data.settings[key])} onClick={save}>{saving ? 'Guardando…' : 'Guardar configuración de Market'}</button>}

@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/panel-access.php';
 $method=$_SERVER['REQUEST_METHOD'];
 if($method==='GET'){
-    $user=Auth::requireAdminOrSuperAdmin();
+    $user=requireUsersPanelAccess(true);
     if($user['role']==='superadmin'){
         $search=getParam('search','');$clientId=getParam('clientId','');$role=getParam('role','');$page=max(1,(int)getParam('page',1));$limit=min(100,max(1,(int)getParam('limit',25)));$offset=($page-1)*$limit;
         $where="WHERE u.role!='superadmin'";$params=[];
@@ -17,11 +18,11 @@ if($method==='GET'){
         $users=Database::all("SELECT u.id,u.uuid,u.first_name,u.last_name,u.email,u.role,u.restaurant_id,u.is_active,u.email_verified,u.last_login_at,u.created_at,r.name as restaurant_name,(SELECT COUNT(*) FROM devices d WHERE d.user_id=u.id AND d.is_trusted=1) as device_count FROM users u LEFT JOIN restaurants r ON u.restaurant_id=r.id WHERE u.client_id=? AND u.role!='superadmin' ORDER BY u.role,u.first_name",[$clientId]);
         $license=Database::get('SELECT p.max_users FROM licenses l JOIN plans p ON l.plan_id=p.id WHERE l.client_id=? ORDER BY l.created_at DESC LIMIT 1',[$clientId]);
         $maxUsers=(int)($license['max_users']??1);
-        Response::success(['users'=>$users,'total'=>count($users),'maxUsers'=>$maxUsers,'canAddMore'=>$maxUsers===-1||count($users)<$maxUsers]);
+        Response::success(['users'=>$users,'total'=>count($users),'maxUsers'=>$maxUsers,'canAddMore'=>$maxUsers===-1||count($users)<$maxUsers,'readonly'=>($user['licenseStatus']??$user['license_status']??null)==='grace_period']);
     }
 }
 if($method==='POST'){
-    $user=Auth::requireAdmin();Auth::requireActiveLicense($user);Auth::blockIfReadOnly();
+    $user=requireUsersPanelAccess();Auth::requireActiveLicense($user);Auth::blockIfReadOnly($user);
     $body=getBody();$firstName=sanitize($body['firstName']??'');$lastName=sanitize($body['lastName']??'');$email=strtolower(trim($body['email']??''));$password=$body['password']??'';$role=sanitize($body['role']??'');$restaurantId=!empty($body['restaurantId'])?(int)$body['restaurantId']:null;$clientId=(int)($user['clientId']??$user['client_id']??0);
     if(!$firstName||!$lastName)Response::error('Nombre y apellido son requeridos',400);
     if(!$email)Response::error('Email o nombre de usuario requerido',400);
@@ -30,7 +31,7 @@ if($method==='POST'){
     $license=Database::get('SELECT p.max_users FROM licenses l JOIN plans p ON l.plan_id=p.id WHERE l.client_id=? ORDER BY l.created_at DESC LIMIT 1',[$clientId]);
     $currentCount=Database::get('SELECT COUNT(*) as cnt FROM users WHERE client_id=? AND is_active=1',[$clientId]);
     $maxUsers=(int)($license['max_users']??1);if($maxUsers!==-1&&(int)$currentCount['cnt']>=$maxUsers)Response::error("Has alcanzado el limite de $maxUsers usuarios.",403,'USER_LIMIT_REACHED');
-    // Para chef/staff el admin puede asignar un username simple (se convierte a user@local si no tiene @)
+    // Se permite un nombre de usuario simple (se convierte a user@local si no tiene @)
     if(strpos($email,'@')===false)$email=$email.'@local';
     $existing=Database::get('SELECT id FROM users WHERE email=?',[$email]);if($existing)Response::error('Este nombre de usuario ya existe',409);
     $passwordHash=password_hash($password,PASSWORD_BCRYPT,['cost'=>12]);$userUuid=generateUuid();

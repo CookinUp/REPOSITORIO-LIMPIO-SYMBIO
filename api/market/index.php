@@ -7,20 +7,33 @@ header('Cache-Control: private, no-store');
 $token=Auth::authenticate();
 $user=getUserWithLicense((int)$token['id']);
 $client=(int)($user['client_id']??0);$actor=(int)($user['id']??0);
-if(!$client||empty($user['is_active'])||$client!==(int)($token['clientId']??0)||($user['role']??'')==='superadmin'||($user['license_status']??'')!=='active')Response::forbidden('Market requiere una licencia activa de cliente.');
+if(!$client||empty($user['is_active'])||$client!==(int)($token['clientId']??0))Response::forbidden('Market requiere una cuenta de cliente activa.');
+if (!MarketSettings::allowsRole($user['role']??null)) Response::forbidden('Solo Admin, Management y Chef Ejecutivo pueden usar Symbio Market.');
+$action=$_GET['market_action']??'';$method=$_SERVER['REQUEST_METHOD'];
 try {$access=MarketSettings::read($client);}
 catch (PDOException $e) {error_log('[MARKET] No se pudo leer la configuración.');Response::error('Market no está disponible en este entorno.',503);}
-$community=$access['community'];$library=$access['library'];$admin=$user['role']==='admin';$editor=$admin&&!empty($access['editorial']);
-$preferences=['community'=>$community,'library'=>$library,'editor'=>$editor,'canEdit'=>$admin];
-$action=$_GET['market_action']??'';$method=$_SERVER['REQUEST_METHOD'];
+$community=$access['community'];$library=$access['library'];$canManagePreferences=$user['role']==='admin';$editor=$canManagePreferences&&$access['editorial'];
+$preferences=['community'=>$community,'library'=>$library,'editor'=>$editor,'canEdit'=>$canManagePreferences];
+$demo=Auth::isDemoLicense($user);
+$eligibleLicense=($user['license_status']??'')==='active';
+$hasModules=!empty($user['mod_products'])||!empty($user['mod_suppliers'])||!empty($user['mod_recipes']);
+$state=$demo?'demo':($access['blocked']?'blocked':(!$eligibleLicense?'inactive':(!$hasModules?'no_modules':'available')));
+if ($state!=='available') {
+    if ($action==='preferences' && $method==='GET') Response::success(['state'=>$state,'canEdit'=>false]);
+    if ($state==='blocked') Response::error(MarketSettings::BLOCK_MESSAGE,403,MarketSettings::BLOCK_CODE);
+    if ($state==='demo') Response::error('Symbio Market no está incluido en la licencia Demo.',403,'MARKET_DEMO');
+    Response::error('Symbio Market requiere una licencia activa y módulos compatibles.',403,'MARKET_NOT_AVAILABLE');
+}
+$preferences['state']='available';
 function marketAudit(?int $client,int $actor,int $id,int $version,string $action):void {
     MarketContent::insert('market_audit',['client_id'=>$client,'actor_id'=>$actor,'publication_id'=>$id,'version'=>$version,'action'=>$action]);
 }
 function marketVisibility(int $client,bool $community,bool $mine=false,bool $library=true):array {
     if($mine)return ['p.client_id=?',[$client]];
-    if(!$community)return [$library?"p.status='published' AND p.audience='official'":"1=0",[]];
+    $ownerAllowed='NOT EXISTS (SELECT 1 FROM market_access blocked_owner WHERE blocked_owner.client_id=p.client_id AND blocked_owner.superadmin_blocked=1)';
+    if(!$community)return [$library?"p.status='published' AND $ownerAllowed AND p.audience='official'":"1=0",[]];
     $official=$library?"p.audience='official' OR ":'';
-    return ["p.status='published' AND ({$official}(EXISTS (SELECT 1 FROM market_access owner_access WHERE owner_access.client_id=p.client_id AND owner_access.community_enabled=1) AND (p.audience='community' OR (p.audience='restricted' AND (p.client_id=? OR EXISTS (SELECT 1 FROM market_recipients mr WHERE mr.publication_id=p.id AND mr.client_id=?))))))",[$client,$client]];
+    return ["p.status='published' AND $ownerAllowed AND ({$official}(EXISTS (SELECT 1 FROM market_access owner_access WHERE owner_access.client_id=p.client_id AND owner_access.community_enabled=1) AND (p.audience='community' OR (p.audience='restricted' AND (p.client_id=? OR EXISTS (SELECT 1 FROM market_recipients mr WHERE mr.publication_id=p.id AND mr.client_id=?))))))",[$client,$client]];
 }
 function marketRead(int $id,int $client,bool $community,array $user,bool $lock=false,bool $library=true):array {
     [$scope,$params]=marketVisibility($client,$community,false,$library);
@@ -44,17 +57,17 @@ try {
     if($action==='preferences'){
         if($method==='GET')Response::success($preferences);
         if($method!=='POST')Response::error('Método no permitido.',405);
-        if(!$admin)MarketContent::fail('Solo el administrador del cliente puede cambiar la participación.',403);
+        if(!$canManagePreferences)MarketContent::fail('Solo el administrador del cliente puede cambiar la participación.',403);
         $body=getBody();
         if(!is_bool($body['community']??null)||!is_bool($body['library']??null))MarketContent::fail('Selecciona las opciones de participación y vuelve a guardar.');
         marketTxn(function()use($client,$body){
-            Database::get('SELECT id FROM clients WHERE id=? AND is_active=1 FOR UPDATE',[$client])??MarketContent::fail('Cuenta no disponible.',403);
+            MarketSettings::lockActiveClient($client);
             Database::run('INSERT INTO market_access (client_id,community_enabled,library_enabled) VALUES (?,?,?) ON DUPLICATE KEY UPDATE community_enabled=?,library_enabled=?',[$client,(int)$body['community'],(int)$body['library'],(int)$body['community'],(int)$body['library']]);
         });
         Response::success(array_replace($preferences,['community'=>$body['community'],'library'=>$body['library']]));
     }
     if($method==='GET'&&$action==='catalog'){
-        $mine=($_GET['space']??'')==='mine';if($mine&&!$admin)MarketContent::fail('Sin permisos.',403);
+        $mine=($_GET['space']??'')==='mine';
         [$scope,$params]=marketVisibility($client,$community,$mine,$library);
         $types=array_values(array_filter(array_keys(MarketContent::TYPES),static fn($t)=>MarketContent::permitted($user,$t)));
         $type=(string)($_GET['type']??'');if($type!==''){MarketContent::requireType($user,$type);$types=[$type];}
@@ -64,7 +77,7 @@ try {
         $after=max(0,(int)($_GET['after']??0));
         $items=$types?Database::all('SELECT p.id,p.kind,p.title,p.author_label,p.audience,p.status,p.current_version,(p.client_id=?) AS owned FROM market_publications p WHERE '.$scope.' AND p.kind IN ('.implode(',',array_fill(0,count($types),'?')).') AND p.id>? AND p.title LIKE ? ORDER BY p.id LIMIT 51',[$client,...$params,...$types,$after,'%'.$q.'%']):[];
         $more=count($items)>50;if($more)array_pop($items);
-        Response::success(['items'=>$items,'next'=>$more?(int)end($items)['id']:null,'community'=>$community,'library'=>$library,'admin'=>$admin,'editor'=>$editor,'types'=>array_values(array_filter(array_keys(MarketContent::TYPES),static fn($t)=>MarketContent::permitted($user,$t)))]);
+        Response::success(['items'=>$items,'next'=>$more?(int)end($items)['id']:null,'community'=>$community,'library'=>$library,'admin'=>true,'canManagePreferences'=>$canManagePreferences,'canWithdraw'=>$canManagePreferences,'editor'=>$editor,'types'=>array_values(array_filter(array_keys(MarketContent::TYPES),static fn($t)=>MarketContent::permitted($user,$t)))]);
     }
     if($method==='GET'&&$action==='official-managed'){
         if(!$editor)MarketContent::fail('Sin permisos.',403);
@@ -76,32 +89,30 @@ try {
         Response::success(['item'=>$item,'graph'=>$graph]);
     }
     if($method==='GET'&&$action==='recipients'){
-        if(!$admin||!$community)MarketContent::fail('Activa Comunidad desde Mi Perfil para elegir destinatarios.',403);
+        if(!$community)MarketContent::fail('Activa Comunidad desde Mi Perfil para elegir destinatarios.',403);
         $q=trim((string)($_GET['q']??''));if(mb_strlen($q)>100)MarketContent::fail('Búsqueda demasiado larga.');
         $offset=min(1000000,max(0,(int)($_GET['offset']??0)));
         $label="COALESCE(NULLIF(TRIM(c.nombre_comercial),''),NULLIF(TRIM(c.company_name),''))";
         $items=Database::all("SELECT c.id,$label AS name FROM market_access a JOIN clients c ON c.id=a.client_id
-            WHERE a.community_enabled=1 AND c.is_active=1 AND c.id<>? AND $label LIKE ?
+            WHERE a.community_enabled=1 AND a.superadmin_blocked=0 AND c.is_active=1 AND c.id<>? AND $label LIKE ?
             AND (SELECT l.status FROM licenses l WHERE l.client_id=c.id AND l.status NOT IN ('cancelled','expired') ORDER BY l.created_at DESC,l.id DESC LIMIT 1)='active'
             ORDER BY name,c.id LIMIT 51 OFFSET $offset",[$client,'%'.$q.'%']);
         $more=count($items)>50;if($more)array_pop($items);
         Response::success(['items'=>$items,'next'=>$more?$offset+50:null]);
     }
     if($method==='GET'&&$action==='sources'){
-        if(!$admin||(!$editor&&!$community))MarketContent::fail('Sin permisos.',403);
+        if(!$editor&&!$community)MarketContent::fail('Sin permisos.',403);
         $kind=(string)($_GET['type']??'');MarketContent::requireType($user,$kind);$table=MarketContent::type($kind)[0];
         $q=trim((string)($_GET['q']??''));if(mb_strlen($q)>100)MarketContent::fail('Búsqueda demasiado larga.');
         Response::success(['items'=>Database::all("SELECT id,name FROM $table WHERE client_id=? AND is_active=1 AND name LIKE ? ORDER BY name,id LIMIT 50",[$client,'%'.$q.'%'])]);
     }
     if($method==='GET'&&$action==='local'){
-        if(!$admin)MarketContent::fail('Sin permisos.',403);
         $kind=(string)($_GET['type']??'');if(!in_array($kind,['product','supplier','base'],true))MarketContent::fail('Tipo no autorizado.');
         MarketContent::requireType($user,$kind);$table=MarketContent::type($kind)[0];
         $q=trim((string)($_GET['q']??''));if(mb_strlen($q)>100)MarketContent::fail('Búsqueda demasiado larga.');
         Response::success(['items'=>Database::all("SELECT id,name FROM $table WHERE client_id=? AND is_active=1 AND name LIKE ? ORDER BY name,id LIMIT 40",[$client,'%'.$q.'%'])]);
     }
     if($method==='GET'&&$action==='drafts'){
-        if(!$admin)MarketContent::fail('Sin permisos.',403);
         [$scope,$params]=marketVisibility($client,$community,false,$library);
         $rows=Database::all("SELECT i.id,i.publication_id,i.version,i.request_key,p.title,p.kind,p.status AS publication_status FROM market_imports i LEFT JOIN market_publications p ON p.id=i.publication_id AND p.current_version=i.version AND ($scope) WHERE i.client_id=? AND i.status='draft' ORDER BY i.id DESC LIMIT 100",[...$params,$client]);
         foreach($rows as &$row) if($row['kind']!==null&&!MarketContent::permitted($user,$row['kind'])) {$row['kind']=$row['title']=$row['publication_status']=null;}
@@ -109,14 +120,13 @@ try {
         Response::success(['items'=>$rows]);
     }
     if($method!=='POST')Response::error('Método no permitido.',405);
-    if(!$admin)MarketContent::fail('Solo el administrador puede realizar esta acción.',403);
     if((int)($_SERVER['CONTENT_LENGTH']??0)>262144)MarketContent::fail('La solicitud supera el tamaño permitido.',413);
     $body=getBody();
     if(in_array($action,['review','publish'],true)){
         $kind=(string)($body['type']??'');$source=MarketContent::id($body['source']??null);$audience=(string)($body['audience']??'');
         if(!in_array($audience,['official','community','restricted'],true)||($audience==='official'?!$editor:!$community))MarketContent::fail('No tienes permiso para publicar en ese espacio.',403);
         $result=marketTxn(function()use($body,$action,$user,$kind,$source,$audience,$client,$actor){
-            Database::get('SELECT id FROM clients WHERE id=? AND is_active=1 FOR UPDATE',[$client])??MarketContent::fail('Cuenta no disponible.',403);
+            MarketSettings::lockActiveClient($client);
             $graph=MarketContent::snapshot($user,$kind,$source);
             MarketContent::checkPublicText($graph);
             $fingerprint=MarketContent::fingerprint($graph);
@@ -125,7 +135,7 @@ try {
             $recipients=$body['recipients']??[];if(!is_array($recipients)||count($recipients)>100)MarketContent::fail('Destinatarios no válidos.');
             $recipients=$audience==='restricted'?array_values(array_unique(array_map([MarketContent::class,'id'],$recipients))):[];
             if($audience==='restricted'&&!$recipients)MarketContent::fail('Selecciona al menos un destinatario habilitado.');
-            foreach($recipients as $r)if($r===$client||!Database::get('SELECT a.client_id FROM market_access a JOIN clients c ON c.id=a.client_id AND c.is_active=1 WHERE a.client_id=? AND a.community_enabled=1 AND (SELECT l.status FROM licenses l WHERE l.client_id=c.id AND l.status NOT IN (\'cancelled\',\'expired\') ORDER BY l.created_at DESC,l.id DESC LIMIT 1)=\'active\'',[$r]))MarketContent::fail('Uno o más destinatarios no están habilitados.');
+            foreach($recipients as $r)if($r===$client||!Database::get('SELECT a.client_id FROM market_access a JOIN clients c ON c.id=a.client_id AND c.is_active=1 WHERE a.client_id=? AND a.community_enabled=1 AND a.superadmin_blocked=0 AND (SELECT l.status FROM licenses l WHERE l.client_id=c.id AND l.status NOT IN (\'cancelled\',\'expired\') ORDER BY l.created_at DESC,l.id DESC LIMIT 1)=\'active\'',[$r]))MarketContent::fail('Uno o más destinatarios no están habilitados.');
             $title=$graph['nodes'][$graph['root']]['fields']['name'];
             $label=$audience==='official'?"Cookin’Up":trim((string)($body['author']??''));
             MarketContent::checkPublicText($label);
@@ -148,7 +158,9 @@ try {
         Response::success($result);
     }
     if($action==='withdraw'){
+        if (!$canManagePreferences) MarketContent::fail('Solo el administrador de la organización autora puede retirar la publicación.',403);
         marketTxn(function()use($body,$client,$actor,$user){
+            MarketSettings::lockActiveClient($client);
             $id=MarketContent::id($body['id']??null);$p=Database::get('SELECT * FROM market_publications WHERE id=? FOR UPDATE',[$id]);
             if(!$p||(int)$p['client_id']!==$client)MarketContent::fail('Publicación no disponible.',404);
             MarketContent::requireType($user,$p['kind']);
@@ -162,7 +174,7 @@ try {
         $request=(string)($body['request']??'');$choices=$body['choices']??[];
         if(!preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D',$request)||!is_array($choices)||count($choices)>1400)MarketContent::fail('Solicitud de importación no válida.');
         $response=marketTxn(function()use($body,$action,$client,$actor,$community,$library,$user,$id,$version,$request,$choices){
-            Database::get('SELECT id FROM clients WHERE id=? AND is_active=1 FOR UPDATE',[$client])??MarketContent::fail('Cuenta no disponible.',403);
+            MarketSettings::lockActiveClient($client);
             $old=Database::get('SELECT * FROM market_imports WHERE client_id=? AND request_key=? FOR UPDATE',[$client,$request]);
             if($old&&((int)$old['publication_id']!==$id||(int)$old['version']!==$version))MarketContent::fail('Esta solicitud corresponde a otra publicación o versión.',409);
             if(($old['status']??'')==='imported')return ['state'=>'imported','result'=>json_decode($old['result'],true,512,JSON_THROW_ON_ERROR)];
@@ -187,5 +199,5 @@ try {
         Response::success($response);
     }
     Response::notFound('Acción no disponible.');
-}catch(DomainException $e){$code=(int)$e->getCode();Response::error($e->getMessage(),in_array($code,[400,403,404,409,413,422],true)?$code:422);}
+}catch(DomainException $e){$code=(int)$e->getCode();Response::error($e->getMessage(),in_array($code,[400,403,404,409,413,422],true)?$code:422,$e->getMessage()===MarketSettings::BLOCK_MESSAGE?MarketSettings::BLOCK_CODE:'');}
 catch(Throwable $e){error_log('[MARKET] '.get_class($e).': '.$e->getMessage());Response::error('No se pudo completar la operación. No se han aplicado cambios parciales.',500);}

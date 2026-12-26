@@ -1,7 +1,8 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/panel-access.php';
 $method=$_SERVER['REQUEST_METHOD'];
-$me=Auth::requireAdmin();Auth::requireActiveLicense($me);
+$me=requireUsersPanelAccess();Auth::requireActiveLicense($me);
 $id=(int)($_GET['id']??0);if(!$id)Response::error('ID de usuario requerido',400);
 $clientId=(int)$me['clientId'];
 
@@ -10,12 +11,13 @@ $target=Database::get('SELECT * FROM users WHERE id=? AND client_id=? AND role!=
 if(!$target)Response::notFound('Usuario no encontrado');
 
 if($method==='GET'){
+    $target=array_intersect_key($target,array_flip(['id','uuid','first_name','last_name','email','role','restaurant_id','is_active','last_login_at']));
     $target['devices']=(int)(Database::get('SELECT COUNT(*) as cnt FROM devices WHERE user_id=? AND is_trusted=1',[$id])['cnt']??0);
     Response::success(['user'=>$target]);
 }
 
 if($method==='PUT'){
-    Auth::blockIfReadOnly();
+    Auth::blockIfReadOnly($me);
     $body=getBody();
     $firstName=sanitize($body['firstName']??$target['first_name']);
     $lastName=sanitize($body['lastName']??$target['last_name']);
@@ -23,8 +25,9 @@ if($method==='PUT'){
     $restaurantId=isset($body['restaurantId'])&&$body['restaurantId']!==''?(int)$body['restaurantId']:null;
     $isActive=isset($body['isActive'])?(int)$body['isActive']:(int)$target['is_active'];
 
-    // Admin no puede cambiar su propio rol
-    if($id===$me['id'])Response::error('No puedes editar tu propio usuario',403);
+    if ($target['role']==='admin') Response::forbidden('No puedes editar al administrador principal.');
+    // No se puede editar el propio usuario desde este panel.
+    if($id===(int)$me['id'])Response::error('No puedes editar tu propio usuario',403);
     if(!in_array($role,['chef_ejecutivo','management','chef','staff']))Response::error('Rol no permitido',400);
 
     Database::run('UPDATE users SET first_name=?,last_name=?,role=?,restaurant_id=?,is_active=?,updated_at=NOW() WHERE id=?',
@@ -43,8 +46,8 @@ if($method==='PUT'){
 if($method==='DELETE'){
     // hard=1 elimina definitivamente de la BD
     $hard=(int)($_GET['hard']??0);
-    Auth::blockIfReadOnly();
-    if($id===$me['id'])Response::error('No puedes eliminarte a ti mismo',403);
+    Auth::blockIfReadOnly($me);
+    if($id===(int)$me['id'])Response::error('No puedes eliminarte a ti mismo',403);
     if($target['role']==='admin')Response::error('No puedes eliminar al administrador principal',403);
     if($hard){
         if((int)$target['is_active']===1)Response::error('Desactiva el usuario antes de eliminarlo definitivamente',409);

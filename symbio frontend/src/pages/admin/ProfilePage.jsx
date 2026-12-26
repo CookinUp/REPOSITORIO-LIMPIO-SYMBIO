@@ -17,6 +17,9 @@ export default function ProfilePage() {
   const [exportLoading, setExportLoading] = useState(false)
   const [preflight, setPreflight] = useState(null)
   const [deleteForm, setDeleteForm] = useState({ confirmation: '', currentPassword: '', reason: '', comment: '' })
+  const [profileRestaurants, setProfileRestaurants] = useState(null)
+  const [restaurantError, setRestaurantError] = useState(false)
+  const [restaurantRetry, setRestaurantRetry] = useState(0)
   const [licenseInfo, setLicenseInfo] = useState(null)
   const [demoDaysLeft, setDemoDaysLeft] = useState(null)
   const [plans, setPlans] = useState([])
@@ -60,6 +63,16 @@ export default function ProfilePage() {
       })
     })
   }, [])
+
+  useEffect(() => {
+    if (user?.role !== 'admin') return
+    const controller = new AbortController()
+    setRestaurantError(false)
+    api.get('/users/profile', { params: { section: 'restaurants' }, signal: controller.signal }).then(({data}) => {
+      if (!controller.signal.aborted) setProfileRestaurants(data.restaurants ?? [])
+    }).catch(() => { if (!controller.signal.aborted) setRestaurantError(true) })
+    return () => controller.abort()
+  }, [user?.id, user?.role, restaurantRetry])
 
   useEffect(() => {
     api.get('/licenses/my-license').then(r => {
@@ -312,6 +325,14 @@ export default function ProfilePage() {
           <button type="button" onClick={openActivation} className="btn-primary lg:flex-shrink-0"><Rocket size={16}/>Solicitar activación</button>
         </div>
       </div>}
+
+      {user?.role === 'admin' && <section className="card space-y-3" aria-label="Restaurantes de tu organización">
+        <h2 className="font-bold text-lg">Restaurantes de tu organización</h2>
+        {restaurantError ? <p role="alert">No se pudieron cargar los restaurantes. <button type="button" className="underline" onClick={() => setRestaurantRetry(n => n + 1)}>Reintentar</button></p> : !profileRestaurants ? <p role="status">Cargando restaurantes…</p> : profileRestaurants.length === 0 ? <p>No hay restaurantes guardados.</p> : profileRestaurants.map(r => <article key={r.id} className="rounded-xl bg-symbio-beige p-4 space-y-2">
+          <h3 className="font-semibold">{r.name}</h3>
+          <dl className="grid sm:grid-cols-2 gap-2 text-sm">{[['Dirección',r.address],['Ciudad',r.city],['Teléfono',r.phone],['Email de contacto',r.email]].map(([label,value]) => <div key={label}><dt className="text-gray-500">{label}</dt><dd className="break-words">{value || 'No indicado'}</dd></div>)}</dl>
+        </article>)}
+      </section>}
 
       {/* Cambiar contraseña */}
       <div className="card">

@@ -6,12 +6,16 @@ final class AiEntitlement {
     public static function actor(): array {
         $auth=Auth::authenticate(); $id=(int)($auth['id']??0); $u=getUserWithLicense($id);
         $client=(int)($u['client_id']??0);
-        if (!$u || $client<1 || $client!==(int)($auth['clientId']??0) || ($u['role']??'')==='superadmin' || ($u['role']??'')!==($auth['role']??'')) Response::forbidden('El Importador Inteligente no está disponible para esta cuenta.');
+        if (!$u || $client<1 || $client!==(int)($auth['clientId']??0) || !self::allowsRole($u) || ($u['role']??'')!==($auth['role']??'')) Response::forbidden('El Importador Inteligente no está disponible para esta cuenta.');
         return [$client,$id,$u];
     }
+    private static function allowsRole(array $user): bool {
+        return in_array($user['role']??null,['admin','management','chef_ejecutivo'],true);
+    }
     public static function get(int $client,array $user): ?array {
+        if (!self::allowsRole($user) || Auth::isDemoLicense($user)) return null;
         $enabled=defined('COOKINUP_AI_IMPORT_ENABLED') ? COOKINUP_AI_IMPORT_ENABLED : getenv('COOKINUP_AI_IMPORT_ENABLED');
-        if (!in_array($enabled,[true,1,'1'],true) || !in_array($user['license_status']??null,['active','demo'],true)) return null;
+        if (!in_array($enabled,[true,1,'1'],true) || !in_array($user['license_status']??null,['active'],true)) return null;
         $e=Database::get('SELECT status,monthly_limit,daily_limit,concurrency_limit,starts_on,ends_on FROM ai_entitlements WHERE client_id=?',[$client]);
         if (!$e && $client===1) return ['monthly_limit'=>200,'daily_limit'=>30,'concurrency_limit'=>2];
         if (!$e || $e['status']!=='active') return null;
@@ -35,7 +39,7 @@ final class AiEntitlement {
         try {
             if (!Database::get('SELECT id FROM clients WHERE id=? AND is_active=1 FOR UPDATE',[$client])) throw new RuntimeException('Cliente no disponible.',403);
             $actor=getUserWithLicense($user); // Releer licencia principal dentro del bloqueo.
-            $e=$actor && (int)$actor['client_id']===$client && ($actor['role']??'')!=='superadmin' ? self::get($client,$actor) : null;
+            $e=$actor && !empty($actor['is_active']) && (int)$actor['client_id']===$client ? self::get($client,$actor) : null;
             if (!$e) { self::rejected($client,$user,$id,$source); Database::commit(); throw new RuntimeException('El Importador Inteligente no está disponible para esta cuenta.',403); }
             Database::run("UPDATE ai_interpretation_steps SET state='failed',updated_at=UTC_TIMESTAMP() WHERE client_id=? AND state='running' AND updated_at<DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE)",[$client]);
             Database::run("UPDATE ai_interpretations SET state='failed',updated_at=UTC_TIMESTAMP() WHERE client_id=? AND state='reserved' AND updated_at<DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE)",[$client]);

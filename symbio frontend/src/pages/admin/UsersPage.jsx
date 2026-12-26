@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Plus, Edit2, Trash2, X, Eye, EyeOff, Save, Users, Building2, Shield } from 'lucide-react'
+import { Plus, Edit2, Trash2, X, Eye, EyeOff, Save, Users, Building2, Shield, Lock } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import api from '../../utils/api'
 import useAuthStore from '../../hooks/useAuthStore'
 
+const MANAGER_ROLES = ['admin', 'chef_ejecutivo', 'management']
+const ADMIN_ROLE = { label: 'Admin', desc: 'Cuenta principal. Puede gestionar el equipo de su organización; este panel no permite asignar ni modificar este rol.' }
+
 const ROLES = [
-  { value: 'chef_ejecutivo', label: 'Chef Ejecutivo', desc: 'Mismos permisos administrativos que Admin' },
-  { value: 'management', label: 'Management', desc: 'Mismos permisos administrativos que Admin' },
-  { value: 'chef', label: 'Chef / Jefe de cocina', desc: 'Puede crear y editar recetas, fichas y cartas de su restaurante' },
-  { value: 'staff', label: 'Staff', desc: 'Solo lectura: puede ver recetas y usar la calculadora' },
+  { value: 'chef_ejecutivo', label: 'Chef Ejecutivo', desc: 'Puede gestionar usuarios de su organización con los permisos de la licencia' },
+  { value: 'management', label: 'Management', desc: 'Puede gestionar usuarios de su organización con los permisos de la licencia' },
+  { value: 'chef', label: 'Chef / Jefe de cocina', desc: 'Accede a las funciones de cocina que le correspondan. No puede consultar ni gestionar el listado de usuarios.' },
+  { value: 'staff', label: 'Staff', desc: 'Accede a las funciones de consulta que le correspondan. No puede consultar ni gestionar el listado de usuarios.' },
 ]
 
 const ROLE_BADGE = {
@@ -21,8 +24,11 @@ const ROLE_LABEL = {
 
 export default function UsersPage() {
   const { user: me } = useAuthStore()
-  const isSA = me?.role === 'superadmin'
-  const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm()
+  const canView = MANAGER_ROLES.includes(me?.role)
+  const [serverReadOnly, setServerReadOnly] = useState(false)
+  const canManage = canView && !serverReadOnly && (me?.licenseStatus ?? me?.license_status) !== 'grace_period'
+  const targetAllowed = u => canManage && u.role !== 'admin' && Number(u.id) !== Number(me?.id)
+  const { register, handleSubmit, reset, formState: { errors } } = useForm()
   const [users, setUsers] = useState([])
   const [meta, setMeta] = useState({ maxUsers: 0, canAddMore: true })
   const [restaurants, setRestaurants] = useState([])
@@ -31,14 +37,17 @@ export default function UsersPage() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
 
-  const loadUsers = async () => {
+  const loadUsers = async (signal) => {
+    if (!canView) return
     setLoading(true)
     try {
-      const r = await api.get('/users/')
+      const r = await api.get('/users/', { signal })
+      if (signal?.aborted) return
+      setServerReadOnly(r.data.readonly === true)
       setUsers(r.data.users || [])
       setMeta({ maxUsers: r.data.maxUsers || 0, canAddMore: r.data.canAddMore !== false })
-    } catch { toast.error('Error cargando usuarios') }
-    finally { setLoading(false) }
+    } catch { if (!signal?.aborted) { setUsers([]); toast.error('Error cargando usuarios') } }
+    finally { if (!signal?.aborted) setLoading(false) }
   }
 
   const loadRestaurants = async () => {
@@ -48,15 +57,24 @@ export default function UsersPage() {
     } catch {}
   }
 
-  useEffect(() => { loadUsers(); if (!isSA) loadRestaurants() }, [])
+  useEffect(() => {
+    setUsers([]); setModal(null); setServerReadOnly(false)
+    if (!canView) return
+    const controller = new AbortController()
+    loadUsers(controller.signal)
+    return () => controller.abort()
+  }, [canView, me?.id, me?.role])
+  useEffect(() => { if (canManage && modal) loadRestaurants() }, [canManage, modal])
 
   const openCreate = () => {
+    if (!canManage || !meta.canAddMore) return
     reset({ role: 'chef', isActive: true })
     setShowPwd(false)
     setModal('create')
   }
 
   const openEdit = (u) => {
+    if (!targetAllowed(u)) return
     reset({
       firstName: u.first_name,
       lastName: u.last_name,
@@ -71,6 +89,7 @@ export default function UsersPage() {
   }
 
   const onSubmit = async (data) => {
+    if (!canManage || !modal || (modal !== 'create' && !targetAllowed(modal))) return
     setSaving(true)
     try {
       if (modal === 'create') {
@@ -87,6 +106,7 @@ export default function UsersPage() {
   }
 
   const deleteUser = async (u) => {
+    if (!targetAllowed(u)) return
     const opciones = `¿Qué quieres hacer con ${u.first_name} ${u.last_name}?\n\nOK = Desactivar (puede reactivarse)\nCancelar = No hacer nada`
     if (!confirm(opciones)) return
     try {
@@ -97,6 +117,7 @@ export default function UsersPage() {
   }
 
   const hardDeleteUser = async (u) => {
+    if (!targetAllowed(u) || Number(u.is_active) === 1) return
     if (!confirm(`⚠️ ELIMINAR DEFINITIVAMENTE\n\n¿Eliminar a ${u.first_name} ${u.last_name} (${u.email}) de la base de datos?\n\nEsta acción NO se puede deshacer.`)) return
     try {
       await api.delete(`/users/${u.id}?hard=1`)
@@ -113,30 +134,31 @@ export default function UsersPage() {
         <div>
           <h1 className="text-2xl font-bold text-symbio-black flex items-center gap-2"><Users size={22} className="text-symbio-red" />Usuarios</h1>
           <p className="text-gray-500 text-sm mt-0.5">
-            {users.length} usuarios{!isSA && meta.maxUsers > 0 ? ` · máx. ${meta.maxUsers}` : ''}
+            {canView ? `${users.length} usuarios${meta.maxUsers > 0 ? ` · máx. ${meta.maxUsers}` : ''}` : 'Acceso restringido'}
           </p>
         </div>
-        {!isSA && meta.canAddMore && (
+        {canManage && meta.canAddMore && (
           <button onClick={openCreate} className="btn-primary"><Plus size={16} />Nuevo usuario</button>
         )}
       </div>
 
       {/* Info roles */}
-      {!isSA && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-700 flex items-start gap-2">
           <Shield size={14} className="mt-0.5 flex-shrink-0" />
           <div>
-            <strong>Roles disponibles:</strong> Chef (puede crear/editar recetas y fichas de su restaurante) · Staff (solo lectura: calculadora y consulta de recetas)
+            <strong>Roles y permisos</strong>
+            <ul className="mt-1 space-y-1">{[ADMIN_ROLE, ...ROLES].map(role => <li key={role.label}><strong>{role.label}:</strong> {role.desc}</li>)}</ul>
           </div>
         </div>
-      )}
 
       {/* Tabla */}
-      <div className="card p-0 overflow-hidden">
+      {!canView && <div className="card flex items-start gap-3" role="status"><Lock size={18} className="text-symbio-red shrink-0" /><div><p className="font-semibold">Listado y acciones bloqueados</p><p className="text-sm text-gray-500">Solo Admin, Chef Ejecutivo y Management pueden consultar y gestionar usuarios.</p></div></div>}
+      {canView && !canManage && <p className="card text-sm" role="status">Solo lectura: las acciones de gestión no están disponibles.</p>}
+      {canView && <div className="card p-0 overflow-auto">
         {loading ? (
           <div className="flex justify-center py-10"><div className="spinner w-7 h-7" /></div>
         ) : users.length === 0 ? (
-          <div className="text-center py-10 text-gray-400"><Users size={36} className="mx-auto mb-2 opacity-30" /><p className="text-sm">Sin usuarios. Crea el primero.</p></div>
+          <div className="text-center py-10 text-gray-400"><Users size={36} className="mx-auto mb-2 opacity-30" /><p className="text-sm">{canManage ? 'Sin usuarios. Crea el primero.' : 'Sin usuarios.'}</p></div>
         ) : (
           <table className="table">
             <thead>
@@ -147,7 +169,7 @@ export default function UsersPage() {
                 <th>Restaurante</th>
                 <th>Estado</th>
                 <th>Último acceso</th>
-                {!isSA && <th>Acciones</th>}
+                {canManage && <th>Acciones</th>}
               </tr>
             </thead>
             <tbody>
@@ -163,14 +185,14 @@ export default function UsersPage() {
                     </span>
                   </td>
                   <td className="text-gray-400 text-xs">{u.last_login_at ? new Date(u.last_login_at).toLocaleDateString('es-ES') : 'Nunca'}</td>
-                  {!isSA && (
+                  {canManage && (
                     <td>
                       <div className="flex items-center gap-1">
-                        {u.role !== 'admin' && (
+                        {targetAllowed(u) && (
                           <>
                             <button onClick={() => openEdit(u)} className="p-1.5 text-gray-400 hover:text-symbio-red rounded" title="Editar"><Edit2 size={13} /></button>
                             <button onClick={() => deleteUser(u)} className="p-1.5 text-gray-400 hover:text-orange-500 rounded" title="Desactivar usuario"><Trash2 size={13} /></button>
-                            <button onClick={() => hardDeleteUser(u)} className="p-1.5 text-gray-400 hover:text-red-700 rounded" title="Eliminar definitivamente"><Trash2 size={13} color="#dc2626" /></button>
+                            <button onClick={() => hardDeleteUser(u)} disabled={Number(u.is_active) === 1} className="p-1.5 text-gray-400 hover:text-red-700 rounded" title="Eliminar definitivamente"><Trash2 size={13} color="#dc2626" /></button>
                           </>
                         )}
                       </div>
@@ -181,10 +203,10 @@ export default function UsersPage() {
             </tbody>
           </table>
         )}
-      </div>
+      </div>}
 
       {/* Modal crear/editar */}
-      {modal !== null && (
+      {canManage && modal !== null && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-symbio-lg w-full max-w-lg">
             <div className="flex items-center justify-between p-5 border-b">
@@ -210,7 +232,7 @@ export default function UsersPage() {
                   type="text" autoComplete="username" readOnly={isEditing}
                   className={`input-field ${errors.email ? 'input-error' : ''} ${isEditing ? 'bg-gray-50 text-gray-500' : ''}`}
                   placeholder="email@dominio.com o nombre_usuario" />
-                {!isEditing && <p className="text-xs text-gray-400 mt-1">Para chef/staff puedes usar un nombre de usuario simple (ej: "juan_cocina")</p>}
+                {!isEditing && <p className="text-xs text-gray-400 mt-1">Puedes usar un nombre de usuario simple (ej: "juan_cocina")</p>}
                 {errors.email && <p className="error-msg">{errors.email.message}</p>}
               </div>
 

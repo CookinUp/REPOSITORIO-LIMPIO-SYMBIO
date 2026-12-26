@@ -2,6 +2,9 @@
 require_once __DIR__.'/../config/bootstrap.php';
 $method=$_SERVER['REQUEST_METHOD'];
 $user=Auth::authenticate();Auth::requireActiveLicense($user);
+$current=getUserWithLicense((int)$user['id']);
+if (!$current || (int)($current['client_id']??0)!==(int)($user['clientId']??0)) Response::forbidden('Chat no disponible.');
+if (Auth::isDemoLicense($current)) Response::error('Chat no está incluido en la licencia Demo.',403,'CHAT_DEMO');
 $clientId=(int)(($user['clientId']??$user['client_id']??0)??0);
 $restaurantId=(int)($user['restaurantId']??0);
 $isAdmin=in_array($user['role'],['admin','management','chef_ejecutivo','superadmin']);

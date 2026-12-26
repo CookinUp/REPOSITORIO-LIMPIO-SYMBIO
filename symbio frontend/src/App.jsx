@@ -44,6 +44,7 @@ import SuperAdminUsers from './pages/superadmin/SuperAdminUsers'
 import SuperAdminGastos from './pages/superadmin/SuperAdminGastos'
 import SuperAdminBalance from './pages/superadmin/SuperAdminBalance'
 import SuperAdminContratos from './pages/superadmin/SuperAdminContratos'
+import ModuleRoleGate from './components/shared/ModuleRoleGate'
 import CookinUpAIPage from './pages/cookinup-ai/CookinUpAIPage'
 import CookinUpAIAdminPage from './pages/cookinup-ai/CookinUpAIAdminPage'
 import IntelligentImporterPage, { useImporterEntitlement } from './pages/cookinup-ai/IntelligentImporterPage'
@@ -86,6 +87,7 @@ function CookinUpAITenant() {
 export default function App() {
   const { init } = useAuthStore()
   const [showOnboarding, setShowOnboarding] = useState(false)
+  const [onboardingStep, setOnboardingStep] = useState(0)
   const [onboardingChecked, setOnboardingChecked] = useState(false)
 
   useEffect(() => { init() }, [])
@@ -93,16 +95,16 @@ export default function App() {
   // Verificar si el nuevo admin necesita onboarding
   const { user, isAuthenticated } = useAuthStore()
   useEffect(() => {
-    if (!isAuthenticated || !user || user.role === 'superadmin' || onboardingChecked) return
+    if (!isAuthenticated || !user || user.role !== 'admin' || onboardingChecked) return
     setOnboardingChecked(true)
     api.get('/onboarding/status')
-      .then(r => { if (r.data.show || r.data.show_onboarding) setShowOnboarding(true) })
+      .then(r => { if (r.data.show || r.data.show_onboarding) { setOnboardingStep(r.data.step > 1 ? Math.min(5, r.data.step) : 0); setShowOnboarding(true) } })
       .catch(() => {})
   }, [isAuthenticated, user, onboardingChecked])
 
   return (
     <>
-      {showOnboarding && <OnboardingWizard onComplete={() => setShowOnboarding(false)} />}
+      {showOnboarding && <OnboardingWizard initialStep={onboardingStep} onComplete={() => setShowOnboarding(false)} />}
       <CookieBanner />
       <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -124,7 +126,7 @@ export default function App() {
       </Route>
       <Route path="/dashboard" element={<PrivateRoute roles={["admin","chef","staff","chef_ejecutivo","management"]}><DashboardLayout /></PrivateRoute>}>
         <Route index element={<HomePage />} />
-        <Route path="market" element={<MarketPage />} />
+        <Route path="market" element={<ModuleRoleGate title="Symbio Market"><MarketPage /></ModuleRoleGate>} />
         <Route path="suppliers" element={<SuppliersPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="base-recipes" element={<BaseRecipesPage />} />
@@ -132,7 +134,7 @@ export default function App() {
         <Route path="calculadora" element={<CalculadoraRecetasPage />} />
         <Route path="albaran" element={<Navigate to="/cookinup-ai/productsync" replace />} />
         <Route path="cartas" element={<CartasPage />} />
-        <Route path="chat" element={<ChatPage />} />
+        <Route path="chat" element={<ModuleRoleGate title="Chat" restrictRole={false}><ChatPage /></ModuleRoleGate>} />
         <Route path="menus" element={<MenusPage />} />
         <Route path="operativas" element={<OperativasPage />} />
         <Route path="appcc-registros" element={<APPCCRegistrosPage />}>
@@ -150,9 +152,9 @@ export default function App() {
         <Route path="consultoria" element={<ConsultoriaPage />} />
       </Route>
       <Route path="/cookinup-ai" element={<PrivateRoute roles={["superadmin","admin","chef","staff","chef_ejecutivo","management"]}><DashboardLayout /></PrivateRoute>}>
-        <Route index element={user?.role === 'superadmin' ? <CookinUpAIAdminPage /> : <CookinUpAITenant />} />
-        <Route path="importador-inteligente" element={<IntelligentImporterPage />} />
-        <Route path="productsync" element={<ProductSyncPage />} />
+        <Route index element={user?.role === 'superadmin' ? <CookinUpAIAdminPage /> : <ModuleRoleGate title="Cookin’Up AI"><CookinUpAITenant /></ModuleRoleGate>} />
+        <Route path="importador-inteligente" element={<ModuleRoleGate title="Cookin’Up AI" allowSuperAdmin><IntelligentImporterPage /></ModuleRoleGate>} />
+        <Route path="productsync" element={<ModuleRoleGate title="Cookin’Up AI" allowSuperAdmin><ProductSyncPage /></ModuleRoleGate>} />
       </Route>
       <Route path="/" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />
       <Route path="*" element={<Navigate to={useAuthStore.getState().user?.role === 'superadmin' ? '/superadmin' : '/dashboard'} replace />} />

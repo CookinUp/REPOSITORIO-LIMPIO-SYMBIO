@@ -29,10 +29,10 @@ try {
         Response::success(['assigned' => true, 'settings' => MarketSettings::read($clientId), 'access' => $access, 'editable' => !$byUser && !empty($client['is_active'])]);
     }
     $body = getBody();
-    foreach (['library', 'community', 'editorial'] as $key) {
+    foreach (['library', 'community', 'editorial', 'blocked'] as $key) {
         if (!is_bool($body[$key] ?? null) || !is_bool($body['previous'][$key] ?? null)) Response::error('Selección de Market no válida.', 422);
     }
-    $settings = array_intersect_key($body, array_flip(['library', 'community', 'editorial']));
+    $settings = array_intersect_key($body, array_flip(['library', 'community', 'editorial', 'blocked']));
     Database::beginTransaction();
     try {
         $locked = Database::get('SELECT id, is_active FROM clients WHERE id=? FOR UPDATE', [$clientId]);
@@ -40,8 +40,8 @@ try {
         $current = MarketSettings::read($clientId);
         if ($current != $body['previous']) throw new DomainException('La configuración cambió. Vuelve a cargarla antes de guardar.', 409);
         if ($current != $settings) {
-            $values = [(int)$settings['library'], (int)$settings['community'], (int)$settings['editorial']];
-            Database::run('INSERT INTO market_access (client_id,library_enabled,community_enabled,editorial) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE library_enabled=?,community_enabled=?,editorial=?', [$clientId,...$values,...$values]);
+            $values = [(int)$settings['library'], (int)$settings['community'], (int)$settings['editorial'], (int)$settings['blocked']];
+            Database::run('INSERT INTO market_access (client_id,library_enabled,community_enabled,editorial,superadmin_blocked) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE library_enabled=?,community_enabled=?,editorial=?,superadmin_blocked=?', [$clientId,...$values,...$values]);
             Database::run('INSERT INTO activity_log (user_id,client_id,action,entity_type,entity_id,details,ip_address) VALUES (?,?,?,?,?,?,?)',
                 [(int)$actor['id'],$clientId,'market_settings_update','market_access',$clientId,json_encode(['before'=>$current,'after'=>$settings],JSON_THROW_ON_ERROR),getClientIp()]);
         }

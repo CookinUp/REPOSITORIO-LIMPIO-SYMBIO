@@ -13,16 +13,18 @@ const STEPS = [
   { id: 5, label: '¡Listo!', icon: CheckCircle },
 ]
 
-export default function OnboardingWizard({ onComplete }) {
+export default function OnboardingWizard({ onComplete, initialStep = 0 }) {
   const { user } = useAuthStore()
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(initialStep)
   const [saving, setSaving] = useState(false)
   const [productOption, setProductOption] = useState(null)
   const [copying, setCopying] = useState(false)
   const [copyProgress, setCopyProgress] = useState({ processed: 0, total: 0 })
 
   // Formulario empresa
-  const [empresa, setEmpresa] = useState({ company_name: '', tax_id: '', address: '', city: '', postal_code: '', phone: '', email: '', website: '' })
+  const [empresa, setEmpresa] = useState({ company_name: '', nombre_comercial: '', tax_id: '', address: '', city: '', province: '', postal_code: '', country: '', phone: '', email: '', website: '' })
+  const [companyLoad, setCompanyLoad] = useState('loading')
+  const [reloadCompany, setReloadCompany] = useState(0)
   const [savingEmpresa, setSavingEmpresa] = useState(false)
   const [empresaSaved, setEmpresaSaved] = useState(false)
 
@@ -46,24 +48,43 @@ export default function OnboardingWizard({ onComplete }) {
     }
   }, [step])
 
+  useEffect(() => {
+    const ctrl = new AbortController()
+    setCompanyLoad('loading')
+    api.get('/users/profile', { signal: ctrl.signal }).then(({ data }) => {
+      if (ctrl.signal.aborted) return
+      if (!data.client) { setCompanyLoad('error'); return }
+      setEmpresa(current => Object.fromEntries(Object.keys(current).map(key => [key, data.client[key] ?? ''])))
+      setCompanyLoad('ready')
+    }).catch(() => { if (!ctrl.signal.aborted) setCompanyLoad('error') })
+    return () => ctrl.abort()
+  }, [reloadCompany])
+
+  const updateCompany = (key, value) => {
+    setEmpresa(current => ({ ...current, [key]: value }))
+    setEmpresaSaved(false)
+  }
+
   const saveStep = async (stepKey) => {
-    try { await api.post('/onboarding/save', { action: 'complete_step', step: stepKey }) } catch (e) {}
+    try { await api.post('/onboarding/save', { action: 'complete_step', step: stepKey }); return true }
+    catch (e) { toast.error(e.response?.data?.error || 'No se pudo guardar el progreso'); return false }
   }
 
   const handleSaveEmpresa = async () => {
-    if (!empresa.company_name.trim()) { toast.error('El nombre de empresa es obligatorio'); return }
+    if (companyLoad !== 'ready' || savingEmpresa) return false
+    if (!empresa.company_name.trim()) { toast.error('El nombre de empresa es obligatorio'); return false }
     setSavingEmpresa(true)
     try {
-      
-      toast.success('Datos de empresa guardados ✅')
+      await api.post('/onboarding/save', { action: 'save_company', company: empresa })
+      toast.success('Datos de empresa guardados')
       setEmpresaSaved(true)
-    } catch (e) {
-      toast.error(e.response?.data?.error || 'Error al guardar')
-    } finally { setSavingEmpresa(false) }
+      return true
+    } catch (e) { toast.error(e.response?.data?.error || 'Error al guardar'); return false }
+    finally { setSavingEmpresa(false) }
   }
 
   const handleSaveRestaurante = async () => {
-    if (!restaurante.name.trim()) { toast.error('El nombre del restaurante es obligatorio'); return }
+    if (!restaurante.name.trim()) { toast.error('El nombre del restaurante es obligatorio'); return false }
     setSavingRest(true)
     try {
       await api.post('/restaurants', {
@@ -77,6 +98,7 @@ export default function OnboardingWizard({ onComplete }) {
       setRestSaved(true)
       // Recargar restaurantes para el paso de usuarios
       api.get('/restaurants?limit=50').then(r => setRestaurants(r.data.restaurants || [])).catch(() => {})
+      return true
     } catch (e) {
       const msg = e.response?.data?.error || 'Error al crear restaurante'
       const code = e.response?.data?.code || ''
@@ -85,6 +107,7 @@ export default function OnboardingWizard({ onComplete }) {
       } else {
         toast.error(msg)
       }
+      return false
     } finally { setSavingRest(false) }
   }
 
@@ -148,11 +171,15 @@ export default function OnboardingWizard({ onComplete }) {
   }
 
   const handleNext = async () => {
-    if (step === 1) await saveStep('step_empresa')
-    if (step === 2) await saveStep('step_restaurante')
-    if (step === 3) await saveStep('step_productos')
-    if (step === 4) await saveStep('step_usuario')
-    setStep(s => s + 1)
+    if (saving || savingEmpresa || savingRest) return
+    setSaving(true)
+    try {
+      if (step === 1 && !empresaSaved && !(await handleSaveEmpresa())) return
+      if (step === 2 && !restSaved && !restLimitReached && Object.values(restaurante).some(value => value.trim()) && !(await handleSaveRestaurante())) return
+      const key = ['','step_empresa','step_restaurante','step_productos','step_usuario'][step]
+      if (key && !(await saveStep(key))) return
+      setStep(current => current + 1)
+    } finally { setSaving(false) }
   }
 
   const handleSkip = async () => {
@@ -250,38 +277,17 @@ export default function OnboardingWizard({ onComplete }) {
                 <h2 className="text-xl font-bold flex items-center gap-2"><Building2 size={20} className="text-symbio-red" /> Datos de tu empresa</h2>
                 <p className="text-sm text-gray-500 mt-1">Esta información aparecerá en tus documentos y PDFs.</p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className={labelCls}>Nombre de empresa / Razón social *</label>
-                  <input className={inputCls} placeholder="Ej: Restaurante El Olivo S.L." value={empresa.company_name} onChange={e=>setEmpresa(f=>({...f,company_name:e.target.value}))} />
-                </div>
-                <div>
-                  <label className={labelCls}>NIF / CIF</label>
-                  <input className={inputCls} placeholder="B12345678" value={empresa.tax_id} onChange={e=>setEmpresa(f=>({...f,tax_id:e.target.value}))} />
-                </div>
-                <div>
-                  <label className={labelCls}>Teléfono</label>
-                  <input className={inputCls} placeholder="+34 600 000 000" value={empresa.phone} onChange={e=>setEmpresa(f=>({...f,phone:e.target.value}))} />
-                </div>
-                <div className="col-span-2">
-                  <label className={labelCls}>Dirección</label>
-                  <input className={inputCls} placeholder="Calle, número..." value={empresa.address} onChange={e=>setEmpresa(f=>({...f,address:e.target.value}))} />
-                </div>
-                <div>
-                  <label className={labelCls}>Ciudad</label>
-                  <input className={inputCls} placeholder="Madrid" value={empresa.city} onChange={e=>setEmpresa(f=>({...f,city:e.target.value}))} />
-                </div>
-                <div>
-                  <label className={labelCls}>Código postal</label>
-                  <input className={inputCls} placeholder="28001" value={empresa.postal_code} onChange={e=>setEmpresa(f=>({...f,postal_code:e.target.value}))} />
-                </div>
-                <div className="col-span-2">
-                  <label className={labelCls}>Web (opcional)</label>
-                  <input className={inputCls} placeholder="www.mirestaurante.com" value={empresa.website} onChange={e=>setEmpresa(f=>({...f,website:e.target.value}))} />
-                </div>
-              </div>
+              {companyLoad === 'loading' && <p role="status">Cargando datos de tu cuenta…</p>}
+              {companyLoad === 'error' && <p role="alert">No se pudieron cargar los datos de empresa. <button type="button" className="underline" onClick={() => setReloadCompany(n => n + 1)}>Reintentar</button></p>}
+              <fieldset disabled={companyLoad !== 'ready' || savingEmpresa} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  ['company_name','Nombre de empresa / Razón social *'], ['nombre_comercial','Nombre comercial'], ['tax_id','NIF / CIF'],
+                  ['phone','Teléfono','tel'], ['email','Email de empresa','email'], ['address','Dirección'], ['city','Ciudad'],
+                  ['province','Provincia'], ['postal_code','Código postal'], ['country','País'], ['website','Web (opcional)'],
+                ].map(([key,label,type]) => <label key={key} className={labelCls}>{label}<input type={type || 'text'} className={inputCls} value={empresa[key]} onChange={e => updateCompany(key,e.target.value)} /></label>)}
+              </fieldset>
               <div className="flex items-center gap-3">
-                <button onClick={handleSaveEmpresa} disabled={savingEmpresa} className="btn-primary btn-sm">
+                <button onClick={handleSaveEmpresa} disabled={savingEmpresa || companyLoad !== 'ready'} className="btn-primary btn-sm">
                   {savingEmpresa ? 'Guardando...' : empresaSaved ? '✅ Guardado' : 'Guardar datos'}
                 </button>
                 {empresaSaved && <span className="text-green-600 text-xs font-semibold">Datos guardados correctamente</span>}
@@ -531,7 +537,7 @@ export default function OnboardingWizard({ onComplete }) {
           <div className="flex items-center gap-3">
             <span className="text-xs text-gray-400">Paso {step + 1} de {STEPS.length}</span>
             {step < 5 ? (
-              <button onClick={handleNext} className="btn-primary flex items-center gap-2">
+              <button onClick={handleNext} disabled={saving || savingEmpresa || savingRest || (step === 1 && companyLoad !== 'ready')} className="btn-primary flex items-center gap-2">
                 {step === 0 ? 'Empezar' : step === 4 ? 'Finalizar configuración' : 'Siguiente'}
                 <ArrowRight size={16} />
               </button>

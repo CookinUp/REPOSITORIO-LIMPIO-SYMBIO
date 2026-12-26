@@ -2,7 +2,7 @@
 require_once __DIR__.'/../config/bootstrap.php';
 if($_SERVER['REQUEST_METHOD']!=='GET')Response::error('Metodo no permitido',405);
 $user=Auth::authenticate();
-if($user['role']==='superadmin')Response::success(['show'=>false]);
+if(($user['role']??null)!=='admin')Response::success(['show'=>false]);
 $clientId=(int)(($user['clientId']??$user['client_id']??0)??0);
 if(!$clientId)Response::success(['show'=>false]);
 

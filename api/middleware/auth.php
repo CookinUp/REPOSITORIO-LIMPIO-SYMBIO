@@ -24,13 +24,16 @@ class Auth {
     public static function requireAdminOrSuperAdmin(): array {
         $user=self::authenticate();if(!in_array($user['role'],['admin','management','chef_ejecutivo','superadmin'],true))Response::forbidden('Se requiere rol de administrador');return $user;
     }
+    public static function isDemoLicense(?array $user): bool {
+        return ($user['license_status']??$user['licenseStatus']??null)==='demo' || ($user['plan_code']??$user['planCode']??null)==='demo';
+    }
     public static function requireActiveLicense(array $user): void {
         if($user['role']==='superadmin')Response::forbidden('SuperAdmin no tiene acceso a modulos de datos');
         $status=$user['licenseStatus']??$user['license_status']??null;
         if(in_array($status,['active','demo','grace_period']))return;
         Response::json(['error'=>'Tu licencia no esta activa.','code'=>'LICENSE_INACTIVE','status'=>$status],403);
     }
-    public static function blockIfReadOnly(array $user=null): void {
+    public static function blockIfReadOnly(?array $user=null): void {
         if($user===null)$user=self::authenticate();if($user['role']==='superadmin')return;
         $status=$user['licenseStatus']??$user['license_status']??null;
         if($status==='grace_period')Response::json(['error'=>'Tu licencia esta en periodo de gracia. Solo lectura.','code'=>'READ_ONLY_MODE'],403);

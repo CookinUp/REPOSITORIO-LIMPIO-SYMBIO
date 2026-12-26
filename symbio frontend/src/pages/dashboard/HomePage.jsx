@@ -79,7 +79,7 @@ export default function HomePage() {
   ]
 
   const settingsCards = [
-    { to: '/dashboard/users', icon: Users, label: 'Usuarios', desc: 'Gestión de equipo', color: 'bg-purple-500' },
+    { to: '/dashboard/users', icon: Users, label: 'Usuarios', desc: isAdmin ? 'Gestión de equipo' : 'Acceso restringido', color: 'bg-purple-500' },
     { to: '/dashboard/devices', icon: Smartphone, label: 'Dispositivos', desc: 'Dispositivos conectados', color: 'bg-gray-500' },
     { to: '/dashboard/license', icon: CreditCard, label: 'Mi Licencia', desc: 'Plan y facturación', color: 'bg-blue-600' },
     { to: '/dashboard/profile', icon: User, label: 'Mi Perfil', desc: 'Datos personales', color: 'bg-teal-500' },
