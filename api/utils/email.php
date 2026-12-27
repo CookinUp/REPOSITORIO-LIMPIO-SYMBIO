@@ -133,6 +133,14 @@ class Email {
         ");
     }
 
+    public static function sendNewLicenseToSuperAdmin(string $company,string $contact,string $plan,string $status,int $licenseId): bool {
+        $safe=static fn(string $value): string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+        $url=$safe(rtrim(FRONTEND_URL,'/').'/superadmin/licenses');
+        return self::send('admin@cookinup.es', 'Nueva licencia SYMBIO #'.$licenseId,
+            '<h2>Nueva licencia registrada</h2><p>Empresa: '.$safe($company).'<br>Correo: '.$safe($contact)
+            .'<br>Plan: '.$safe($plan).'<br>Estado: '.$safe($status).'</p><div class="btn-wrap"><a class="btn" href="'.$url.'">Ver licencias en SuperAdmin</a></div>');
+    }
+
     public static function sendLicenseExpiringSoon(string $to, string $name, string $planName, string $expiryDate, int $daysLeft): bool {
         $url = rtrim(FRONTEND_URL,'/') . '/dashboard/license';
         return self::send($to, "Tu licencia SYMBIO vence en $daysLeft dias", "

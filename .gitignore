@@ -2,3 +2,15 @@ node_modules/
 dist/
 .env
 .env.local
+api.zip
+api/config/config.php
+**/error_log
+api/appcc-registros/debug-formacion.php
+api/appcc-registros/seed-registros.php
+api/appcc-registros/test.php
+api/appcc-registros/test2.php
+api/appcc/debug-pdf.php
+api/consultoria/presupuestos-debug.php
+api/cron/test-all-emails.php
+api/fichas/diag-fontSize.php
+api/fichas/diag-pdf.php

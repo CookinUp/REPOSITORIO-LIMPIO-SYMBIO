@@ -34,6 +34,7 @@ match(true){
     $resource==='licenses'&&is_numeric($action)&&$method==='DELETE'=>(function()use($action){$_GET['id']=$action;require __DIR__.'/licenses/delete.php';})(),
     $resource==='licenses'&&is_numeric($action)&&$method==='PUT'   =>(function()use($action){$_GET['id']=$action;require __DIR__.'/licenses/manage.php';})(),
     $resource==='licenses'                          =>require __DIR__.'/licenses/index.php',
+    $resource==='users'&&$action==='superadmin-create'&&count($segments)===2 =>require __DIR__.'/users/superadmin-create.php',
     $resource==='users'&&$action==='all'            =>require __DIR__.'/users/all.php',
     $resource==='users'&&$action==='my-devices'     =>(function()use($segments){if(isset($segments[2]))$_GET['deviceId']=$segments[2];require __DIR__.'/users/devices.php';})(),
     $resource==='users'&&$action==='change-password'=>require __DIR__.'/users/change-password.php',
