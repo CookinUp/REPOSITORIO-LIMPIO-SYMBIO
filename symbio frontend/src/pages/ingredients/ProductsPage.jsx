@@ -505,13 +505,13 @@ export default function ProductsPage() {
         <div className="card text-center py-16"><Package size={48} className="mx-auto text-gray-200 mb-4" /><p className="text-gray-500 font-medium">{filterType === 'own' ? 'No tienes productos propios todavía' : 'No se encontraron productos'}</p>{filterType === 'own' && isAdmin && <div className="flex gap-3 justify-center mt-4"><button onClick={() => setFilterType('global')} className="btn-outline btn-sm"><Globe size={14} />Ver catálogo global</button><button onClick={() => downloadFile('/api/products/template', 'plantilla_productos.csv')} className="btn-outline btn-sm"><Download size={14} />Plantilla</button><button onClick={openCreate} className="btn-primary btn-sm"><Plus size={14} />Crear producto</button></div>}</div>
       ) : (
         <div className="table-container"><table className="table">
-          <thead><tr><th>Nombre</th><th>Familia</th><th>Proveedor</th><th>Unidad</th><th>Coste real/ud</th><th>Conservación</th><th>Acciones</th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Familia</th><th>Proveedor</th><th>Formato unidad</th><th>Coste real/ud</th><th>Conservación</th><th>Acciones</th></tr></thead>
           <tbody>{products.map(p => (
             <tr key={p.id} className={isGlobal(p) ? 'bg-blue-50/30' : ''}>
               <td><div className="flex items-center gap-2"><span className="font-medium">{p.name}</span>{isGlobal(p) && <span className="badge-blue text-xs flex items-center gap-1"><Globe size={9} />Global</span>}{!!p.is_vegan && <Leaf size={13} className="text-green-500" title="Vegano" />}{!!p.is_semi_processed && <span className="badge-blue text-xs">Semi</span>}{p.allergen_count > 0 && <span className="badge-orange text-xs">{p.allergen_count} alérg.</span>}</div></td>
               <td className="text-gray-500 text-xs">{p.family_name || '—'}</td>
               <td className="text-gray-500 text-xs">{p.supplier_name || '—'}</td>
-              <td className="text-sm">{p.unit}</td>
+              <td className="text-sm">{p.format_unit?.trim() || '—'}</td>
               <td className="font-semibold text-sm text-green-700">{p.real_unit_cost ? `${parseFloat(p.real_unit_cost).toFixed(2)} €` : '—'}</td>
               <td className="text-xs text-gray-500">{p.conservation_name || '—'}</td>
               <td><div className="flex gap-1">{isGlobal(p) ? (isAdmin && <div className="flex items-center gap-1">
@@ -560,7 +560,7 @@ export default function ProductsPage() {
                       />
                     </div>
                     <div>
-                      <label className="label">Unidad de uso</label>
+                      <label className="label">Unidad de compra</label>
                       <input {...register('unit')} placeholder="kg, l, ud..." className="input-field" />
                     </div>
                     <div>

@@ -11,7 +11,7 @@ import { Search, X } from 'lucide-react'
  *   className: string
  *   nonFoodFamilyIds: array de legacy_id de familias non-food (ej: [44, 47])
  */
-export default function ProductSearch({ products = [], value, onChange, placeholder = 'Buscar producto...', className = '', nonFoodFamilyIds = [], initialName = '', onCreateProduct = null, onRemove = null }) {
+export default function ProductSearch({ products = [], value, onChange, placeholder = 'Buscar producto...', className = '', nonFoodFamilyIds = [], initialName = '', onCreateProduct = null, onRemove = null, displayUnit = product => product.unit }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(0)
@@ -103,7 +103,7 @@ export default function ProductSearch({ products = [], value, onChange, placehol
             >
               <span className="truncate flex-1">{p.name}</span>
               <div className="flex items-center gap-2 flex-shrink-0">
-                {p.unit && <span className={`text-xs ${i === highlighted ? 'text-red-100' : 'text-gray-400'}`}>{p.unit}</span>}
+                {displayUnit(p) && <span className={`text-xs ${i === highlighted ? 'text-red-100' : 'text-gray-400'}`}>{displayUnit(p)}</span>}
                 {p.real_unit_cost > 0 && <span className={`font-medium ${i === highlighted ? 'text-white' : 'text-green-700'}`}>{parseFloat(p.real_unit_cost).toFixed(2)} €</span>}
                 {nonFoodFamilyIds.includes(p.family_legacy_id) && <span className={`text-xs px-1 rounded ${i === highlighted ? 'bg-red-700 text-white' : 'bg-orange-100 text-orange-700'}`}>NF</span>}
               </div>

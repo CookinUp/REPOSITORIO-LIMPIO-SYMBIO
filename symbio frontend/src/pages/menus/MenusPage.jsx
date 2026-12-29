@@ -96,7 +96,7 @@ export default function MenusPage() {
 
 
   const openCreate = () => {
-    reset({ ivaAlimentacion: 10, ivaBebidas: 21, costeIngresoComida: 21, costeIngresoBebida: 50, descuento: 0, nPersonas: 1, esCatering: false, estadoEvento: 'activo', estadoPresupuesto: 'borrador' })
+    reset({ pvpDeseadoIva: '', ivaAlimentacion: 10, ivaBebidas: 21, costeIngresoComida: 21, costeIngresoBebida: 50, descuento: 0, nPersonas: 1, esCatering: false, estadoEvento: 'activo', estadoPresupuesto: 'borrador' })
     setAlergias('')
     setSelectedBC('')
     setCopa({ bebida: '', costeBebida: 0, aperitivoNombre: '', costeAperitivo: 0 })
@@ -135,7 +135,8 @@ export default function MenusPage() {
         datosAdicionales: d.datos_adicionales || '',
         estadoEvento: d.estado_evento || 'activo',
         estadoPresupuesto: d.estado_presupuesto || 'borrador',
-        pvpRecomendado: d.pvp_recomendado || 0
+        pvpRecomendado: d.pvp_recomendado || 0,
+        pvpDeseadoIva: d.pvp_deseado_iva ?? ''
       })
       if (d.copa) setCopa({ bebida: d.copa.bebida || '', costeBebida: d.copa.coste_bebida || 0, aperitivoNombre: d.copa.aperitivo_nombre || '', costeAperitivo: d.copa.coste_aperitivo || 0 })
       setAlergias(d.alergias_restricciones || '')
@@ -337,30 +338,20 @@ export default function MenusPage() {
     window.open(`/api/menus/recetario-pdf/${modal.id}?token=${encodeURIComponent(token || '')}&_=${Date.now()}`, '_blank', 'noopener,noreferrer')
   }
 
-  // Cálculos valoración
-  const calcs = (() => {
-    if (!menuDetail) return {}
-    const comp = menuDetail.composicion || []
-    const c = menuDetail.copa || {}
-    const costeComidaCopa = parseFloat(c.coste_aperitivo || 0)
-    const costeBebidaCopa = parseFloat(c.coste_bebida || 0)
-    const costeComidaMenu = comp.reduce((s, x) => s + parseFloat(x.coste_pax || 0), 0)
-    const totalComida = costeComidaMenu // Copa solo tiene bebida, aperitivos van en composición
-    const asignBebidas = parseFloat(menuDetail.asignacion_bebidas || 0)
-    const totalBebida = costeBebidaCopa + asignBebidas
-    const pctComida = parseFloat(menuDetail.coste_ingreso_comida || 21)
-    const pctBebida = parseFloat(menuDetail.coste_ingreso_bebida || 50)
-    const precioComida = pctComida > 0 ? totalComida / (pctComida / 100) : 0
-    const precioBebida = pctBebida > 0 ? totalBebida / (pctBebida / 100) : 0
-    const ivaComida = parseFloat(menuDetail.iva_alimentacion || 10)
-    const ivaBebida = parseFloat(menuDetail.iva_bebidas || 21)
-    const pvpComida = precioComida * (1 + ivaComida / 100)
-    const pvpBebida = precioBebida * (1 + ivaBebida / 100)
-    const totalPvp = pvpComida + pvpBebida
-    const descuento = parseFloat(menuDetail.descuento || 0)
-    const pvpRecomendado = totalPvp * (1 - descuento / 100)
-    return { costeComidaCopa, costeBebidaCopa, costeComidaMenu, totalComida, asignBebidas, totalBebida, pctComida, pctBebida, precioComida, precioBebida, ivaComida, ivaBebida, pvpComida, pvpBebida, totalPvp, descuento, pvpRecomendado }
-  })()
+  const pricing = menuDetail?.pricing
+  const calcs = pricing ? {
+    costeComidaMenu: pricing.foodCost, totalComida: pricing.foodCost, costeBebidaCopa: pricing.welcomeCost,
+    totalBebida: pricing.drinkCost, asignBebidas: pricing.assigned, pctComida: pricing.foodRatio, pctBebida: pricing.drinkRatio,
+    precioComida: pricing.foodNet, precioBebida: pricing.drinkNet, ivaComida: pricing.foodVat, ivaBebida: pricing.drinkVat,
+    pvpComida: pricing.foodGross, pvpBebida: pricing.drinkGross, descuento: pricing.discount, pvpRecomendado: pricing.recommended,
+  } : {}
+  const euro = value => value == null ? '—' : `${fmt2(value)} €`
+  const percent = value => value == null ? '—' : `${Number(value).toFixed(1)}%`
+  const ratingClass = { green: 'bg-green-100 text-green-700', yellow: 'bg-yellow-100 text-yellow-700', red: 'bg-red-100 text-red-700' }
+  const foodCosts = (value) => <div className="grid grid-cols-2 gap-2 text-center text-xs">
+    <div className="rounded-lg bg-gray-100 p-2"><p>Food cost objetivo</p><strong>{percent(value?.objective)}</strong></div>
+    <div className={`rounded-lg p-2 ${ratingClass[value?.rating] || 'bg-gray-100 text-gray-500'}`}><p>Food cost real</p><strong>{percent(value?.actual)}</strong></div>
+  </div>
 
   const totalPages = Math.ceil(total / limit)
 
@@ -402,11 +393,9 @@ export default function MenusPage() {
             const estadoPresupColor = m.estado_presupuesto === 'aceptado' ? 'bg-green-100 text-green-700' :
               m.estado_presupuesto === 'rechazado' ? 'bg-red-100 text-red-700' :
               m.estado_presupuesto === 'enviado' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500';
-            const pvp = m.pvp_recomendado ? parseFloat(m.pvp_recomendado) : 0;
-            const fcRatio = m.coste_ingreso_comida ? parseFloat(m.coste_ingreso_comida) : 0;
-            const coste = pvp > 0 && fcRatio > 0 ? (pvp * fcRatio / 100) : 0;
-            const fc = fcRatio > 0 ? fcRatio.toFixed(1) : null;
-            const total = pvp * (m.n_personas || 0);
+            const pvp = m.pricing?.desired;
+            const coste = m.pricing?.cost;
+            const total = m.pricing?.eventTotal;
             return (
               <div key={m.id} className="card card-hover p-4 flex flex-col gap-3">
                 {/* Cabecera */}
@@ -455,24 +444,20 @@ export default function MenusPage() {
                 {/* KPIs económicos */}
                 <div className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 gap-2">
                   <div className="text-center">
-                    <p className="text-xs text-gray-400">PVP/pax</p>
-                    <p className="font-bold text-symbio-red text-sm">{pvp > 0 ? `${pvp.toFixed(2)} €` : '—'}</p>
+                    <p className="text-xs text-gray-400">PVP/pax · IVA incluido</p>
+                    <p className="font-bold text-symbio-red text-sm">{pvp == null ? 'Precio deseado no indicado' : euro(pvp)}</p>
                   </div>
                   <div className="text-center">
                     <p className="text-xs text-gray-400">Coste/pax</p>
-                    <p className="font-semibold text-sm">{coste > 0 ? `${coste.toFixed(2)} €` : '—'}</p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-xs text-gray-400">Food cost</p>
-                    <p className={`font-semibold text-sm ${fc && parseFloat(fc) > 35 ? 'text-red-600' : 'text-green-600'}`}>
-                      {fc ? `${fc}%` : '—'}
-                    </p>
+                    <p className="font-semibold text-sm">{euro(coste)}</p>
                   </div>
                   <div className="text-center">
                     <p className="text-xs text-gray-400">Total</p>
-                    <p className="font-bold text-sm">{total > 0 ? `${total.toFixed(0)} €` : '—'}</p>
+                    <p className="font-bold text-sm">{euro(total)}</p>
                   </div>
                 </div>
+
+                {foodCosts(m.pricing)}
 
                 {/* Acciones */}
                 <div className="flex items-center justify-end gap-2 pt-1 border-t border-gray-100">
@@ -596,6 +581,7 @@ export default function MenusPage() {
                             <div><label className="label text-xs">IVA alimentación (%)</label><input {...register('ivaAlimentacion')} type="number" step="0.1" className="input-field" /></div>
                             <div><label className="label text-xs">IVA bebidas (%)</label><input {...register('ivaBebidas')} type="number" step="0.1" className="input-field" /></div>
                             <div><label className="label text-xs">Descuento (%)</label><input {...register('descuento')} type="number" step="0.1" min="0" max="100" className="input-field" /></div>
+                            <label className="label text-xs">Precio deseado IVA incluido (€/persona)<input {...register('pvpDeseadoIva')} type="number" min="0" max="9999999999.99" step="0.01" className="input-field" /></label>
                           </div>
                         </div>
                         <div className="flex gap-3 pt-4 border-t">
@@ -790,14 +776,16 @@ export default function MenusPage() {
                       </div>
                       {/* Totalización */}
                       <div className="bg-symbio-beige rounded-xl p-4 grid grid-cols-3 gap-4 text-center">
-                        <div><p className="text-xs text-gray-500">Total PVP</p><p className="text-2xl font-bold">{fmt2(calcs.totalPvp)} €</p></div>
-                        <div><p className="text-xs text-gray-500">Descuento</p><p className="text-2xl font-bold">{calcs.descuento}%</p></div>
+                        <div><p className="text-xs text-gray-500">Precio deseado · IVA incluido</p><p className="text-xl font-bold">{pricing?.desired == null ? 'Precio deseado no indicado' : euro(pricing.desired)}</p></div>
+                        <div><p className="text-xs text-gray-500">Descuento del recomendado</p><p className="text-2xl font-bold">{calcs.descuento}%</p></div>
                         <div className="bg-symbio-red rounded-xl p-3"><p className="text-xs text-red-100">PVP Recomendado</p><p className="text-2xl font-bold text-white">{fmt2(calcs.pvpRecomendado)} €</p></div>
                       </div>
                       <div className="bg-gray-900 rounded-xl p-4 grid grid-cols-2 gap-4 text-center">
-                        <div><p className="text-xs text-gray-400">Total evento ({menuDetail.n_personas} pax)</p><p className="text-2xl font-bold text-white">{fmt2(calcs.pvpRecomendado * (menuDetail.n_personas || 1))} €</p></div>
-                        <div><p className="text-xs text-gray-400">Food cost total comida</p><p className="text-2xl font-bold text-green-400">{calcs.precioComida > 0 ? fmt2(calcs.pctComida) : '—'}%</p></div>
+                        <div><p className="text-xs text-gray-400">Total evento ({menuDetail.n_personas} pax)</p><p className="text-2xl font-bold text-white">{euro(pricing?.eventTotal)}</p></div>
+                        <div><p className="text-xs text-gray-400">Precio deseado sin IVA / pax</p><p className="text-2xl font-bold text-white">{euro(pricing?.desiredNet)}</p></div>
                       </div>
+                      {foodCosts(pricing)}
+                      <p className="text-xs text-gray-500">Comparación sobre precios sin IVA. Recomendado sin IVA: {euro(pricing?.recommendedNet)}.</p>
                       <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs text-gray-500">
                         <p className="font-semibold text-gray-700 mb-1">📌 Historial de costes</p>
                         <p>Los costes se actualizan automáticamente desde las fichas técnicas. Para fijar el coste de presupuesto, guarda los datos del menú — el sistema registrará el PVP en ese momento.</p>
@@ -957,12 +945,12 @@ export default function MenusPage() {
                           <div className="bg-symbio-beige rounded-xl p-4 flex justify-between items-center">
                             <div>
                               <p className="text-xs text-gray-500">Precio por persona</p>
-                              <p className="text-2xl font-bold text-symbio-red">{fmt2(menuDetail.pvp_recomendado || 0)} €</p>
+                              <p className="text-2xl font-bold text-symbio-red">{pricing?.desired == null ? 'Precio deseado no indicado' : euro(pricing.desired)}</p>
                               <p className="text-xs text-gray-400">IVA incluido</p>
                             </div>
                             <div className="text-right">
                               <p className="text-xs text-gray-500">Total evento</p>
-                              <p className="text-xl font-bold">{fmt2((menuDetail.pvp_recomendado || 0) * (menuDetail.n_personas || 1))} €</p>
+                              <p className="text-xl font-bold">{euro(pricing?.eventTotal)}</p>
                             </div>
                           </div>
                           {/* Notas */}
@@ -1034,11 +1022,11 @@ export default function MenusPage() {
                       <div className="bg-symbio-beige rounded-xl p-3 flex justify-between items-center">
                         <div>
                           <p className="text-xs text-gray-500">PVP actual</p>
-                          <p className="text-xl font-bold text-symbio-red">{fmt2(menuDetail.pvp_recomendado || 0)} €/pax</p>
+                          <p className="text-xl font-bold text-symbio-red">{pricing?.desired == null ? 'Precio deseado no indicado' : euro(pricing.desired)}/pax</p>
                         </div>
                         <div className="text-right">
                           <p className="text-xs text-gray-500">Total evento</p>
-                          <p className="text-lg font-bold">{fmt2((menuDetail.pvp_recomendado || 0) * (menuDetail.n_personas || 1))} €</p>
+                          <p className="text-lg font-bold">{euro(pricing?.eventTotal)}</p>
                         </div>
                       </div>
                       {/* Lista de snapshots */}

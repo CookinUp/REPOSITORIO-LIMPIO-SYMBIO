@@ -351,7 +351,7 @@ export default function BaseRecipesPage() {
           if (prod) {
             const uc2 = parseFloat(prod.real_unit_cost) || 0
             const gross2 = waste > 0 ? qty / (1 - waste / 100) : qty
-            updated[i] = { ...updated[i], unitCost: uc2, unit: prod.unit || ing.unit, cost: parseFloat((gross2 * uc2).toFixed(2)), ingredientName: prod.name, subRecipeId: '' }
+            updated[i] = { ...updated[i], unitCost: uc2, unit: prod.format_unit?.trim() || '', cost: parseFloat((gross2 * uc2).toFixed(2)), ingredientName: prod.name, subRecipeId: '' }
           }
         }
         if (field === 'subRecipeId' && val) {
@@ -368,7 +368,7 @@ export default function BaseRecipesPage() {
           if (prod) {
             const uc2 = parseFloat(prod.real_unit_cost) || 0
             const gross2 = waste > 0 ? qty / (1 - waste / 100) : qty
-            updated[i] = { ...updated[i], unitCost: uc2, unit: prod.unit || ing.unit, cost: parseFloat((gross2 * uc2).toFixed(2)), ingredientName: prod.name, subRecipeId: '' }
+            updated[i] = { ...updated[i], unitCost: uc2, unit: prod.format_unit?.trim() || '', cost: parseFloat((gross2 * uc2).toFixed(2)), ingredientName: prod.name, subRecipeId: '' }
           }
         }
         // Auto-calcular nonFoodCost desde ingredientes NF
@@ -665,9 +665,9 @@ export default function BaseRecipesPage() {
                                   {ing._type === 'subrecipe' ? (
                                     <ProductSearch products={(meta.sub_recipes||[]).map(r=>({id:r.id,name:r.name,unit:r.net_unit,real_unit_cost:r.net_cost_per_unit}))} value={ing.subRecipeId} onChange={id=>updateIngredient(idx,'subRecipeId',id)} placeholder="Buscar subreceta..." />
                                   ) : ing._type === 'nonfood' ? (
-                                    <ProductSearch products={products.filter(p=>NON_FOOD_FAMILIES.includes(parseInt(p.family_legacy_id)))} value={ing.productId} onChange={id=>updateIngredient(idx,'productId',id)} placeholder="Buscar NF..." onCreateProduct={handleCreateProduct} onRemove={() => setIngredients(prev => prev.filter((_, i) => i !== idx))} />
+                                    <ProductSearch products={products.filter(p=>NON_FOOD_FAMILIES.includes(parseInt(p.family_legacy_id)))} value={ing.productId} displayUnit={p => p.format_unit?.trim()} onChange={id=>updateIngredient(idx,'productId',id)} placeholder="Buscar NF..." onCreateProduct={handleCreateProduct} onRemove={() => setIngredients(prev => prev.filter((_, i) => i !== idx))} />
                                   ) : (
-                                    <ProductSearch products={products} value={ing.productId} onChange={id=>updateIngredient(idx,'productId',id)} placeholder="Buscar producto..." onCreateProduct={handleCreateProduct} onRemove={() => setIngredients(prev => prev.filter((_, i) => i !== idx))} />
+                                    <ProductSearch products={products} value={ing.productId} displayUnit={p => p.format_unit?.trim()} onChange={id=>updateIngredient(idx,'productId',id)} placeholder="Buscar producto..." onCreateProduct={handleCreateProduct} onRemove={() => setIngredients(prev => prev.filter((_, i) => i !== idx))} />
                                   )}
                                 </td>
                                 <td><input type="number" step="0.001" value={ing.quantity} onChange={e=>updateIngredient(idx,'quantity',e.target.value)} className="input-field text-sm py-1.5 text-right w-full" /></td>
@@ -691,7 +691,7 @@ export default function BaseRecipesPage() {
                                 {canEdit && <button type="button" onClick={()=>removeIngredient(idx)} className="text-red-400 hover:text-red-600 p-0.5"><X size={13} /></button>}
                               </div>
                               <div className="w-full" style={{fontSize:'11px','--ps-truncate':'normal'}}>
-                                {ing._type === 'subrecipe' ? <ProductSearch products={(meta.sub_recipes||[]).map(r=>({id:r.id,name:r.name,unit:r.net_unit,real_unit_cost:r.net_cost_per_unit}))} value={ing.subRecipeId} onChange={id=>updateIngredient(idx,'subRecipeId',id)} placeholder="Buscar subreceta..." /> : ing._type === 'nonfood' ? <ProductSearch products={products.filter(p=>NON_FOOD_FAMILIES.includes(parseInt(p.family_legacy_id)))} value={ing.productId} onChange={id=>updateIngredient(idx,'productId',id)} placeholder="Buscar Non-Food..." onCreateProduct={handleCreateProduct} onRemove={() => setIngredients(prev => prev.filter((_, i) => i !== idx))} /> : <ProductSearch products={products} value={ing.productId} onChange={id=>updateIngredient(idx,'productId',id)} placeholder="Buscar producto..." onCreateProduct={handleCreateProduct} onRemove={() => setIngredients(prev => prev.filter((_, i) => i !== idx))} />}
+                                {ing._type === 'subrecipe' ? <ProductSearch products={(meta.sub_recipes||[]).map(r=>({id:r.id,name:r.name,unit:r.net_unit,real_unit_cost:r.net_cost_per_unit}))} value={ing.subRecipeId} onChange={id=>updateIngredient(idx,'subRecipeId',id)} placeholder="Buscar subreceta..." /> : ing._type === 'nonfood' ? <ProductSearch products={products.filter(p=>NON_FOOD_FAMILIES.includes(parseInt(p.family_legacy_id)))} value={ing.productId} displayUnit={p => p.format_unit?.trim()} onChange={id=>updateIngredient(idx,'productId',id)} placeholder="Buscar Non-Food..." onCreateProduct={handleCreateProduct} onRemove={() => setIngredients(prev => prev.filter((_, i) => i !== idx))} /> : <ProductSearch products={products} value={ing.productId} displayUnit={p => p.format_unit?.trim()} onChange={id=>updateIngredient(idx,'productId',id)} placeholder="Buscar producto..." onCreateProduct={handleCreateProduct} onRemove={() => setIngredients(prev => prev.filter((_, i) => i !== idx))} />}
                               </div>
                             </div>
                             <div className="flex gap-1 items-end w-full">

@@ -1,8 +1,8 @@
 const CACHE_PREFIX = 'symbio-prod-market-';
-const CACHE_NAME = `${CACHE_PREFIX}demo-onboarding-index-CFR4_ph1`;
+const CACHE_NAME = `${CACHE_PREFIX}demo-onboarding-index-CA6fMggq`;
 const SHELL = '/index.html';
 const STATIC_ASSETS = [
-  '/assets/index-CFR4_ph1.js',
+  '/assets/index-CA6fMggq.js',
   '/assets/index-fSBpf0EZ.css',
   '/manifest.json',
   '/symbio-market.webp',

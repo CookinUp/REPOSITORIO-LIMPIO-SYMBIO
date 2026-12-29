@@ -13,7 +13,7 @@ if($isSA){
 }
 // Productos con family_legacy_id para detectar non-food (familias 44 y 47)
 if($isSA){
-    $products=Database::all('SELECT p.id,p.name,p.unit,p.real_unit_cost,p.is_semi_processed,p.family_id,pf.legacy_id as family_legacy_id FROM products p LEFT JOIN product_families pf ON p.family_id=pf.id WHERE p.is_active=1 ORDER BY p.name',[]);
+    $products=Database::all('SELECT p.id,p.name,p.unit,p.format_unit,p.real_unit_cost,p.is_semi_processed,p.family_id,pf.legacy_id as family_legacy_id FROM products p LEFT JOIN product_families pf ON p.family_id=pf.id WHERE p.is_active=1 ORDER BY p.name',[]);
 }else{
     $products=Database::all('SELECT p.id,p.name,p.unit,p.format_unit,p.real_unit_cost,p.is_semi_processed,p.family_id,pf.legacy_id as family_legacy_id FROM products p LEFT JOIN product_families pf ON p.family_id=pf.id WHERE p.client_id=? AND p.is_active=1 ORDER BY p.name',[$clientId]);
 }

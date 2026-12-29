@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/menu-pricing.php';
 $method=$_SERVER['REQUEST_METHOD'];$user=Auth::authenticate();Auth::requireActiveLicense($user);
 $id=(int)($_GET['id']??0);if(!$id)Response::error('ID de menú requerido',400);
 $clientId=(int)($user['clientId']??0);$isSA=$user['role']==='superadmin';
@@ -22,6 +23,7 @@ function getMenu(int $id, int $clientId, bool $isSA): ?array {
     unset($item);
     $menu['composicion']=$composicion;
     $menu['copa']=Database::get('SELECT * FROM menu_copa_bienvenida WHERE menu_id=? LIMIT 1',[$id]);
+    $menu['pricing']=menuPricing($menu,array_reduce($composicion,static fn($sum,$item)=>$sum+(float)($item['cost_per_portion']??0),0.0),(float)($menu['copa']['coste_bebida']??0));
     return $menu;
 }
 
@@ -39,9 +41,9 @@ if($method==='PUT'){
     if(!$menu)Response::notFound('Menú no encontrado');
     $body=getBody();
     if(!empty($body['guardarSnapshot'])){
-        $current=getMenu($id,$clientId,$isSA);if(!$current)Response::notFound('Menu no encontrado');$composition=$current['composicion']??[];$foodCost=array_reduce($composition,fn($sum,$item)=>$sum+(float)($item['coste_pax']??0),0.0);$welcome=$current['copa']??[];$drinkCost=(float)($welcome['coste_bebida']??0)+(float)($current['asignacion_bebidas']??0);$snapshot=['fecha'=>date(DATE_ATOM),'nota'=>sanitize($body['notaSnapshot']??''),'usuario'=>trim(($user['firstName']??$user['first_name']??'').' '.($user['lastName']??$user['last_name']??'')),'user_id'=>(int)$user['id'],'n_personas'=>(int)($current['n_personas']??1),'pvp_recomendado'=>(float)($current['pvp_recomendado']??0),'coste_comida_pax'=>round($foodCost,4),'coste_bebida_pax'=>round($drinkCost,4),'coste_total_pax'=>round($foodCost+$drinkCost,4),'composicion'=>array_map(fn($item)=>['ficha_id'=>(int)$item['ficha_id'],'ficha'=>$item['ficha_name'],'n_pax'=>(int)$item['n_pax'],'n_platos'=>(int)$item['n_platos'],'coste_pax'=>(float)$item['coste_pax']],$composition)];$history=json_decode((string)($current['historial_costes']??'[]'),true);if(!is_array($history))$history=[];array_unshift($history,$snapshot);$history=array_slice($history,0,10);Database::run('UPDATE menus_eventos SET historial_costes=?,updated_at=NOW() WHERE id=? AND client_id=?',[json_encode($history,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),$id,(int)$current['client_id']]);logActivity($user['id'],$clientId,'snapshot_menu_costs','menu',$id);Response::success(['historial_costes'=>$history],'Snapshot guardado');
+        $current=getMenu($id,$clientId,$isSA);if(!$current)Response::notFound('Menu no encontrado');$composition=$current['composicion']??[];$foodCost=array_reduce($composition,fn($sum,$item)=>$sum+(float)($item['coste_pax']??0),0.0);$welcome=$current['copa']??[];$drinkCost=(float)($welcome['coste_bebida']??0)+(float)($current['asignacion_bebidas']??0);$snapshot=['fecha'=>date(DATE_ATOM),'nota'=>sanitize($body['notaSnapshot']??''),'usuario'=>trim(($user['firstName']??$user['first_name']??'').' '.($user['lastName']??$user['last_name']??'')),'user_id'=>(int)$user['id'],'n_personas'=>(int)($current['n_personas']??1),'pvp_recomendado'=>(float)($current['pricing']['recommended']??0),'pvp_deseado_iva'=>$current['pricing']['desired'],'food_cost_real'=>$current['pricing']['actual'],'coste_comida_pax'=>round($foodCost,4),'coste_bebida_pax'=>round($drinkCost,4),'coste_total_pax'=>round($foodCost+$drinkCost,4),'composicion'=>array_map(fn($item)=>['ficha_id'=>(int)$item['ficha_id'],'ficha'=>$item['ficha_name'],'n_pax'=>(int)$item['n_pax'],'n_platos'=>(int)$item['n_platos'],'coste_pax'=>(float)$item['coste_pax']],$composition)];$history=json_decode((string)($current['historial_costes']??'[]'),true);if(!is_array($history))$history=[];array_unshift($history,$snapshot);$history=array_slice($history,0,10);Database::run('UPDATE menus_eventos SET historial_costes=?,updated_at=NOW() WHERE id=? AND client_id=?',[json_encode($history,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),$id,(int)$current['client_id']]);logActivity($user['id'],$clientId,'snapshot_menu_costs','menu',$id);Response::success(['historial_costes'=>$history],'Snapshot guardado');
     }
-    Database::run("UPDATE menus_eventos SET restaurant_id=?,business_client_id=?,nombre_evento=?,fecha_evento=?,n_personas=?,lugar_evento=?,es_catering=?,coste_ingreso_comida=?,coste_ingreso_bebida=?,asignacion_bebidas=?,iva_alimentacion=?,iva_bebidas=?,descuento=?,pvp_recomendado=?,datos_adicionales=?,alergias_restricciones=?,cliente_nombre=?,cliente_cif=?,cliente_telefono=?,cliente_email=?,cliente_direccion=?,estado_evento=?,estado_presupuesto=?,updated_at=NOW() WHERE id=?",
+    Database::run("UPDATE menus_eventos SET restaurant_id=?,business_client_id=?,nombre_evento=?,fecha_evento=?,n_personas=?,lugar_evento=?,es_catering=?,coste_ingreso_comida=?,coste_ingreso_bebida=?,asignacion_bebidas=?,iva_alimentacion=?,iva_bebidas=?,descuento=?,pvp_recomendado=?,pvp_deseado_iva=CASE WHEN ?=1 THEN ? ELSE pvp_deseado_iva END,datos_adicionales=?,alergias_restricciones=?,cliente_nombre=?,cliente_cif=?,cliente_telefono=?,cliente_email=?,cliente_direccion=?,estado_evento=?,estado_presupuesto=?,updated_at=NOW() WHERE id=?",
         [!empty($body['restaurantId'])?(int)$body['restaurantId']:$menu['restaurant_id'],
          !empty($body['businessClientId'])?(int)$body['businessClientId']:$menu['business_client_id'],
          sanitize($body['nombreEvento']??$menu['nombre_evento']),
@@ -56,6 +58,7 @@ if($method==='PUT'){
          (float)($body['ivaBebidas']??$menu['iva_bebidas']),
          (float)($body['descuento']??$menu['descuento']),
          (float)($body['pvpRecomendado']??$menu['pvp_recomendado']??0),
+         (int)array_key_exists('pvpDeseadoIva',$body),menuDesiredPrice($body['pvpDeseadoIva']??null),
          sanitize($body['datosAdicionales']??$menu['datos_adicionales']??''),
          sanitize($body['alergias_restricciones']??$menu['alergias_restricciones']??''),
          sanitize($body['clienteNombre']??$menu['cliente_nombre']??''),
@@ -68,21 +71,10 @@ if($method==='PUT'){
          $id]);
     // Calcular y guardar pvp_recomendado
     try {
-        $menuUpd=Database::get('SELECT me.*,(SELECT SUM(mc.coste_pax) FROM menu_composicion mc WHERE mc.menu_id=me.id) as coste_comida_menu,(SELECT coste_aperitivo+coste_bebida FROM menu_copa_bienvenida WHERE menu_id=me.id LIMIT 1) as coste_copa FROM menus_eventos me WHERE me.id=?',[$id]);
-        if($menuUpd){
-            $costeComida=(float)($menuUpd['coste_comida_menu']??0)+(float)($menuUpd['coste_copa']??0);
-            $pctComida=(float)($menuUpd['coste_ingreso_comida']??21);
-            $asignBebidas=(float)($menuUpd['asignacion_bebidas']??0);
-            $pctBebida=(float)($menuUpd['coste_ingreso_bebida']??50);
-            $ivaComida=(float)($menuUpd['iva_alimentacion']??10);
-            $ivaBebida=(float)($menuUpd['iva_bebidas']??21);
-            $descuento=(float)($menuUpd['descuento']??0);
-            $precioComida=$pctComida>0?$costeComida/($pctComida/100):0;
-            $precioBebida=$pctBebida>0?$asignBebidas/($pctBebida/100):0;
-            $pvpComida=$precioComida*(1+$ivaComida/100);
-            $pvpBebida=$precioBebida*(1+$ivaBebida/100);
-            $pvpTotal=($pvpComida+$pvpBebida)*(1-$descuento/100);
-            Database::run('UPDATE menus_eventos SET pvp_recomendado=? WHERE id=?',[round($pvpTotal,2),$id]);
+        $menuUpd=Database::get('SELECT * FROM menus_eventos WHERE id=?',[$id]);
+        if ($menuUpd) {
+            $pricing=menuPricingForRows([$menuUpd])[0]['pricing'];
+            Database::run('UPDATE menus_eventos SET pvp_recomendado=? WHERE id=?',[$pricing['recommended'],$id]);
         }
     } catch(Exception $e){}
     logActivity($user['id'],$clientId,'update_menu','menu',$id);

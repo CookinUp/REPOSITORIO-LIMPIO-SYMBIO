@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/menu-pricing.php';
 $tokenFromGet=getParam('token','');
 if($tokenFromGet){$payload=JWT::decode($tokenFromGet,JWT_SECRET);if(!$payload||isset($payload['_expired']))Response::unauthorized('Token invalido');$user=$payload;}
 else{$user=Auth::authenticate();}
@@ -10,29 +11,14 @@ $q="SELECT me.*,r.name as restaurant_name,r.logo_url as restaurant_logo,r.addres
 $menu=$isSA?Database::get($q,[$menuId]):Database::get($q.' AND me.client_id=?',[$menuId,$clientId]);
 if(!$menu)Response::notFound('Menu no encontrado');
 
-$composicion=Database::all("SELECT mc.*,COALESCE(mc.pase,'principales') as pase,COALESCE(mc.es_compartir,0) as es_compartir,ft.name as ficha_name FROM menu_composicion mc JOIN fichas_tecnicas ft ON mc.ficha_id=ft.id WHERE mc.menu_id=? ORDER BY mc.sort_order",[$menuId]);
+$composicion=Database::all("SELECT mc.*,COALESCE(mc.pase,'principales') as pase,COALESCE(mc.es_compartir,0) as es_compartir,ft.name as ficha_name,ft.cost_per_portion FROM menu_composicion mc JOIN fichas_tecnicas ft ON mc.ficha_id=ft.id WHERE mc.menu_id=? ORDER BY mc.sort_order",[$menuId]);
 $copa=Database::get('SELECT * FROM menu_copa_bienvenida WHERE menu_id=? LIMIT 1',[$menuId]);
 
-// Cálculos PVP
-$costeBebidaCopa=(float)($copa['coste_bebida']??0);
-$costeComidaMenu=0;
-foreach($composicion as $c){$costeComidaMenu+=(float)($c['coste_pax']??0);}
-$totalComida=$costeComidaMenu;
-$asignBebidas=(float)($menu['asignacion_bebidas']??0);
-$totalBebida=$costeBebidaCopa+$asignBebidas;
-$pctComida=(float)($menu['coste_ingreso_comida']??21);
-$pctBebida=(float)($menu['coste_ingreso_bebida']??50);
-$precioComida=$pctComida>0?round($totalComida/($pctComida/100),2):0;
-$precioBebida=$pctBebida>0?round($totalBebida/($pctBebida/100),2):0;
-$ivaComida=(float)($menu['iva_alimentacion']??10);
-$ivaBebida=(float)($menu['iva_bebidas']??21);
-$pvpComida=round($precioComida*(1+$ivaComida/100),2);
-$pvpBebida=round($precioBebida*(1+$ivaBebida/100),2);
-$totalPvp=$pvpComida+$pvpBebida;
-$descuento=(float)($menu['descuento']??0);
-$pvpRecomendado=round($totalPvp*(1-$descuento/100),2);
+$foodCost=array_reduce($composicion,static fn($sum,$item)=>$sum+(float)($item['cost_per_portion']??0),0.0);
+$pricing=menuPricing($menu,$foodCost,(float)($copa['coste_bebida']??0));
 $nPersonas=(int)($menu['n_personas']??1);
-$totalEvento=round($pvpRecomendado*$nPersonas,2);
+$totalEvento=$pricing['eventTotal'];
+$precioDeseado=$pricing['desired'];
 
 function f2m($v){return number_format((float)$v,2,',','.');}
 function xem($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
@@ -177,13 +163,8 @@ html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 <div class="price-section">
   <div class="price-item">
     <div class="lbl">Precio por persona</div>
-    <div class="val val-red"><?=f2m($pvpRecomendado)?> €</div>
+    <div class="val val-red"><?=$precioDeseado===null?'Precio deseado no indicado':f2m($precioDeseado).' €'?></div>
     <div style="font-size:9px;color:#aaa;margin-top:2px;">IVA incluido</div>
-    <?php if($descuento>0): ?><div style="font-size:9px;color:#aaa;margin-top:2px;">Descuento <?=(int)$descuento?>% aplicado</div><?php endif; ?>
-  </div>
-  <div class="price-item">
-    <div class="lbl">Bebidas incluidas</div>
-    <div class="val" style="font-size:14px;"><?=$asignBebidas>0?f2m($precioBebida).' €/pax':'Consultar'?></div>
   </div>
 </div>
 
@@ -191,7 +172,7 @@ html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   <div>
     <div class="lbl">Total evento (<?=$nPersonas?> personas)</div>
   </div>
-  <div class="val"><?=f2m($totalEvento)?> €</div>
+  <div class="val"><?=$totalEvento===null?'—':f2m($totalEvento).' €'?></div>
 </div>
 
 <div class="validity">Este presupuesto tiene una validez de 30 días desde la fecha de emisión. Todos los precios incluyen IVA.</div>

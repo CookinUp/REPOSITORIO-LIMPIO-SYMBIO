@@ -1,10 +1,10 @@
-<?php
+﻿<?php
 
 declare(strict_types=1);
 require_once __DIR__.'/../config/bootstrap.php';
 header('Cache-Control: no-store');
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') Response::error('Método no permitido.', 405);
-require_once __DIR__.'/AiEntitlement.php';
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') Response::error('MÃ©todo no permitido.', 405);
+require_once __DIR__.'/../cookinup-ai/AiEntitlement.php';
 [$clientId,$userId,$user]=AiEntitlement::actor();
 if (!AiEntitlement::get($clientId,$user)) Response::forbidden('Importador no disponible.');
 $role = $user['role'] ?? '';
@@ -13,13 +13,13 @@ Auth::requireActiveLicense($user);
 Auth::requireModule($user, 'recipes');
 Auth::blockIfReadOnly($user);
 $enabled = defined('COOKINUP_AI_IMPORT_ENABLED') ? COOKINUP_AI_IMPORT_ENABLED : getenv('COOKINUP_AI_IMPORT_ENABLED');
-if (!in_array($enabled, [true, '1', 1], true)) Response::error('El piloto no está habilitado.', 503);
+if (!in_array($enabled, [true, '1', 1], true)) Response::error('El piloto no estÃ¡ habilitado.', 503);
 $input = file_get_contents('php://input', false, null, 0, 131073);
-if (!is_string($input) || strlen($input) > 131072) Response::error('La receta supera el tamaño permitido.', 413);
+if (!is_string($input) || strlen($input) > 131072) Response::error('La receta supera el tamaÃ±o permitido.', 413);
 $body = json_decode($input, true);
 $type = $body['type'] ?? null;
-if (!in_array($type, ['base','ficha'], true)) Response::error('Selecciona un destino válido.', 422);
-if ($type === 'ficha' && $role === 'chef') Response::forbidden('Sin permiso para crear fichas técnicas.');
+if (!in_array($type, ['base','ficha'], true)) Response::error('Selecciona un destino vÃ¡lido.', 422);
+if ($type === 'ficha' && $role === 'chef') Response::forbidden('Sin permiso para crear fichas tÃ©cnicas.');
 $r = $body['recipe'] ?? null;
 if (!is_array($r)) Response::error('Falta la receta revisada.', 422);
 
@@ -32,21 +32,21 @@ function aiReviewedText(mixed $value, int $limit, string $label, bool $required 
 $name = aiReviewedText($r['nombre_receta'] ?? '', 150, 'nombre de la receta', true);
 $yield = aiReviewedText($r['rendimiento'] ?? '', 120, 'rendimiento');
 $portions = aiReviewedText($r['porciones'] ?? '', 7, 'porciones', true);
-if (!preg_match('/\A[1-9][0-9]{0,5}\z/', $portions)) Response::error('Indica el número entero de porciones antes de guardar.', 422);
-$steps = aiReviewedText($r['elaboracion'] ?? '', 12000, 'elaboración');
+if (!preg_match('/\A[1-9][0-9]{0,5}\z/', $portions)) Response::error('Indica el nÃºmero entero de porciones antes de guardar.', 422);
+$steps = aiReviewedText($r['elaboracion'] ?? '', 12000, 'elaboraciÃ³n');
 $notes = aiReviewedText($r['observaciones'] ?? '', 5000, 'observaciones');
 $notes = trim(($yield !== '' ? 'Rendimiento: '.$yield."\n" : '').$notes);
 $items = $r['ingredientes'] ?? null;
-if (!is_array($items) || !array_is_list($items) || count($items) > 150) Response::error('La lista de ingredientes no es válida.', 422);
+if (!is_array($items) || !array_is_list($items) || count($items) > 150) Response::error('La lista de ingredientes no es vÃ¡lida.', 422);
 $lines = [];
 foreach ($items as $i => $item) {
-    if (!is_array($item)) Response::error('Ingrediente no válido.', 422);
+    if (!is_array($item)) Response::error('Ingrediente no vÃ¡lido.', 422);
     $label = 'ingrediente '.($i + 1);
     $ingredient = aiReviewedText($item['nombre'] ?? '', 160, $label, true);
     $quantity = aiReviewedText($item['cantidad'] ?? '', 20, 'cantidad del '.$label, true);
     $unit = aiReviewedText($item['unidad'] ?? '', 20, 'unidad del '.$label);
     $decimal = str_replace(',', '.', $quantity);
-    if (!preg_match('/\A\d{1,6}(?:\.\d{1,4})?\z/', $decimal) || (float)$decimal <= 0) Response::error('Corrige la cantidad del '.$label.' con un número positivo (hasta cuatro decimales).', 422);
+    if (!preg_match('/\A\d{1,6}(?:\.\d{1,4})?\z/', $decimal) || (float)$decimal <= 0) Response::error('Corrige la cantidad del '.$label.' con un nÃºmero positivo (hasta cuatro decimales).', 422);
     $lines[] = implode(' ', array_filter([$quantity, $unit, $ingredient], static fn($v) => $v !== ''));
 }
 $ingredients = implode("\n", $lines);
@@ -67,3 +67,4 @@ try {
     Response::error('No se pudo confirmar el guardado. Revisa el listado antes de intentarlo de nuevo.', 500);
 }
 Response::success($result, 'Receta guardada.', 201);
+

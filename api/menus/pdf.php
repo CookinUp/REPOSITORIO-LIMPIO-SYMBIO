@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../config/bootstrap.php';
+require_once __DIR__.'/menu-pricing.php';
 $tokenFromGet=getParam('token','');
 if($tokenFromGet){$payload=JWT::decode($tokenFromGet,JWT_SECRET);if(!$payload||isset($payload['_expired']))Response::unauthorized('Token invalido');$user=$payload;}
 else{$user=Auth::authenticate();}
@@ -15,26 +16,18 @@ if(!$menu)Response::notFound('Menu no encontrado');
 $composicion=Database::all('SELECT mc.*,COALESCE(mc.pase,\'principales\') as pase,COALESCE(mc.es_compartir,0) as es_compartir,COALESCE(mc.n_platos,1) as n_platos,ft.name as ficha_name,ft.cost_per_portion,p.name as partida_name FROM menu_composicion mc JOIN fichas_tecnicas ft ON mc.ficha_id=ft.id LEFT JOIN partidas p ON ft.partida_id=p.id WHERE mc.menu_id=? ORDER BY mc.sort_order,p.name,ft.name',[$menuId]);
 $copa=Database::get('SELECT * FROM menu_copa_bienvenida WHERE menu_id=? LIMIT 1',[$menuId]);
 
-// Cálculos
-$costeBebidaCopa=(float)($copa['coste_bebida']??0);
-$costeComidaMenu=0;
-foreach($composicion as $c){$costeComidaMenu+=(float)($c['coste_pax']??0);}
-$totalComida=$costeComidaMenu; // Copa ya no tiene aperitivo
-$asignBebidas=(float)($menu['asignacion_bebidas']??0);
-$totalBebida=$costeBebidaCopa+$asignBebidas;
-$pctComida=(float)($menu['coste_ingreso_comida']??21);
-$pctBebida=(float)($menu['coste_ingreso_bebida']??50);
-$precioComida=$pctComida>0?round($totalComida/($pctComida/100),2):0;
-$precioBebida=$pctBebida>0?round($totalBebida/($pctBebida/100),2):0;
-$ivaComida=(float)($menu['iva_alimentacion']??10);
-$ivaBebida=(float)($menu['iva_bebidas']??21);
-$pvpComida=round($precioComida*(1+$ivaComida/100),2);
-$pvpBebida=round($precioBebida*(1+$ivaBebida/100),2);
-$totalPvp=$pvpComida+$pvpBebida;
-$descuento=(float)($menu['descuento']??0);
-$pvpRecomendado=round($totalPvp*(1-$descuento/100),2);
+$foodCost=array_reduce($composicion,static fn($sum,$item)=>$sum+(float)($item['cost_per_portion']??0),0.0);
+$pricing=menuPricing($menu,$foodCost,(float)($copa['coste_bebida']??0));
 $nPersonas=(int)($menu['n_personas']??1);
-$totalEvento=round($pvpRecomendado*$nPersonas,2);
+$totalEvento=$pricing['eventTotal'];
+$precioDeseado=$pricing['desired'];
+$costeComidaMenu=$totalComida=$pricing['foodCost'];
+$costeBebidaCopa=$pricing['welcomeCost'];$asignBebidas=$pricing['assigned'];$totalBebida=$pricing['drinkCost'];
+$pctComida=$pricing['foodRatio'];$pctBebida=$pricing['drinkRatio'];
+$precioComida=$pricing['foodNet'];$precioBebida=$pricing['drinkNet'];
+$ivaComida=$pricing['foodVat'];$ivaBebida=$pricing['drinkVat'];
+$pvpComida=$pricing['foodGross'];$pvpBebida=$pricing['drinkGross'];
+$totalPvp=$pricing['gross'];$descuento=$pricing['discount'];$pvpRecomendado=$pricing['recommended'];
 
 function f2m($v){return number_format((float)$v,2,',','.');}
 function xem($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
@@ -242,14 +235,14 @@ tr:nth-child(even) td{background:#fafafa;}
     </div>
   </div>
   <div class="totalizacion">
-    <div><p class="lbl">Total PVP/pax</p><p class="val-big"><?=f2m($totalPvp)?> €</p></div>
-    <div><p class="lbl">Descuento</p><p class="val-big"><?=(int)$descuento?>%</p></div>
+    <div><p class="lbl">Precio deseado/pax · IVA incluido</p><p class="val-big"><?=$precioDeseado===null?'Precio deseado no indicado':f2m($precioDeseado).' €'?></p></div>
+    <div><p class="lbl">Descuento del recomendado</p><p class="val-big"><?=(int)$descuento?>%</p></div>
     <div class="pvp-rec"><p class="lbl">PVP Recomendado</p><p class="val-big-red"><?=f2m($pvpRecomendado)?> €</p></div>
-    <div style="background:#2c3e50;border-radius:6px;padding:6px;"><p class="lbl" style="color:#aaa;">Food cost</p><p class="val-big" style="color:#2ecc71;font-size:16px"><?=$totalComida>0&&$precioComida>0?number_format($totalComida/$precioComida*100,1):'—'?>%</p></div>
+    <div style="background:#2c3e50;border-radius:6px;padding:6px;"><p class="lbl" style="color:#aaa;">Food cost real</p><p class="val-big" style="color:<?= ['green'=>'#2ecc71','yellow'=>'#facc15','red'=>'#f87171','neutral'=>'#ddd'][$pricing['rating']] ?>;font-size:16px"><?=$pricing['actual']===null?'—':f2m($pricing['actual']).'%'?></p></div>
   </div>
   <div class="total-evento">
     <div><p class="lbl">Total evento (<?=$nPersonas?> pax)</p></div>
-    <div class="val"><?=f2m($totalEvento)?> €</div>
+    <div class="val"><?=$totalEvento===null?'—':f2m($totalEvento).' €'?></div>
   </div>
 </div>
 <?php endif; ?>
